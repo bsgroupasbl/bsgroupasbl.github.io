@@ -100,10 +100,17 @@ loginForm.addEventListener('submit', async (event) => {
 });
 
 showPasswordResetButton.addEventListener('click', () => {
-  loginPanel.hidden = true;
-  passwordResetPanel.hidden = false;
-  passwordResetForm.reset();
-  showMessage(passwordResetMessage, '');
+  const message = "Bonjour Admin Joel, j'ai oublié mon mot de passe, aidez-moi s'il vous plaît. Mon nom est :";
+  
+  // 1. Ouvre WhatsApp vers 1er numéro
+  window.open("https://wa.me/243977422299?text=" + encodeURIComponent(message), "_blank");
+
+  // 2. Ouvre WhatsApp vers 2ème numéro
+  window.open("https://wa.me/243977422162?text=" + encodeURIComponent(message), "_blank");
+
+  // 3. Ouvre Gmail vers vos 2 Gmail
+  window.open("mailto:joelbaumasaleh@gmail.com,divinebaenikubuya@gmail.com?subject=" + encodeURIComponent("Mot de passe oublié - BS PHARMA") + "&body=" + encodeURIComponent(message), "_blank");
+});
 });
 
 backToLoginButton.addEventListener('click', () => {
