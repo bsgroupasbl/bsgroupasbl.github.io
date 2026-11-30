@@ -123,7 +123,7 @@ passwordResetForm.addEventListener('submit', async (event) => {
       from_name: email,
       to_email: "joelbaumasaleh@gmail.com",
       message: "Bonjour Admin Joel, l'utilisateur avec l'email " + email + " a oublie son mot de passe. Cliquez ici pour autoriser : https://bsgroupasbl.github.io/admin.html?email=" + email,
-    });    });
+    });
   } catch (e) {
     console.log("EmailJS erreur, on continue quand meme", e);
   }
