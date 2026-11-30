@@ -188,5 +188,29 @@
     <p class="app-message setup-message" id="setup-message" role="alert" hidden></p>
     <footer class="app-footer">BS GROUP a.s.b.l. · Goma, Nord-Kivu</footer>
   </main>
+  <script>
+function afficherSection(nom) {
+  const stock = document.getElementById('inventory-panel');
+  const users = document.getElementById('user-admin-panel');
+  if (stock) stock.hidden = true;
+  if (users) users.hidden = true;
+
+  document.querySelectorAll('.menu button').forEach(b => b.classList.remove('active'));
+
+  if (nom === 'stock' && stock) stock.hidden = false;
+  if (nom === 'utilisateurs' && users) users.hidden = false;
+  if (nom === 'vente' && stock) {
+    stock.hidden = false;
+    document.getElementById('sale-form')?.scrollIntoView({behavior: 'smooth'});
+  }
+  if (nom === 'journalieres') {
+    alert('Section Ventes Journalières : on la crée juste après !');
+  }
+
+  const btn = document.querySelector(`.menu button[onclick*="${nom}"]`);
+  if (btn) btn.classList.add('active');
+}
+</script>
 </body>
 </html>
+
