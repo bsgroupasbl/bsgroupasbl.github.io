@@ -119,13 +119,28 @@ passwordResetForm.addEventListener('submit', async (event) => {
   passwordResetSubmitButton.disabled = true;
   showMessage(passwordResetMessage, 'Envoi en cours…');
   try {
-    await emailjs.send("service_wtxj1x4", "template_lhesqn1", {
-      from_name: email,
-      to_email: "joelbaumasaleh@gmail.com",
-      message: "Bonjour Admin Joel, l'utilisateur avec l'email " + email + " a oublie son mot de passe. Cliquez ici pour autoriser : https://bsgroupasbl.github.io/admin.html?email=" + email,
+      try {
+    const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        service_id: "service_wtxj1x4",
+        template_id: "template_lhesqn1",
+        user_id: "Nq0YSbj2WGZWCY9Ri",
+        template_params: {
+          from_name: email,
+          to_email: "joelbaumasaleh@gmail.com",
+          message: "Bonjour Admin Joel, l'utilisateur avec l'email " + email + " a oublie son mot de passe."
+        }
+      })
     });
+    if (!res.ok) {
+      showMessage(passwordResetMessage, 'Erreur EmailJS : ' + res.status, true);
+      return;
+    }
   } catch (e) {
-    console.log("EmailJS erreur, on continue quand meme", e);
+    showMessage(passwordResetMessage, 'Erreur reseau EmailJS : ' + e.message, true);
+    return;
   }
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: 'https://bsgroupasbl.github.io/stock.html?invite=1'
