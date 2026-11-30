@@ -133,8 +133,9 @@ passwordResetForm.addEventListener('submit', async (event) => {
         }
       })
     });
-    if (!res.ok) {
-      showMessage(passwordResetMessage, 'Erreur EmailJS : ' + res.status, true);
+       if (!res.ok) {
+      const detail = await res.text();
+      showMessage(passwordResetMessage, 'Erreur EmailJS : ' + res.status + ' - ' + detail, true);
       return;
     }
   } catch (e) {
