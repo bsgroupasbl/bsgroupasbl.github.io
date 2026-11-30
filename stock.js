@@ -110,7 +110,7 @@ showPasswordResetButton.addEventListener('click', () => {
 
   // 3. Ouvre Gmail vers vos 2 Gmail
   window.open("mailto:joelbaumasaleh@gmail.com,divinebaenikubuya@gmail.com?subject=" + encodeURIComponent("Mot de passe oublié - BS PHARMA") + "&body=" + encodeURIComponent(message), "_blank");
-});
+
 });
 
 backToLoginButton.addEventListener('click', () => {
