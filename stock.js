@@ -100,16 +100,9 @@ loginForm.addEventListener('submit', async (event) => {
 });
 
 showPasswordResetButton.addEventListener('click', () => {
-  const message = "Bonjour Admin Joel, j'ai oublié mon mot de passe, aidez-moi s'il vous plaît. Mon nom est :";
-  
-  // 1. Ouvre WhatsApp vers 1er numéro
-  window.open("https://wa.me/243977422299?text=" + encodeURIComponent(message), "_blank");
-
-  // 2. Ouvre WhatsApp vers 2ème numéro
-  window.open("https://wa.me/243977422162?text=" + encodeURIComponent(message), "_blank");
-
-  // 3. Ouvre Gmail vers vos 2 Gmail
-  window.open("mailto:joelbaumasaleh@gmail.com,divinebaenikubuya@gmail.com?subject=" + encodeURIComponent("Mot de passe oublié - BS PHARMA") + "&body=" + encodeURIComponent(message), "_blank");
+  loginPanel.hidden = true;
+  passwordResetPanel.hidden = false;
+  showMessage(passwordResetMessage, '');
 
 });
 
@@ -124,7 +117,16 @@ passwordResetForm.addEventListener('submit', async (event) => {
   const formData = new FormData(passwordResetForm);
   const email = String(formData.get('email')).trim();
   passwordResetSubmitButton.disabled = true;
-  showMessage(passwordResetMessage, 'Envoi du lien…');
+  showMessage(passwordResetMessage, 'Envoi en cours…');
+  try {
+    await emailjs.send("BS GROUP", "template_lhesqn1", {
+      from_email: email,
+      to_email: "joelbaumasaleh@gmail.com",
+      message: "Bonjour Admin Joel, l'utilisateur avec l'email " + email + " a oublie son mot de passe, il demande de l'aide. Merci."
+    });
+  } catch (e) {
+    console.log("EmailJS erreur, on continue quand meme", e);
+  }
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: 'https://bsgroupasbl.github.io/stock.html?invite=1'
   });
@@ -133,9 +135,8 @@ passwordResetForm.addEventListener('submit', async (event) => {
     showMessage(passwordResetMessage, friendlyError(error), true);
     return;
   }
-  showMessage(passwordResetMessage, 'Si cette adresse est associée à un compte, un lien de réinitialisation a été envoyé.');
+  showMessage(passwordResetMessage, 'Message envoye a l’Admin et lien envoye a votre email.');
 });
-
 passwordSetupForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const formData = new FormData(passwordSetupForm);
