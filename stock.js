@@ -123,7 +123,7 @@ passwordResetForm.addEventListener('submit', async (event) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        service_id: "service_wtxj1x4",
+        service_id: "BS GROUP",
         template_id: "template_lhesqn1",
         user_id: "Nq0YSbj2WGZWCY9Ri",
         template_params: {
