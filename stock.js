@@ -1,4 +1,4 @@
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+﻿import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
 
 const companies = {
@@ -30,16 +30,41 @@ const passwordSetupForm = document.querySelector('#password-setup-form');
 const passwordSetupMessage = document.querySelector('#password-setup-message');
 const passwordSetupSubmitButton = document.querySelector('#password-setup-submit-button');
 const productForm = document.querySelector('#product-form');
+const productNameInput = productForm.querySelector('[name="name"]');
+const productSkuInput = productForm.querySelector('[name="sku"]');
+const productQuantityInput = productForm.querySelector('[name="quantity"]');
+const productDetailsGrid = document.querySelector('#product-details-grid');
+const productMatchMessage = document.querySelector('#product-match-message');
 const saleForm = document.querySelector('#sale-form');
 const salesPanel = document.querySelector('#sales-panel');
 const salesRows = document.querySelector('#sales-rows');
 const salesEmptyState = document.querySelector('#sales-empty-state');
 const saleProductSelect = document.querySelector('#sale-product');
 const saleQuantityInput = document.querySelector('#sale-quantity');
-const saleUnitPrice = document.querySelector('#sale-unit-price');
+const saleReferenceUnitPrice = document.querySelector('#sale-reference-unit-price');
+const saleUnitPriceInput = document.querySelector('#sale-unit-price');
 const saleTotal = document.querySelector('#sale-total');
 const saleMessage = document.querySelector('#sale-message');
+const saleAddButton = document.querySelector('#sale-add-button');
 const saleSubmitButton = document.querySelector('#sale-submit-button');
+const saleCartRows = document.querySelector('#sale-cart-rows');
+const saleCartEmptyState = document.querySelector('#sale-cart-empty-state');
+const saleCartTotal = document.querySelector('#sale-cart-total');
+const salesDateInput = document.querySelector('#sales-date');
+const salesDateButton = document.querySelector('#sales-date-button');
+const salesMonthInput = document.querySelector('#sales-month');
+const salesMonthButton = document.querySelector('#sales-month-button');
+const salesPeriodLabel = document.querySelector('#sales-period-label');
+const salesPeriodTotal = document.querySelector('#sales-period-total');
+const stockEntryDialog = document.querySelector('#stock-entry-dialog');
+const inventoryDialog = document.querySelector('#inventory-dialog');
+const salesHistoryDialog = document.querySelector('#sales-history-dialog');
+const userAdminDialog = document.querySelector('#user-admin-dialog');
+const openStockEntryButton = document.querySelector('#open-stock-entry-button');
+const openInventoryButton = document.querySelector('#open-inventory-button');
+const openSalesHistoryButton = document.querySelector('#open-sales-history-button');
+const openUserAdminButton = document.querySelector('#open-user-admin-button');
+const workspaceDialogs = [stockEntryDialog, inventoryDialog, salesHistoryDialog, userAdminDialog];
 const inviteUserForm = document.querySelector('#invite-user-form');
 const inviteUserPanel = document.querySelector('#user-admin-panel');
 const inviteMessage = document.querySelector('#invite-message');
@@ -54,6 +79,7 @@ const loginMessage = document.querySelector('#login-message');
 const inventoryMessage = document.querySelector('#inventory-message');
 const setupMessage = document.querySelector('#setup-message');
 const productFormTitle = document.querySelector('#product-form-title');
+const productSubmitButton = document.querySelector('#product-submit-button');
 const productSubmitLabel = document.querySelector('#product-submit-label');
 const productSubmitIcon = document.querySelector('#product-submit-icon');
 const cancelEditButton = document.querySelector('#cancel-edit-button');
@@ -62,6 +88,40 @@ let supabase;
 let products = [];
 let profile;
 let editingProductId = null;
+let saleCart = [];
+let currentSales = [];
+let productsLoadRequestId = 0;
+let salesLoadRequestId = 0;
+
+const today = new Date();
+salesDateInput.value = toDateInputValue(today);
+salesMonthInput.value = salesDateInput.value.slice(0, 7);
+let activeSalesRange = dateSalesRange(salesDateInput.value);
+
+for (const [button, dialog] of [
+  [openStockEntryButton, stockEntryDialog],
+  [openInventoryButton, inventoryDialog],
+  [openSalesHistoryButton, salesHistoryDialog],
+  [openUserAdminButton, userAdminDialog]
+]) {
+  button.addEventListener('click', () => {
+    if (!button.hidden && !dialog.open) dialog.showModal();
+  });
+}
+for (const dialog of workspaceDialogs) {
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      dialog.close();
+    }
+  });
+}
+document.querySelectorAll('[data-dialog-close]').forEach((button) => {
+  button.addEventListener('click', () => button.closest('dialog').close());
+});
 
 companySelect.value = companyKey;
 syncCompanyDisplay();
@@ -169,6 +229,7 @@ companySelect.addEventListener('change', async () => {
   companyKey = companySelect.value;
   syncCompanyDisplay();
   cancelEdit();
+  clearSaleCart();
   await Promise.all([loadProducts(), loadSales()]);
 });
 
@@ -203,8 +264,35 @@ inviteUserForm.addEventListener('submit', async (event) => {
 
 cancelEditButton.addEventListener('click', cancelEdit);
 
+productForm.addEventListener('input', syncProductEntryMode);
 productForm.addEventListener('submit', async (event) => {
   event.preventDefault();
+  const existingProduct = editingProductId ? null : findMatchingProduct();
+  if (existingProduct) {
+    const quantity = Number(productQuantityInput.value);
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      showMessage(inventoryMessage, 'La quantité entrée doit être un nombre entier supérieur à zéro.', true);
+      return;
+    }
+
+    productSubmitButton.disabled = true;
+    showMessage(inventoryMessage, 'Mise à jour de la quantité en stock…');
+    const { error } = await supabase.rpc('add_inventory_stock', {
+      p_inventory_id: existingProduct.id,
+      p_quantity: quantity
+    });
+    if (error) {
+      syncProductEntryMode();
+      showMessage(inventoryMessage, friendlyError(error), true);
+      return;
+    }
+
+    productForm.reset();
+    const refreshed = await loadProducts();
+    if (refreshed) showMessage(inventoryMessage, `${quantity} ${existingProduct.unit} ajouté(s) à « ${existingProduct.name} ».`);
+    return;
+  }
+
   const formData = new FormData(productForm);
   const productData = {
     name: String(formData.get('name')).trim(),
@@ -224,36 +312,76 @@ productForm.addEventListener('submit', async (event) => {
     return;
   }
   cancelEdit();
-  await loadProducts();
+  const refreshed = await loadProducts();
+  if (refreshed) showMessage(inventoryMessage, 'Article ajouté au stock.');
 });
 
-saleProductSelect.addEventListener('change', renderSaleEstimate);
+saleProductSelect.addEventListener('change', () => {
+  const product = products.find((item) => item.id === saleProductSelect.value);
+  saleUnitPriceInput.value = String(Number(product?.unit_price || 0));
+  renderSaleEstimate();
+});
 saleQuantityInput.addEventListener('input', renderSaleEstimate);
-saleForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const inventoryId = saleProductSelect.value;
-  const quantity = Number(saleQuantityInput.value);
-  if (!inventoryId || !Number.isInteger(quantity) || quantity <= 0) {
-    showMessage(saleMessage, 'Choisissez un article et une quantité valide.', true);
+saleUnitPriceInput.addEventListener('input', renderSaleEstimate);
+saleAddButton.addEventListener('click', addSaleCartItem);
+saleCartRows.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-action="remove-sale"]');
+  if (!button) return;
+  saleCart.splice(Number(button.dataset.id), 1);
+  renderSaleCart();
+  showMessage(saleMessage, '');
+});
+saleSubmitButton.addEventListener('click', async () => {
+  if (saleCart.length === 0) {
+    showMessage(saleMessage, 'Ajoutez au moins un produit à la vente.', true);
     return;
   }
 
+  saleAddButton.disabled = true;
   saleSubmitButton.disabled = true;
   showMessage(saleMessage, 'Enregistrement de la vente…');
-  const { error } = await supabase.rpc('record_sale', {
-    p_inventory_id: inventoryId,
-    p_quantity: quantity
+  const { error } = await supabase.rpc('record_sales', {
+    p_items: saleCart.map((item) => ({
+      inventory_id: item.inventoryId,
+      quantity: item.quantity,
+      unit_price: item.unitPrice
+    }))
   });
-  saleSubmitButton.disabled = false;
   if (error) {
+    saleAddButton.disabled = false;
+    renderSaleCart();
     showMessage(saleMessage, friendlySaleError(error), true);
     return;
   }
 
+  clearSaleCart();
   saleForm.reset();
   saleQuantityInput.value = '1';
-  showMessage(saleMessage, 'Vente enregistrée et stock mis à jour.');
-  await Promise.all([loadProducts(), loadSales()]);
+  saleUnitPriceInput.value = String(Number(products.find((item) => item.id === saleProductSelect.value)?.unit_price || 0));
+  const [, salesRefreshed] = await Promise.all([loadProducts(), loadSales()]);
+  if (salesRefreshed) showMessage(saleMessage, 'Vente enregistrée et stock mis à jour.');
+});
+salesDateButton.addEventListener('click', async () => {
+  const range = dateSalesRange(salesDateInput.value);
+  if (!range) {
+    showMessage(saleMessage, 'Choisissez une date valide.', true);
+    return;
+  }
+  activeSalesRange = range;
+  await loadSales();
+});
+salesMonthButton.addEventListener('click', async () => {
+  const range = monthSalesRange(salesMonthInput.value);
+  if (!range) {
+    showMessage(saleMessage, 'Choisissez un mois valide.', true);
+    return;
+  }
+  activeSalesRange = range;
+  await loadSales();
+});
+salesRows.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-action="print-invoice"]');
+  if (button) printInvoice(button.dataset.id);
 });
 
 searchInput.addEventListener('input', renderProducts);
@@ -337,6 +465,8 @@ async function showInventory(userId) {
   companySwitcher.hidden = profile.role !== 'admin';
   inviteUserPanel.hidden = profile.role !== 'admin';
   productForm.hidden = profile.role === 'viewer';
+  openStockEntryButton.hidden = profile.role === 'viewer';
+  openUserAdminButton.hidden = profile.role !== 'admin';
   salesPanel.hidden = false;
   saleForm.hidden = false;
   document.querySelector('#user-role').textContent = roleLabels[profile.role] || '';
@@ -345,6 +475,7 @@ async function showInventory(userId) {
 }
 
 function showLogin() {
+  closeWorkspaceDialogs();
   cancelEdit();
   profile = undefined;
   companySwitcher.hidden = true;
@@ -355,6 +486,7 @@ function showLogin() {
   inviteUserForm.reset();
   showMessage(inviteMessage, '');
   showMessage(saleMessage, '');
+  clearSaleCart();
   inventoryPanel.hidden = true;
   loginPanel.hidden = false;
   loginForm.reset();
@@ -362,6 +494,12 @@ function showLogin() {
   stockRows.replaceChildren();
   salesRows.replaceChildren();
   showMessage(inventoryMessage, '');
+}
+
+function closeWorkspaceDialogs() {
+  for (const dialog of workspaceDialogs) {
+    if (dialog.open) dialog.close();
+  }
 }
 
 function syncCompanyDisplay() {
@@ -374,6 +512,7 @@ function syncCompanyDisplay() {
 }
 
 async function loadProducts() {
+  const requestId = ++productsLoadRequestId;
   showMessage(inventoryMessage, 'Chargement du stock…');
   const { data, error } = await supabase
     .from('inventory')
@@ -381,30 +520,65 @@ async function loadProducts() {
     .eq('company', companyKey)
     .order('name');
   if (error) {
-    showMessage(inventoryMessage, friendlyError(error), true);
-    return;
+    if (requestId === productsLoadRequestId) showMessage(inventoryMessage, friendlyError(error), true);
+    return false;
   }
+  if (requestId !== productsLoadRequestId) return false;
   products = data || [];
   showMessage(inventoryMessage, '');
+  syncProductEntryMode();
   populateSaleProducts();
   renderProducts();
+  return true;
 }
 
 async function loadSales() {
-  const { data, error } = await supabase
-    .from('sales')
-    .select('id, item_name, quantity, unit_price, total_amount, sold_at')
-    .eq('company', companyKey)
-    .order('sold_at', { ascending: false })
-    .limit(50);
-  if (error) {
-    showMessage(saleMessage, friendlyError(error), true);
-    return;
+  if (!activeSalesRange) return false;
+  const requestId = ++salesLoadRequestId;
+  const salesRange = activeSalesRange;
+  const salesCompany = companyKey;
+  const pageSize = 1000;
+  const sales = [];
+  showMessage(saleMessage, 'Chargement des ventes…');
+
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from('sales')
+      .select('id, item_name, quantity, unit_price, total_amount, sold_at, sold_by_name, sale_batch_id, batch_position')
+      .eq('company', salesCompany)
+      .gte('sold_at', salesRange.start)
+      .lt('sold_at', salesRange.end)
+      .order('sold_at', { ascending: false })
+      .order('sale_batch_id', { ascending: false })
+      .order('batch_position', { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (requestId !== salesLoadRequestId) return false;
+    if (error) {
+      const schemaColumns = ['sold_by_name', 'sale_batch_id', 'batch_position'];
+      const migrationRequired = schemaColumns.some((column) => error.message?.includes(column));
+      const message = migrationRequired
+        ? `Mise à jour SQL requise (supabase/upgrade-companies-sales.sql) : ${error.message}`
+        : friendlyError(error);
+      showMessage(saleMessage, message, true);
+      return false;
+    }
+
+    sales.push(...(data || []));
+    if (!data || data.length < pageSize) break;
   }
 
+  renderSales(sales, salesRange);
+  showMessage(saleMessage, '');
+  return true;
+}
+
+function renderSales(sales, salesRange) {
+  currentSales = sales;
   salesRows.replaceChildren();
-  const sales = data || [];
   salesEmptyState.hidden = sales.length > 0;
+  salesPeriodLabel.textContent = salesRange.label;
+  salesPeriodTotal.textContent = formatCdf(sales.reduce((sum, sale) => sum + Number(sale.total_amount || 0), 0));
+  const printedInvoices = new Set();
   for (const sale of sales) {
     const row = document.createElement('tr');
     addCell(row, new Date(sale.sold_at).toLocaleString('fr-CD'));
@@ -412,8 +586,153 @@ async function loadSales() {
     addCell(row, String(sale.quantity));
     addCell(row, formatCdf(sale.unit_price));
     addCell(row, formatCdf(sale.total_amount));
+    addCell(row, sale.sold_by_name || '—');
+    const invoiceCell = document.createElement('td');
+    if (!printedInvoices.has(sale.sale_batch_id)) {
+      invoiceCell.append(createActionButton('Imprimer', 'print-invoice', sale.sale_batch_id, `Imprimer la facture de ${sale.item_name}`));
+      printedInvoices.add(sale.sale_batch_id);
+    }
+    row.append(invoiceCell);
     salesRows.append(row);
   }
+}
+
+function syncProductEntryMode() {
+  const detailInputs = Array.from(productDetailsGrid.querySelectorAll('input'));
+  if (editingProductId) {
+    productDetailsGrid.hidden = false;
+    detailInputs.forEach((input) => { input.disabled = false; });
+    productMatchMessage.hidden = true;
+    productSubmitButton.disabled = false;
+    return;
+  }
+
+  const existingProduct = findMatchingProduct();
+  productDetailsGrid.hidden = Boolean(existingProduct);
+  detailInputs.forEach((input) => { input.disabled = Boolean(existingProduct); });
+  productMatchMessage.hidden = !existingProduct;
+  productMatchMessage.classList.toggle('is-match', Boolean(existingProduct));
+  if (existingProduct) {
+    productMatchMessage.textContent = `Article déjà en stock : ${existingProduct.quantity} ${existingProduct.unit}. La quantité entrée sera ajoutée au stock actuel.`;
+    productFormTitle.textContent = `Entrée en stock : ${existingProduct.name}`;
+  } else {
+    productMatchMessage.textContent = '';
+    productFormTitle.textContent = 'Entrée en stock';
+  }
+
+  const validEntry = productNameInput.value.trim()
+    && Number.isInteger(Number(productQuantityInput.value))
+    && Number(productQuantityInput.value) > 0;
+  const validNewProduct = existingProduct
+    || (productForm.elements.unit.value.trim()
+      && productForm.elements.unit_price.value.trim() !== ''
+      && Number.isFinite(Number(productForm.elements.unit_price.value))
+      && Number(productForm.elements.unit_price.value) >= 0
+      && Number.isInteger(Number(productForm.elements.threshold.value))
+      && Number(productForm.elements.threshold.value) >= 0);
+  productSubmitButton.disabled = !validEntry || !validNewProduct;
+  productSubmitLabel.textContent = existingProduct
+    ? 'Mettre à jour la quantité de l’article'
+    : productNameInput.value.trim() ? 'Ajouter l’article en stock' : 'Entrée en stock';
+  productSubmitIcon.textContent = existingProduct ? '↗' : '+';
+}
+
+function findMatchingProduct() {
+  const sku = productSkuInput.value.trim().toLocaleLowerCase('fr');
+  const name = productNameInput.value.trim().toLocaleLowerCase('fr');
+  if (sku) {
+    return products.find((product) => String(product.sku || '').trim().toLocaleLowerCase('fr') === sku);
+  }
+  if (name) {
+    return products.find((product) => String(product.name || '').trim().toLocaleLowerCase('fr') === name);
+  }
+  return undefined;
+}
+
+function toDateInputValue(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function dateSalesRange(value) {
+  const [year, month, day] = String(value || '').split('-').map(Number);
+  if (!year || !month || !day) return null;
+  const start = new Date(year, month - 1, day);
+  if (toDateInputValue(start) !== value) return null;
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  return {
+    start: start.toISOString(),
+    end: end.toISOString(),
+    label: `Ventes du ${start.toLocaleDateString('fr-CD')}`
+  };
+}
+
+function monthSalesRange(value) {
+  const [year, month] = String(value || '').split('-').map(Number);
+  if (!year || month < 1 || month > 12) return null;
+  const start = new Date(year, month - 1, 1);
+  const end = new Date(year, month, 1);
+  return {
+    start: start.toISOString(),
+    end: end.toISOString(),
+    label: `Ventes de ${start.toLocaleDateString('fr-CD', { month: 'long', year: 'numeric' })}`
+  };
+}
+
+function printInvoice(batchId) {
+  const sales = currentSales.filter((sale) => sale.sale_batch_id === batchId);
+  if (sales.length === 0) {
+    showMessage(saleMessage, 'Aucune ligne trouvée pour cette facture.', true);
+    return;
+  }
+
+  const invoice = document.createElement('main');
+  invoice.id = 'invoice-print';
+  const title = document.createElement('h1');
+  title.textContent = 'Facture de vente';
+  invoice.append(title);
+  const companyName = document.createElement('p');
+  companyName.textContent = company.name;
+  invoice.append(companyName);
+  const date = document.createElement('p');
+  date.textContent = `Date : ${new Date(sales[0].sold_at).toLocaleString('fr-CD')}`;
+  invoice.append(date);
+  const seller = document.createElement('p');
+  seller.textContent = `Validé par : ${sales[0].sold_by_name || '—'}`;
+  invoice.append(seller);
+
+  const table = document.createElement('table');
+  const header = document.createElement('thead');
+  const headerRow = document.createElement('tr');
+  for (const label of ['Article', 'Quantité', 'Prix unitaire', 'Total']) addCell(headerRow, label);
+  header.append(headerRow);
+  table.append(header);
+  const body = document.createElement('tbody');
+  let total = 0;
+  for (const sale of sales) {
+    const row = document.createElement('tr');
+    addCell(row, sale.item_name);
+    addCell(row, String(sale.quantity));
+    addCell(row, formatCdf(sale.unit_price));
+    addCell(row, formatCdf(sale.total_amount));
+    total += Number(sale.total_amount || 0);
+    body.append(row);
+  }
+  table.append(body);
+  invoice.append(table);
+  const totalLine = document.createElement('p');
+  totalLine.className = 'invoice-total';
+  totalLine.textContent = `Total : ${formatCdf(total)}`;
+  invoice.append(totalLine);
+  document.body.append(invoice);
+
+  const removeInvoice = () => invoice.remove();
+  window.addEventListener('afterprint', removeInvoice, { once: true });
+  window.print();
+  window.setTimeout(removeInvoice, 1000);
 }
 
 function populateSaleProducts() {
@@ -432,16 +751,81 @@ function populateSaleProducts() {
     option.textContent = 'Aucun article en stock';
     saleProductSelect.append(option);
   }
+  const selectedProduct = products.find((item) => item.id === saleProductSelect.value);
+  if (selectedProduct && saleUnitPriceInput.value.trim() === '') {
+    saleUnitPriceInput.value = String(Number(selectedProduct.unit_price || 0));
+  }
   renderSaleEstimate();
 }
 
 function renderSaleEstimate() {
   const product = products.find((item) => item.id === saleProductSelect.value);
-  const unitPrice = Number(product?.unit_price || 0);
+  const referenceUnitPrice = Number(product?.unit_price || 0);
+  const unitPrice = Number(saleUnitPriceInput.value);
   const quantity = Math.max(0, Number(saleQuantityInput.value) || 0);
-  saleUnitPrice.textContent = formatCdf(unitPrice);
-  saleTotal.textContent = formatCdf(unitPrice * quantity);
-  saleSubmitButton.disabled = !product || !profile;
+  saleReferenceUnitPrice.textContent = formatCdf(referenceUnitPrice);
+  saleTotal.textContent = formatCdf(Number.isFinite(unitPrice) ? unitPrice * quantity : 0);
+  saleAddButton.disabled = !product || !profile;
+  renderSaleCart();
+}
+
+function addSaleCartItem() {
+  const product = products.find((item) => item.id === saleProductSelect.value);
+  const quantity = Number(saleQuantityInput.value);
+  const unitPrice = Number(saleUnitPriceInput.value);
+  if (!product || !Number.isInteger(quantity) || quantity <= 0
+    || saleUnitPriceInput.value.trim() === '' || !Number.isFinite(unitPrice) || unitPrice < 0) {
+    showMessage(saleMessage, 'Choisissez un article, une quantité et un prix unitaire valides.', true);
+    return;
+  }
+
+  const alreadyAdded = saleCart
+    .filter((item) => item.inventoryId === product.id)
+    .reduce((total, item) => total + item.quantity, 0);
+  if (quantity > product.quantity - alreadyAdded) {
+    showMessage(saleMessage, `Stock insuffisant pour « ${product.name} » : ${product.quantity - alreadyAdded} ${product.unit} disponible(s) pour cette vente.`, true);
+    return;
+  }
+
+  saleCart.push({
+    inventoryId: product.id,
+    name: product.name,
+    unit: product.unit,
+    quantity,
+    unitPrice
+  });
+  renderSaleCart();
+  saleQuantityInput.value = '1';
+  saleUnitPriceInput.value = String(Number(product.unit_price || 0));
+  showMessage(saleMessage, `« ${product.name} » ajouté à la vente.`);
+  renderSaleEstimate();
+}
+
+function renderSaleCart() {
+  saleCartRows.replaceChildren();
+  saleCartEmptyState.hidden = saleCart.length > 0;
+  saleSubmitButton.disabled = saleCart.length === 0 || !profile;
+  let total = 0;
+
+  saleCart.forEach((item, index) => {
+    const row = document.createElement('tr');
+    addCell(row, item.name);
+    addCell(row, `${item.quantity} ${item.unit}`);
+    addCell(row, formatCdf(item.unitPrice));
+    const lineTotal = item.quantity * item.unitPrice;
+    total += lineTotal;
+    addCell(row, formatCdf(lineTotal));
+    const actionCell = document.createElement('td');
+    actionCell.append(createActionButton('Retirer', 'remove-sale', String(index), `Retirer ${item.name} de la vente`));
+    row.append(actionCell);
+    saleCartRows.append(row);
+  });
+  saleCartTotal.textContent = formatCdf(total);
+}
+
+function clearSaleCart() {
+  saleCart = [];
+  renderSaleCart();
 }
 
 function renderProducts() {
@@ -501,6 +885,7 @@ function renderProducts() {
 
 function startEditing(product) {
   editingProductId = product.id;
+  productQuantityInput.min = '0';
   productForm.elements.name.value = product.name;
   productForm.elements.sku.value = product.sku || '';
   productForm.elements.quantity.value = product.quantity;
@@ -512,6 +897,7 @@ function startEditing(product) {
   productFormTitle.textContent = 'Modifier un article';
   productSubmitLabel.textContent = 'Enregistrer les modifications';
   productSubmitIcon.textContent = '✓';
+  syncProductEntryMode();
   cancelEditButton.hidden = false;
   showMessage(inventoryMessage, `Modification de « ${product.name} ».`);
   productForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -520,12 +906,11 @@ function startEditing(product) {
 
 function cancelEdit() {
   editingProductId = null;
+  productQuantityInput.min = '1';
   productForm.reset();
   productForm.elements.threshold.value = '5';
   productForm.elements.unit_price.value = '0';
-  productFormTitle.textContent = 'Ajouter un article';
-  productSubmitLabel.textContent = 'Ajouter au stock';
-  productSubmitIcon.textContent = '+';
+  syncProductEntryMode();
   cancelEditButton.hidden = true;
 }
 

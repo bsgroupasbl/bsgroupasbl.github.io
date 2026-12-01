@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Gestion de stock | BS GROUP</title>
-  <link rel="stylesheet" href="stock.css?v=prenom-nom-2">
-  <script type="module" src="stock.js?v=prenom-nom-2"></script>
+  <link rel="stylesheet" href="stock.css?v=prenom-nom-4">
+  <script type="module" src="stock.js?v=prenom-nom-4"></script>
 </head>
 <body>
   <main class="app-shell">
@@ -27,7 +27,7 @@
         <input id="password" name="password" type="password" autocomplete="current-password" required>
         <button class="primary-button" id="login-submit-button" type="submit">Ouvrir l’espace entreprise <span aria-hidden="true">→</span></button>
       </form>
-      <button class="quiet-button" id="show-password-reset-button" type="button">Mot de passe oublié ?</button>
+      <button class="quiet-button" id="show-password-reset-button" type="button">Mot de passe oublié ? Contactez l'Administrateur </button>
       <p class="app-message" id="login-message" role="status" aria-live="polite"></p>
     </section>
 
@@ -79,13 +79,25 @@
         </div>
       </div>
 
+      <nav class="workspace-actions" aria-label="Ouvrir une section de gestion">
+        <button class="quiet-button" id="open-stock-entry-button" type="button" aria-haspopup="dialog" aria-controls="stock-entry-dialog">Entrée en stock</button>
+        <button class="quiet-button" id="open-inventory-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog">Articles en stock</button>
+        <button class="quiet-button" id="open-sales-history-button" type="button" aria-haspopup="dialog" aria-controls="sales-history-dialog">Ventes journalières</button>
+        <button class="quiet-button" id="open-user-admin-button" type="button" aria-haspopup="dialog" aria-controls="user-admin-dialog" hidden>Administration</button>
+      </nav>
+      <p class="app-message" id="inventory-message" role="status" aria-live="polite"></p>
+
+      <dialog class="workspace-dialog" id="user-admin-dialog" aria-labelledby="user-admin-title">
       <section class="user-admin-panel" id="user-admin-panel" hidden aria-labelledby="user-admin-title">
         <div class="user-admin-heading">
           <div>
             <p class="eyebrow">Administration</p>
             <h2 id="user-admin-title">Inviter un utilisateur</h2>
           </div>
-          <p>Un e-mail d’invitation lui permettra de définir son mot de passe.</p>
+          <div class="dialog-heading-actions">
+            <p>Un e-mail d’invitation lui permettra de définir son mot de passe.</p>
+            <button class="quiet-button" type="button" data-dialog-close>Fermer</button>
+          </div>
         </div>
         <form id="invite-user-form">
           <div class="invite-form-grid">
@@ -111,25 +123,33 @@
         </form>
         <p class="app-message" id="invite-message" role="status" aria-live="polite"></p>
       </section>
+      </dialog>
 
+      <dialog class="workspace-dialog" id="stock-entry-dialog" aria-labelledby="product-form-title">
       <form class="product-form" id="product-form">
-        <h2 id="product-form-title">Ajouter un article</h2>
+        <h2 id="product-form-title">Entrée en stock</h2>
         <div class="form-grid">
           <label>Nom de l’article<input name="name" maxlength="80" required></label>
           <label>Référence<input name="sku" maxlength="40"></label>
-          <label>Quantité<input name="quantity" type="number" min="0" step="1" required></label>
+          <label>Quantité entrée<input name="quantity" type="number" min="1" step="1" required></label>
+        </div>
+        <div class="form-grid" id="product-details-grid">
           <label>Unité<input name="unit" maxlength="20" placeholder="pièce, boîte, rouleau…" required></label>
-          <label>Prix de vente (CDF)<input name="unit_price" type="number" min="0" step="0.01" value="0" required></label>
+          <label>Prix de référence (CDF)<input name="unit_price" type="number" min="0" step="0.01" value="0" required></label>
           <label>Seuil d’alerte<input name="threshold" type="number" min="0" step="1" value="5" required></label>
           <label class="pharma-field" id="batch-field">Numéro de lot<input name="batch" maxlength="40"></label>
           <label class="pharma-field" id="expiry-field">Date d’expiration<input name="expiry" type="date"></label>
         </div>
+        <p class="product-match-message" id="product-match-message" role="status" aria-live="polite" hidden></p>
         <div class="form-actions">
-          <button class="primary-button" id="product-submit-button" type="submit"><span id="product-submit-label">Ajouter au stock</span><span id="product-submit-icon" aria-hidden="true">+</span></button>
+          <button class="primary-button" id="product-submit-button" type="submit" disabled><span id="product-submit-label">Entrée en stock</span><span id="product-submit-icon" aria-hidden="true">+</span></button>
           <button class="quiet-button" id="cancel-edit-button" type="button" hidden>Annuler</button>
         </div>
       </form>
-      <p class="app-message" id="inventory-message" role="status" aria-live="polite"></p>
+      <div class="dialog-footer">
+        <button class="quiet-button" type="button" data-dialog-close>Fermer</button>
+      </div>
+      </dialog>
 
       <section class="sales-panel" id="sales-panel" aria-labelledby="sales-title">
         <div class="sales-heading">
@@ -140,13 +160,30 @@
           <div class="sale-form-grid">
             <label for="sale-product">Article<select id="sale-product" name="inventory_id" required></select></label>
             <label for="sale-quantity">Quantité vendue<input id="sale-quantity" name="quantity" type="number" min="1" step="1" value="1" required></label>
-            <div class="sale-total"><span>Prix unitaire</span><strong id="sale-unit-price">0 CDF</strong><span>Total estimé</span><strong id="sale-total">0 CDF</strong></div>
+            <div class="sale-reference-price"><span>Prix de référence (admin)</span><strong id="sale-reference-unit-price">0 CDF</strong></div>
+            <label for="sale-unit-price">Prix unitaire de la vente (CDF)<input id="sale-unit-price" name="unit_price" type="number" min="0" step="0.01" required></label>
+            <div class="sale-total"><span>Total estimé</span><strong id="sale-total">0 CDF</strong></div>
           </div>
-          <button class="primary-button" id="sale-submit-button" type="submit">Confirmer la vente <span aria-hidden="true">→</span></button>
+          <button class="primary-button" id="sale-add-button" type="button">Ajouter un produit <span aria-hidden="true">+</span></button>
         </form>
         <p class="app-message" id="sale-message" role="status" aria-live="polite"></p>
+        <section class="sale-cart" aria-labelledby="sale-cart-title">
+          <div class="stock-list-heading">
+            <div><p class="eyebrow">Vente en cours</p><h3 id="sale-cart-title">Produits à valider</h3></div>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Article</th><th>Quantité</th><th>Prix unitaire</th><th>Total</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+              <tbody id="sale-cart-rows"></tbody>
+            </table>
+          </div>
+          <p class="empty-state" id="sale-cart-empty-state">Ajoutez les produits de cette vente avant de la valider.</p>
+          <p class="sale-cart-total">Total de la vente <strong id="sale-cart-total">0 CDF</strong></p>
+          <button class="primary-button" id="sale-submit-button" type="button" disabled>Valider la vente <span aria-hidden="true">→</span></button>
+        </section>
       </section>
 
+      <dialog class="workspace-dialog" id="inventory-dialog" aria-labelledby="stock-list-title">
       <section class="stock-list" aria-labelledby="stock-list-title">
         <div class="stock-list-heading">
           <div><p class="eyebrow">Inventaire</p><h2 id="stock-list-title">Articles en stock</h2></div>
@@ -154,26 +191,46 @@
         </div>
         <div class="table-scroll">
           <table>
-            <thead><tr><th>Article</th><th>Référence / lot</th><th>Expiration</th><th>Quantité</th><th>Prix (CDF)</th><th>État</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+            <thead><tr><th>Article</th><th>Référence / lot</th><th>Expiration</th><th>Quantité</th><th>Prix de référence (CDF)</th><th>État</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
             <tbody id="stock-rows"></tbody>
           </table>
         </div>
         <p class="empty-state" id="empty-state">Aucun article. Ajoutez votre premier article ci-dessus.</p>
         <p class="no-results" id="no-results" hidden>Aucun résultat pour cette recherche.</p>
       </section>
+      <div class="dialog-footer">
+        <button class="quiet-button" type="button" data-dialog-close>Fermer</button>
+      </div>
+      </dialog>
 
+      <dialog class="workspace-dialog" id="sales-history-dialog" aria-labelledby="sales-history-title">
       <section class="sales-history" aria-labelledby="sales-history-title">
         <div class="stock-list-heading">
-          <div><p class="eyebrow">Historique</p><h2 id="sales-history-title">Dernières ventes</h2></div>
+          <div><p class="eyebrow">Journal des ventes</p><h2 id="sales-history-title">Ventes journalières</h2></div>
+        </div>
+        <div class="sales-period-controls">
+          <div class="sales-period-control">
+            <label for="sales-date">Choisir une date<input id="sales-date" type="date" required></label>
+            <button class="quiet-button" id="sales-date-button" type="button">Aller à la date</button>
+          </div>
+          <div class="sales-period-control">
+            <label for="sales-month">Choisir un mois<input id="sales-month" type="month" required></label>
+            <button class="quiet-button" id="sales-month-button" type="button">Aller au mois</button>
+          </div>
+          <p class="sales-period-summary"><span id="sales-period-label">Ventes du jour</span><strong id="sales-period-total">0 CDF</strong></p>
         </div>
         <div class="table-scroll">
           <table>
-            <thead><tr><th>Date</th><th>Article</th><th>Quantité</th><th>Prix unitaire</th><th>Total (CDF)</th></tr></thead>
+            <thead><tr><th>Date</th><th>Article</th><th>Quantité</th><th>Prix unitaire</th><th>Total (CDF)</th><th>Validé par</th><th>Facture</th></tr></thead>
             <tbody id="sales-rows"></tbody>
           </table>
         </div>
         <p class="empty-state" id="sales-empty-state">Aucune vente enregistrée.</p>
       </section>
+      <div class="dialog-footer">
+        <button class="quiet-button" type="button" data-dialog-close>Fermer</button>
+      </div>
+      </dialog>
     </section>
     <p class="app-message setup-message" id="setup-message" role="alert" hidden></p>
     <footer class="app-footer">BS GROUP a.s.b.l. · Goma, Nord-Kivu</footer>
