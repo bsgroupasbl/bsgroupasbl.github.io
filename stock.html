@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Gestion de stock | BS GROUP</title>
-  <link rel="stylesheet" href="stock.css?v=prenom-nom-6">
+  <link rel="stylesheet" href="stock.css?v=ui-polish-1">
   <script type="module" src="stock.js?v=prenom-nom-6"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script>
@@ -102,6 +102,7 @@
       <p class="app-message" id="inventory-message" role="status" aria-live="polite"></p>
 
       <dialog class="workspace-dialog" id="user-admin-dialog" aria-labelledby="user-admin-title">
+      <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer cette fenêtre">Fermer <span aria-hidden="true">×</span></button>
       <section class="user-admin-panel" id="user-admin-panel" hidden aria-labelledby="user-admin-title">
         <div class="user-admin-heading">
           <div>
@@ -110,7 +111,6 @@
           </div>
           <div class="dialog-heading-actions">
             <p>Un e-mail d’invitation lui permettra de définir son mot de passe.</p>
-            <button class="quiet-button" type="button" data-dialog-close>Fermer</button>
           </div>
         </div>
         <form id="invite-user-form">
@@ -140,6 +140,7 @@
       </dialog>
 
       <dialog class="workspace-dialog" id="stock-entry-dialog" aria-labelledby="product-form-title">
+      <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer cette fenêtre">Fermer <span aria-hidden="true">×</span></button>
       <form class="product-form" id="product-form">
         <h2 id="product-form-title">Entrée en stock</h2>
         <div class="form-grid">
@@ -160,12 +161,10 @@
           <button class="quiet-button" id="cancel-edit-button" type="button" hidden>Annuler</button>
         </div>
       </form>
-      <div class="dialog-footer">
-        <button class="quiet-button" type="button" data-dialog-close>Fermer</button>
-      </div>
       </dialog>
 
       <dialog class="workspace-dialog" id="inventory-dialog" aria-labelledby="stock-list-title">
+      <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer cette fenêtre">Fermer <span aria-hidden="true">×</span></button>
       <section class="stock-list" aria-labelledby="stock-list-title">
         <div class="stock-list-heading">
           <div><p class="eyebrow">Inventaire</p><h2 id="stock-list-title">Articles en stock</h2></div>
@@ -180,9 +179,6 @@
         <p class="empty-state" id="empty-state">Aucun article. Ajoutez votre premier article ci-dessus.</p>
         <p class="no-results" id="no-results" hidden>Aucun résultat pour cette recherche.</p>
       </section>
-      <div class="dialog-footer">
-        <button class="quiet-button" type="button" data-dialog-close>Fermer</button>
-      </div>
       </dialog>
 
       <section class="sales-panel" id="sales-panel" aria-labelledby="sales-title">
