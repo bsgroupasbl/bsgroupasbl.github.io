@@ -27,6 +27,7 @@ AGENDA, CALENDRIER, ROLL UP ET TOUT SUPPORT`,
     pharma: false
   }
 };
+const publicSiteUrl = 'https://bsgroupasbl.github.io/';
 const searchParams = new URLSearchParams(window.location.search);
 const hashParams = new URLSearchParams(window.location.hash.slice(1));
 const requestedCompany = searchParams.get('company');
@@ -73,8 +74,9 @@ const saleSubmitButton = document.querySelector('#sale-submit-button');
 const saleCartRows = document.querySelector('#sale-cart-rows');
 const saleCartEmptyState = document.querySelector('#sale-cart-empty-state');
 const saleCartTotal = document.querySelector('#sale-cart-total');
-const salesDateInput = document.querySelector('#sales-date');
-const salesMonthInput = document.querySelector('#sales-month');
+const salesStartInput = document.querySelector('#sales-date-start');
+const salesEndInput = document.querySelector('#sales-date-end');
+const salesRangeForm = document.querySelector('#sales-range-form');
 const salesFilterButton = document.querySelector('#sales-filter-button');
 const salesPeriodLabel = document.querySelector('#sales-period-label');
 const salesPeriodTotal = document.querySelector('#sales-period-total');
@@ -114,10 +116,10 @@ let productsLoadRequestId = 0;
 let salesLoadRequestId = 0;
 
 const today = new Date();
-salesDateInput.value = toDateInputValue(today);
-salesMonthInput.value = salesDateInput.value.slice(0, 7);
-let activeSalesRange = dateSalesRange(salesDateInput.value);
-let activeSalesFilter = 'date';
+const todayValue = toDateInputValue(today);
+salesStartInput.value = todayValue;
+salesEndInput.value = todayValue;
+let activeSalesRange = dateSalesRange(todayValue, todayValue);
 
 for (const [button, dialog] of [
   [openStockEntryButton, stockEntryDialog],
@@ -419,25 +421,24 @@ saleSubmitButton.addEventListener('click', async () => {
   const [, salesRefreshed] = await Promise.all([loadProducts(), loadSales()]);
   if (salesRefreshed) showMessage(saleMessage, 'Vente enregistrée et stock mis à jour.');
 });
-for (const [input, filter] of [[salesDateInput, 'date'], [salesMonthInput, 'month']]) {
-  input.addEventListener('focus', () => {
-    activeSalesFilter = filter;
-  });
-  input.addEventListener('input', () => {
-    activeSalesFilter = filter;
-  });
-}
-salesFilterButton.addEventListener('click', async () => {
-  const range = activeSalesFilter === 'month'
-    ? monthSalesRange(salesMonthInput.value)
-    : dateSalesRange(salesDateInput.value);
+salesFilterButton.addEventListener('click', () => {
+  const isOpening = salesRangeForm.hidden;
+  salesRangeForm.hidden = !isOpening;
+  salesFilterButton.setAttribute('aria-expanded', String(isOpening));
+  if (isOpening) salesStartInput.focus();
+});
+salesRangeForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const range = dateSalesRange(salesStartInput.value, salesEndInput.value);
   if (!range) {
-    const filterLabel = activeSalesFilter === 'month' ? 'un mois' : 'une date';
-    showMessage(saleMessage, `Choisissez ${filterLabel} valide.`, true);
+    showMessage(saleMessage, 'Choisissez des dates valides et vérifiez que la date de début ne dépasse pas la date de fin.', true);
     return;
   }
   activeSalesRange = range;
-  await loadSales();
+  if (await loadSales()) {
+    salesRangeForm.hidden = true;
+    salesFilterButton.setAttribute('aria-expanded', 'false');
+  }
 });
 salesRows.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-action="print-invoice"]');
@@ -641,7 +642,7 @@ function renderSales(sales, salesRange) {
   const printedInvoices = new Set();
   for (const sale of sales) {
     const row = document.createElement('tr');
-    addCell(row, new Date(sale.sold_at).toLocaleString('fr-CD'));
+    addCell(row, formatSaleDateTime(sale.sold_at));
     addCell(row, sale.item_name);
     addCell(row, String(sale.quantity));
     addCell(row, formatCdf(sale.unit_price));
@@ -716,30 +717,47 @@ function toDateInputValue(date) {
   return `${year}-${month}-${day}`;
 }
 
-function dateSalesRange(value) {
-  const [year, month, day] = String(value || '').split('-').map(Number);
-  if (!year || !month || !day) return null;
-  const start = new Date(year, month - 1, day);
-  if (toDateInputValue(start) !== value) return null;
-  const end = new Date(start);
+function dateSalesRange(startValue, endValue) {
+  const start = parseDateInput(startValue);
+  const lastDay = parseDateInput(endValue);
+  if (!start || !lastDay || lastDay < start) return null;
+  const end = new Date(lastDay);
   end.setDate(end.getDate() + 1);
+  const label = startValue === endValue
+    ? `Ventes du ${formatCalendarDate(start)}`
+    : `Ventes du ${formatCalendarDate(start)} au ${formatCalendarDate(lastDay)}`;
   return {
     start: start.toISOString(),
     end: end.toISOString(),
-    label: `Ventes du ${start.toLocaleDateString('fr-CD')}`
+    label
   };
 }
 
-function monthSalesRange(value) {
-  const [year, month] = String(value || '').split('-').map(Number);
-  if (!year || month < 1 || month > 12) return null;
-  const start = new Date(year, month - 1, 1);
-  const end = new Date(year, month, 1);
-  return {
-    start: start.toISOString(),
-    end: end.toISOString(),
-    label: `Ventes de ${start.toLocaleDateString('fr-CD', { month: 'long', year: 'numeric' })}`
-  };
+function parseDateInput(value) {
+  const [year, month, day] = String(value || '').split('-').map(Number);
+  if (!year || !month || !day) return null;
+  const date = new Date(year, month - 1, day);
+  return toDateInputValue(date) === value ? date : null;
+}
+
+function formatCalendarDate(date) {
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return `${day}-${month}-${date.getFullYear()}`;
+}
+
+function formatSaleDateTime(value) {
+  const parts = new Intl.DateTimeFormat('fr-CD', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'Africa/Lubumbashi'
+  }).formatToParts(new Date(value));
+  const fields = Object.fromEntries(parts.map(({ type, value: partValue }) => [type, partValue]));
+  return `${fields.day}-${fields.month}-${fields.year} ${fields.hour}:${fields.minute}`;
 }
 
 async function printInvoice(batchId) {
@@ -865,6 +883,18 @@ async function printInvoice(batchId) {
 
   const invoiceFooter = document.createElement('footer');
   invoiceFooter.className = 'invoice-footer';
+  const siteLink = document.createElement('a');
+  siteLink.className = 'invoice-site-link';
+  siteLink.href = publicSiteUrl;
+  siteLink.target = '_blank';
+  siteLink.rel = 'noopener noreferrer';
+  const qrImage = document.createElement('img');
+  qrImage.className = 'invoice-qr';
+  qrImage.alt = 'Code QR vers le site BS GROUP';
+  qrImage.src = new URL('./invoice-site-qr.svg', import.meta.url).href;
+  const qrCaption = document.createElement('span');
+  qrCaption.textContent = 'Scannez pour visiter notre site';
+  siteLink.append(qrImage, qrCaption);
   const soldAt = new Date(sales[0].sold_at);
   const dateLine = document.createElement('p');
   dateLine.textContent = `Fait à Goma, le ${new Intl.DateTimeFormat('fr-CD', {
@@ -878,15 +908,18 @@ async function printInvoice(batchId) {
   const printerName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || '—';
   const printerLine = document.createElement('p');
   printerLine.textContent = `Imprimé par « ${printerName} »`;
-  invoiceFooter.append(dateLine, validatorLine, printerLine);
+  const footerDetails = document.createElement('div');
+  footerDetails.className = 'invoice-footer-details';
+  footerDetails.append(dateLine, validatorLine, printerLine);
+  invoiceFooter.append(siteLink, footerDetails);
   invoice.append(invoiceFooter);
   document.body.append(invoice);
 
   try {
-    await Promise.all([logo.decode(), watermark.decode()]);
+    await Promise.all([logo.decode(), watermark.decode(), qrImage.decode()]);
   } catch {
     invoice.remove();
-    showMessage(saleMessage, 'Le logo BS GROUP n’a pas pu être chargé pour la facture.', true);
+    showMessage(saleMessage, 'Un élément visuel de la facture n’a pas pu être chargé.', true);
     return;
   }
 
