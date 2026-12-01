@@ -135,19 +135,4 @@ td:first-child { font-weight: bold; }
   flex-wrap: wrap;
   margin: 16px 0 20px 0;
 }
-.menu button {
-  background: var(--ink);
-  color: var(--white);
-  border: 0;
-  border-radius: 8px;
-  padding: 12px 16px;
-  font-size: 0.9rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-.menu button:hover {
-  background: var(--coral);
-}
-.menu button.active {
-  background: var(--coral);
-}
+
