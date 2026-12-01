@@ -21,6 +21,9 @@ const passwordSetupPanel = document.querySelector('#password-setup-panel');
 const inventoryPanel = document.querySelector('#inventory-panel');
 const loginForm = document.querySelector('#login-form');
 const loginSubmitButton = document.querySelector('#login-submit-button');
+const loginCompanySelect = document.querySelector('#login-company');
+const passwordInput = document.querySelector('#password');
+const togglePasswordVisibilityButton = document.querySelector('#toggle-password-visibility');
 const passwordResetForm = document.querySelector('#password-reset-form');
 const passwordResetMessage = document.querySelector('#password-reset-message');
 const passwordResetSubmitButton = document.querySelector('#password-reset-submit-button');
@@ -51,20 +54,17 @@ const saleCartRows = document.querySelector('#sale-cart-rows');
 const saleCartEmptyState = document.querySelector('#sale-cart-empty-state');
 const saleCartTotal = document.querySelector('#sale-cart-total');
 const salesDateInput = document.querySelector('#sales-date');
-const salesDateButton = document.querySelector('#sales-date-button');
 const salesMonthInput = document.querySelector('#sales-month');
-const salesMonthButton = document.querySelector('#sales-month-button');
+const salesFilterButton = document.querySelector('#sales-filter-button');
 const salesPeriodLabel = document.querySelector('#sales-period-label');
 const salesPeriodTotal = document.querySelector('#sales-period-total');
 const stockEntryDialog = document.querySelector('#stock-entry-dialog');
 const inventoryDialog = document.querySelector('#inventory-dialog');
-const salesHistoryDialog = document.querySelector('#sales-history-dialog');
 const userAdminDialog = document.querySelector('#user-admin-dialog');
 const openStockEntryButton = document.querySelector('#open-stock-entry-button');
 const openInventoryButton = document.querySelector('#open-inventory-button');
-const openSalesHistoryButton = document.querySelector('#open-sales-history-button');
 const openUserAdminButton = document.querySelector('#open-user-admin-button');
-const workspaceDialogs = [stockEntryDialog, inventoryDialog, salesHistoryDialog, userAdminDialog];
+const workspaceDialogs = [stockEntryDialog, inventoryDialog, userAdminDialog];
 const inviteUserForm = document.querySelector('#invite-user-form');
 const inviteUserPanel = document.querySelector('#user-admin-panel');
 const inviteMessage = document.querySelector('#invite-message');
@@ -97,11 +97,11 @@ const today = new Date();
 salesDateInput.value = toDateInputValue(today);
 salesMonthInput.value = salesDateInput.value.slice(0, 7);
 let activeSalesRange = dateSalesRange(salesDateInput.value);
+let activeSalesFilter = 'date';
 
 for (const [button, dialog] of [
   [openStockEntryButton, stockEntryDialog],
   [openInventoryButton, inventoryDialog],
-  [openSalesHistoryButton, salesHistoryDialog],
   [openUserAdminButton, userAdminDialog]
 ]) {
   button.addEventListener('click', () => {
@@ -124,6 +124,7 @@ document.querySelectorAll('[data-dialog-close]').forEach((button) => {
 });
 
 companySelect.value = companyKey;
+loginCompanySelect.value = companies[requestedCompany] ? requestedCompany : '';
 syncCompanyDisplay();
 productForm.hidden = true;
 saleForm.hidden = true;
@@ -142,10 +143,11 @@ loginForm.addEventListener('submit', async (event) => {
   loginSubmitButton.disabled = true;
   showMessage(loginMessage, 'Connexion en cours…');
   const formData = new FormData(loginForm);
+  const selectedCompany = String(formData.get('company'));
   const { data, error } = await supabase.functions.invoke('login-by-name', {
     body: {
-      first_name: String(formData.get('first_name')).trim(),
-      last_name: String(formData.get('last_name')).trim(),
+      full_name: String(formData.get('full_name')).trim(),
+      company: selectedCompany,
       password: String(formData.get('password'))
     }
   });
@@ -155,8 +157,21 @@ loginForm.addEventListener('submit', async (event) => {
     return;
   }
 
+  companyKey = selectedCompany;
   const { error: sessionError } = await supabase.auth.setSession(data.session);
   if (sessionError) showMessage(loginMessage, friendlyError(sessionError), true);
+});
+
+togglePasswordVisibilityButton.addEventListener('click', () => {
+  const showPassword = passwordInput.type === 'password';
+  passwordInput.type = showPassword ? 'text' : 'password';
+  togglePasswordVisibilityButton.setAttribute('aria-label', showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+  togglePasswordVisibilityButton.setAttribute('aria-pressed', String(showPassword));
+});
+loginForm.addEventListener('reset', () => {
+  passwordInput.type = 'password';
+  togglePasswordVisibilityButton.setAttribute('aria-label', 'Afficher le mot de passe');
+  togglePasswordVisibilityButton.setAttribute('aria-pressed', 'false');
 });
 
 showPasswordResetButton.addEventListener('click', () => {
@@ -384,19 +399,21 @@ saleSubmitButton.addEventListener('click', async () => {
   const [, salesRefreshed] = await Promise.all([loadProducts(), loadSales()]);
   if (salesRefreshed) showMessage(saleMessage, 'Vente enregistrée et stock mis à jour.');
 });
-salesDateButton.addEventListener('click', async () => {
-  const range = dateSalesRange(salesDateInput.value);
+for (const [input, filter] of [[salesDateInput, 'date'], [salesMonthInput, 'month']]) {
+  input.addEventListener('focus', () => {
+    activeSalesFilter = filter;
+  });
+  input.addEventListener('input', () => {
+    activeSalesFilter = filter;
+  });
+}
+salesFilterButton.addEventListener('click', async () => {
+  const range = activeSalesFilter === 'month'
+    ? monthSalesRange(salesMonthInput.value)
+    : dateSalesRange(salesDateInput.value);
   if (!range) {
-    showMessage(saleMessage, 'Choisissez une date valide.', true);
-    return;
-  }
-  activeSalesRange = range;
-  await loadSales();
-});
-salesMonthButton.addEventListener('click', async () => {
-  const range = monthSalesRange(salesMonthInput.value);
-  if (!range) {
-    showMessage(saleMessage, 'Choisissez un mois valide.', true);
+    const filterLabel = activeSalesFilter === 'month' ? 'un mois' : 'une date';
+    showMessage(saleMessage, `Choisissez ${filterLabel} valide.`, true);
     return;
   }
   activeSalesRange = range;
@@ -962,7 +979,7 @@ async function loginFunctionErrorMessage(error) {
   const response = error?.context;
   if (response instanceof Response) {
     if (response.status === 404) return 'La fonction login-by-name est introuvable. Vérifiez son nom et son déploiement.';
-    if (response.status === 401) return 'Prénom, nom ou mot de passe incorrect, ou compte non confirmé dans Supabase Auth.';
+    if (response.status === 401) return 'Prénom, nom, entreprise ou mot de passe incorrect, ou compte non confirmé dans Supabase Auth.';
     try {
       const body = await response.clone().json();
       if (body?.error) return body.error;
