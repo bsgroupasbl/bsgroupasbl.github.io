@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Gestion de stock | BS GROUP</title>
-  <link rel="stylesheet" href="stock.css?v=prenom-nom-4">
-  <script type="module" src="stock.js?v=prenom-nom-4"></script>
+  <link rel="stylesheet" href="stock.css?v=prenom-nom-6">
+  <script type="module" src="stock.js?v=prenom-nom-6"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script>
     emailjs.init("Nq0YSbj2WGZWCY9Ri");
@@ -23,12 +23,27 @@
       <p class="eyebrow">Espace entreprise</p>
       <h1 id="login-title">Connexion</h1>
       <form id="login-form">
-        <label for="first-name">Prénom</label>
-        <input id="first-name" name="first_name" autocomplete="given-name" required>
-        <label for="last-name">Nom</label>
-        <input id="last-name" name="last_name" autocomplete="family-name" required>
+        <label for="full-name">Prénom &amp; Nom</label>
+        <input id="full-name" name="full_name" autocomplete="name" maxlength="121" placeholder="Ex. Jean Bauma" required>
+        <label for="login-company">Entreprise</label>
+        <select id="login-company" name="company" required>
+          <option value="">Choisir une entreprise</option>
+          <option value="print">BS PRINT</option>
+          <option value="cafe">BS CAFÉ</option>
+          <option value="pharma">BS PHARMA</option>
+          <option value="tech">BS TECH</option>
+        </select>
         <label for="password">Mot de passe</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <div class="password-input">
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button class="password-toggle" id="toggle-password-visibility" type="button" aria-label="Afficher le mot de passe" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+              <path class="password-eye-slash" d="m3 3 18 18"></path>
+            </svg>
+          </button>
+        </div>
         <button class="primary-button" id="login-submit-button" type="submit">Ouvrir l’espace entreprise <span aria-hidden="true">→</span></button>
       </form>
       <button class="quiet-button" id="show-password-reset-button" type="button">Mot de passe oublié ? Contactez l'Administrateur </button>
@@ -65,8 +80,8 @@
       <div class="inventory-heading">
         <div>
           <p class="eyebrow">Espace entreprise</p>
-          <h1 id="inventory-title">Gestion de stock</h1>
-          <p class="inventory-company" id="inventory-company"></p>
+          <h1 id="inventory-title"><span class="inventory-company" id="inventory-company"></span></h1>
+          <p class="inventory-subtitle">Gestion de stock</p>
           <p class="user-role" id="user-role"></p>
         </div>
         <div class="inventory-session-actions">
@@ -82,19 +97,15 @@
         </div>
       </div>
 
-      <nav class="workspace-actions" aria-label="Ouvrir une section de gestion">
-        <button class="quiet-button" id="open-stock-entry-button" type="button" aria-haspopup="dialog" aria-controls="stock-entry-dialog">Entrée en stock</button>
-        <button class="quiet-button" id="open-inventory-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog">Articles en stock</button>
-        <button class="quiet-button" id="open-sales-history-button" type="button" aria-haspopup="dialog" aria-controls="sales-history-dialog">Ventes journalières</button>
-        <button class="quiet-button" id="open-user-admin-button" type="button" aria-haspopup="dialog" aria-controls="user-admin-dialog" hidden>Administration</button>
-      </nav>
+      <div class="workspace-layout">
+      <div class="workspace-content">
       <p class="app-message" id="inventory-message" role="status" aria-live="polite"></p>
 
       <dialog class="workspace-dialog" id="user-admin-dialog" aria-labelledby="user-admin-title">
       <section class="user-admin-panel" id="user-admin-panel" hidden aria-labelledby="user-admin-title">
         <div class="user-admin-heading">
           <div>
-            <p class="eyebrow">Administration</p>
+            <p class="eyebrow">Gestion utilisateur</p>
             <h2 id="user-admin-title">Inviter un utilisateur</h2>
           </div>
           <div class="dialog-heading-actions">
@@ -154,6 +165,26 @@
       </div>
       </dialog>
 
+      <dialog class="workspace-dialog" id="inventory-dialog" aria-labelledby="stock-list-title">
+      <section class="stock-list" aria-labelledby="stock-list-title">
+        <div class="stock-list-heading">
+          <div><p class="eyebrow">Inventaire</p><h2 id="stock-list-title">Articles en stock</h2></div>
+          <label class="search-label">Rechercher<input id="search-input" type="search" placeholder="Nom ou référence"></label>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Article</th><th>Référence / lot</th><th>Expiration</th><th>Quantité</th><th>Prix de référence (CDF)</th><th>État</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody id="stock-rows"></tbody>
+          </table>
+        </div>
+        <p class="empty-state" id="empty-state">Aucun article. Ajoutez votre premier article ci-dessus.</p>
+        <p class="no-results" id="no-results" hidden>Aucun résultat pour cette recherche.</p>
+      </section>
+      <div class="dialog-footer">
+        <button class="quiet-button" type="button" data-dialog-close>Fermer</button>
+      </div>
+      </dialog>
+
       <section class="sales-panel" id="sales-panel" aria-labelledby="sales-title">
         <div class="sales-heading">
           <div><p class="eyebrow">Ventes</p><h2 id="sales-title">Enregistrer une vente</h2></div>
@@ -185,28 +216,6 @@
           <button class="primary-button" id="sale-submit-button" type="button" disabled>Valider la vente <span aria-hidden="true">→</span></button>
         </section>
       </section>
-
-      <dialog class="workspace-dialog" id="inventory-dialog" aria-labelledby="stock-list-title">
-      <section class="stock-list" aria-labelledby="stock-list-title">
-        <div class="stock-list-heading">
-          <div><p class="eyebrow">Inventaire</p><h2 id="stock-list-title">Articles en stock</h2></div>
-          <label class="search-label">Rechercher<input id="search-input" type="search" placeholder="Nom ou référence"></label>
-        </div>
-        <div class="table-scroll">
-          <table>
-            <thead><tr><th>Article</th><th>Référence / lot</th><th>Expiration</th><th>Quantité</th><th>Prix de référence (CDF)</th><th>État</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
-            <tbody id="stock-rows"></tbody>
-          </table>
-        </div>
-        <p class="empty-state" id="empty-state">Aucun article. Ajoutez votre premier article ci-dessus.</p>
-        <p class="no-results" id="no-results" hidden>Aucun résultat pour cette recherche.</p>
-      </section>
-      <div class="dialog-footer">
-        <button class="quiet-button" type="button" data-dialog-close>Fermer</button>
-      </div>
-      </dialog>
-
-      <dialog class="workspace-dialog" id="sales-history-dialog" aria-labelledby="sales-history-title">
       <section class="sales-history" aria-labelledby="sales-history-title">
         <div class="stock-list-heading">
           <div><p class="eyebrow">Journal des ventes</p><h2 id="sales-history-title">Ventes journalières</h2></div>
@@ -214,12 +223,11 @@
         <div class="sales-period-controls">
           <div class="sales-period-control">
             <label for="sales-date">Choisir une date<input id="sales-date" type="date" required></label>
-            <button class="quiet-button" id="sales-date-button" type="button">Aller à la date</button>
           </div>
           <div class="sales-period-control">
             <label for="sales-month">Choisir un mois<input id="sales-month" type="month" required></label>
-            <button class="quiet-button" id="sales-month-button" type="button">Aller au mois</button>
           </div>
+          <button class="quiet-button" id="sales-filter-button" type="button">Choisir la date</button>
           <p class="sales-period-summary"><span id="sales-period-label">Ventes du jour</span><strong id="sales-period-total">0 CDF</strong></p>
         </div>
         <div class="table-scroll">
@@ -230,10 +238,13 @@
         </div>
         <p class="empty-state" id="sales-empty-state">Aucune vente enregistrée.</p>
       </section>
-      <div class="dialog-footer">
-        <button class="quiet-button" type="button" data-dialog-close>Fermer</button>
       </div>
-      </dialog>
+      <nav class="workspace-actions" aria-label="Ouvrir une section de gestion">
+        <button class="quiet-button" id="open-stock-entry-button" type="button" aria-haspopup="dialog" aria-controls="stock-entry-dialog">Entrée en stock</button>
+        <button class="quiet-button" id="open-inventory-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog">Articles en stock</button>
+        <button class="quiet-button" id="open-user-admin-button" type="button" aria-haspopup="dialog" aria-controls="user-admin-dialog" hidden>Gestion utilisateur</button>
+      </nav>
+      </div>
     </section>
     <p class="app-message setup-message" id="setup-message" role="alert" hidden></p>
     <footer class="app-footer">BS GROUP a.s.b.l. · Goma, Nord-Kivu</footer>

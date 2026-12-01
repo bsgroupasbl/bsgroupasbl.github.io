@@ -32,19 +32,51 @@ Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: getCorsHeaders(request.headers.get('Origin')) });
   if (request.method !== 'POST') return jsonResponse(request, { error: 'Méthode non autorisée.' }, 405);
 
-  let payload: { first_name?: unknown; last_name?: unknown; password?: unknown };
+  let payload: {
+    full_name?: unknown;
+    first_name?: unknown;
+    last_name?: unknown;
+    company?: unknown;
+    password?: unknown;
+  };
   try {
     payload = await request.json();
   } catch {
-    return jsonResponse(request, { error: 'Prénom, nom ou mot de passe incorrect.' }, 401);
+    return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
   }
 
+  const isLegacyPayload = typeof payload.full_name !== 'string'
+    && typeof payload.first_name === 'string'
+    && typeof payload.last_name === 'string';
+  const fullName = typeof payload.full_name === 'string' ? payload.full_name.trim().replace(/\s+/g, ' ') : '';
   const firstName = typeof payload.first_name === 'string' ? payload.first_name.trim() : '';
   const lastName = typeof payload.last_name === 'string' ? payload.last_name.trim() : '';
+  const company = typeof payload.company === 'string' ? payload.company : '';
   const password = typeof payload.password === 'string' ? payload.password : '';
   const validName = /^[\p{L}][\p{L} '-]{0,59}$/u;
-  if (!validName.test(firstName) || !validName.test(lastName) || password.length < 1 || password.length > 256) {
-    return jsonResponse(request, { error: 'Prénom, nom ou mot de passe incorrect.' }, 401);
+  const validFullName = /^[\p{L}][\p{L} '-]{1,120}$/u;
+  const validCompanies = new Set(['print', 'cafe', 'pharma', 'tech']);
+  let nameCandidates: { firstName: string; lastName: string }[] = [];
+  if (isLegacyPayload) {
+    if (validName.test(firstName) && validName.test(lastName)) nameCandidates = [{ firstName, lastName }];
+  } else if (validFullName.test(fullName)) {
+    const nameParts = fullName.split(' ');
+    nameCandidates = nameParts.flatMap((_, index) => {
+      if (index === 0) return [];
+      const candidateFirstName = nameParts.slice(0, index).join(' ');
+      const candidateLastName = nameParts.slice(index).join(' ');
+      return validName.test(candidateFirstName) && validName.test(candidateLastName)
+        ? [{ firstName: candidateFirstName, lastName: candidateLastName }]
+        : [];
+    });
+  }
+  if (
+    nameCandidates.length === 0
+    || (!isLegacyPayload && !validCompanies.has(company))
+    || password.length < 1
+    || password.length > 256
+  ) {
+    return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
   }
 
   const adminClient = createClient(projectUrl, serviceRoleKey, {
@@ -54,25 +86,43 @@ Deno.serve(async (request: Request) => {
     auth: { autoRefreshToken: false, persistSession: false }
   });
 
-  const { data: profile, error: profileError } = await adminClient
+  const profileFilter = nameCandidates
+    .map(({ firstName, lastName }) => `and(first_name.ilike."${firstName}",last_name.ilike."${lastName}")`)
+    .join(',');
+  const { data: profiles, error: profileError } = await adminClient
     .from('profiles')
-    .select('user_id')
-    .ilike('first_name', firstName)
-    .ilike('last_name', lastName)
-    .maybeSingle();
-  if (profileError || !profile) {
-    return jsonResponse(request, { error: 'Prénom, nom ou mot de passe incorrect.' }, 401);
+    .select('user_id, company, role')
+    .or(profileFilter);
+  if (profileError) {
+    return jsonResponse(request, { error: 'Impossible de vérifier le compte pour le moment.' }, 500);
+  }
+
+  const matchingProfiles = new Map<string, { user_id: string; company: string | null; role: string }>();
+  for (const profile of profiles || []) {
+    if (profile.role === 'admin' || isLegacyPayload || profile.company === company) {
+      matchingProfiles.set(profile.user_id, profile);
+    }
+  }
+  if (matchingProfiles.size !== 1) {
+    return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
+  }
+  const profile = matchingProfiles.values().next().value;
+  if (!profile) {
+    return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
   }
 
   const { data: authUser, error: authUserError } = await adminClient.auth.admin.getUserById(profile.user_id);
+  if (authUserError) {
+    return jsonResponse(request, { error: 'Impossible de vérifier le compte pour le moment.' }, 500);
+  }
   const email = authUser.user?.email;
-  if (authUserError || !email) {
-    return jsonResponse(request, { error: 'Prénom, nom ou mot de passe incorrect.' }, 401);
+  if (!email) {
+    return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
   }
 
   const { data: login, error: loginError } = await loginClient.auth.signInWithPassword({ email, password });
   if (loginError || !login.session) {
-    return jsonResponse(request, { error: 'Prénom, nom ou mot de passe incorrect.' }, 401);
+    return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
   }
 
   return jsonResponse(request, {

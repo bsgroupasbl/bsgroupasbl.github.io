@@ -86,6 +86,16 @@ h1 { font-size: clamp(3.1rem, 6vw, 6.3rem); line-height: 0.98; margin-bottom: 28
 .contact-details { border-top: 1px solid rgba(255, 253, 248, 0.5); padding-top: 24px; }
 .contact-details > p:first-child { max-width: 400px; }
 .contact-email { display: inline-block; font-family: var(--serif); font-size: clamp(1.3rem, 2.5vw, 2.1rem); margin: 24px 0; text-decoration: none; }
+.contact-form { display: grid; gap: 14px; margin: 12px 0 30px; max-width: 520px; }
+.contact-form label { color: var(--white); display: grid; font-size: 0.78rem; gap: 6px; }
+.contact-form input, .contact-form textarea { background: var(--white); border: 1px solid rgba(23, 49, 58, 0.3); border-radius: 0; color: var(--ink); font: inherit; padding: 11px 12px; width: 100%; }
+.contact-form textarea { min-height: 130px; resize: vertical; }
+.contact-form input:focus-visible, .contact-form textarea:focus-visible, .contact-submit:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.contact-submit { align-items: center; border: 0; cursor: pointer; font: inherit; justify-content: space-between; min-height: 48px; }
+.contact-submit:disabled { cursor: not-allowed; opacity: 0.7; }
+.contact-spinner { animation: contact-spin 700ms linear infinite; border: 2px solid rgba(255, 253, 248, 0.45); border-radius: 50%; border-top-color: var(--white); display: inline-block; flex: 0 0 18px; height: 18px; width: 18px; }
+.contact-spinner[hidden] { display: none; }
+.contact-form-status { font-size: 0.85rem; margin: 0; min-height: 1.5em; }
 .contact-location { font-size: 0.85rem; line-height: 1.5; }
 .site-footer { align-items: center; background: var(--ink); color: var(--white); display: flex; gap: 40px; justify-content: space-between; padding: 24px clamp(22px, 5vw, 76px); }
 .footer-logo { display: block; height: 42px; object-fit: contain; width: 160px; }
@@ -113,4 +123,6 @@ h1 { font-size: clamp(3.1rem, 6vw, 6.3rem); line-height: 0.98; margin-bottom: 28
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .activity-card { transition: none; }
+  .contact-spinner { animation-duration: 1.4s; }
 }
+@keyframes contact-spin { to { transform: rotate(360deg); } }
