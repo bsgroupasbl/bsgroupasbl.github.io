@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Gestion de stock | BS GROUP</title>
-  <link rel="stylesheet" href="stock.css?v=ui-polish-1">
-  <script type="module" src="stock.js?v=prenom-nom-6"></script>
+  <link rel="stylesheet" href="stock.css?v=invoice-print-2">
+  <script type="module" src="stock.js?v=invoice-print-2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script>
     emailjs.init("Nq0YSbj2WGZWCY9Ri");
@@ -217,13 +217,12 @@
           <div><p class="eyebrow">Journal des ventes</p><h2 id="sales-history-title">Ventes journalières</h2></div>
         </div>
         <div class="sales-period-controls">
-          <div class="sales-period-control">
-            <label for="sales-date">Choisir une date<input id="sales-date" type="date" required></label>
-          </div>
-          <div class="sales-period-control">
-            <label for="sales-month">Choisir un mois<input id="sales-month" type="month" required></label>
-          </div>
-          <button class="quiet-button" id="sales-filter-button" type="button">Choisir la date</button>
+          <button class="quiet-button" id="sales-filter-button" type="button" aria-expanded="false" aria-controls="sales-range-form">Choisir les dates</button>
+          <form class="sales-range-form" id="sales-range-form" hidden>
+            <label for="sales-date-start">Date de début<input id="sales-date-start" type="date" required></label>
+            <label for="sales-date-end">Date de fin<input id="sales-date-end" type="date" required></label>
+            <button class="primary-button" type="submit">Afficher les ventes <span aria-hidden="true">→</span></button>
+          </form>
           <p class="sales-period-summary"><span id="sales-period-label">Ventes du jour</span><strong id="sales-period-total">0 CDF</strong></p>
         </div>
         <div class="table-scroll">
@@ -232,7 +231,7 @@
             <tbody id="sales-rows"></tbody>
           </table>
         </div>
-        <p class="empty-state" id="sales-empty-state">Aucune vente enregistrée.</p>
+        <p class="empty-state" id="sales-empty-state">Aucune vente enregistrée pour cette période.</p>
       </section>
       </div>
       <nav class="workspace-actions" aria-label="Ouvrir une section de gestion">
