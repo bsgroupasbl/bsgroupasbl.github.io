@@ -16,7 +16,7 @@ Le couple prenom + nom doit etre unique. La connexion utilise prenom + nom + mot
 
 La migration mise a jour configure deja les fonctions de vente pour les roles `admin`, `manager` et `viewer`; il n'est donc pas necessaire d'executer `allow-consultant-sales.sql` apres celle-ci. Ce script reste pour les anciennes installations qui n'ont pas encore mis a jour leur fonction de vente. Le prix unitaire reel est conserve dans l'historique; le prix de reference reste fixe dans l'inventaire. Le panier est valide en une transaction, avec un horodatage, l'ordre des articles et le nom du validant conserves pour chaque ligne. Les politiques RLS d'ajout, de modification et de suppression restent reservees aux administrateurs et gestionnaires.
 
-Dans l'espace entreprise, l'entree d'un article existant augmente sa quantite sans modifier ses autres informations. Le journal des ventes affiche d'abord le jour courant. Le bouton « Choisir les dates » permet ensuite de filtrer entre une date de debut et une date de fin; les dates du journal sont affichees au format jour-mois-annee. Le montant de la periode est calcule et une facture peut etre imprimee pour chaque vente groupee.
+Dans l'espace entreprise, l'entree d'un article existant augmente sa quantite sans modifier ses autres informations. Le journal des ventes affiche d'abord le jour courant. Le bouton « Choisir les dates » permet ensuite de filtrer entre une date de debut et une date de fin; les dates de vente et d'expiration sont affichees comme « 14 Décembre 2026 ». Le montant de la periode est calcule et une facture peut etre imprimee pour chaque vente groupee.
 
 ## Numerotation et impression des factures
 
