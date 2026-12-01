@@ -18,6 +18,12 @@ La migration mise a jour configure deja les fonctions de vente pour les roles `a
 
 Dans l'espace entreprise, l'entree d'un article existant augmente sa quantite sans modifier ses autres informations. Les ventes peuvent etre filtrees par jour ou par mois, le montant de la periode est calcule et une facture peut etre imprimee pour chaque vente groupee.
 
+## Numerotation et impression des factures
+
+Apres `upgrade-companies-sales.sql`, executer `invoice-numbering.sql` dans le SQL Editor Supabase. Cette migration attribue aux ventes existantes un numero chronologique par entreprise, mois et annee, puis reserve le numero au moment de chaque nouvelle vente. La fonction de facture verifie aussi l'entreprise du compte avant de retourner un numero. La nouvelle maquette d'impression utilise le logo BS GROUP, l'activite de l'entreprise, les montants en CDF, le total en toutes lettres, la date de vente et le nom de la personne connectee qui imprime.
+
+La page peut continuer a enregistrer des ventes avant cette migration, mais l'impression de la nouvelle facture exige que `invoice-numbering.sql` soit execute.
+
 ## Deploiement des fonctions
 
 Dans le tableau de bord Supabase, **Edge Functions**, deployer les deux fonctions depuis leurs fichiers. Regler la validation JWT selon `config.toml` :

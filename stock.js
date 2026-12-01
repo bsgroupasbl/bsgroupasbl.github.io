@@ -2,10 +2,30 @@
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
 
 const companies = {
-  print: { name: 'BS PRINT', pharma: false },
-  cafe: { name: 'BS CAFÉ', pharma: false },
-  pharma: { name: 'BS PHARMA', pharma: true },
-  tech: { name: 'BS TECH', pharma: false }
+  print: {
+    name: 'BS PRINT',
+    invoiceDescription: `VENTE DES MATERIELS DE BUREAU ET ELECTRONIQUE
+SERVICE DE FILMAGE, VIDEO, PHOTOGRAPHIE ET INFOGRAPHIE
+IMPRESSION DES AFFICHES, CARTES DE SERVICE ET DE VISITE,
+TRACTS, INSIGNES, ENVELOPPES, T-SHIRT, CHEMISE, TASSE,
+AGENDA, CALENDRIER, ROLL UP ET TOUT SUPPORT`,
+    pharma: false
+  },
+  cafe: {
+    name: 'BS CAFÉ',
+    invoiceDescription: 'VENTE DE CAFÉ, BOISSONS, RESTAURATION ET SERVICES ASSOCIÉS',
+    pharma: false
+  },
+  pharma: {
+    name: 'BS PHARMA',
+    invoiceDescription: 'VENTE DE PRODUITS PHARMACEUTIQUES, MATÉRIEL MÉDICAL ET ARTICLES DE SANTÉ',
+    pharma: true
+  },
+  tech: {
+    name: 'BS TECH',
+    invoiceDescription: 'VENTE DE MATÉRIEL INFORMATIQUE ET ÉLECTRONIQUE, MAINTENANCE ET SERVICES NUMÉRIQUES',
+    pharma: false
+  }
 };
 const searchParams = new URLSearchParams(window.location.search);
 const hashParams = new URLSearchParams(window.location.hash.slice(1));
@@ -421,7 +441,7 @@ salesFilterButton.addEventListener('click', async () => {
 });
 salesRows.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-action="print-invoice"]');
-  if (button) printInvoice(button.dataset.id);
+  if (button) void printInvoice(button.dataset.id);
 });
 
 searchInput.addEventListener('input', renderProducts);
@@ -722,57 +742,158 @@ function monthSalesRange(value) {
   };
 }
 
-function printInvoice(batchId) {
+async function printInvoice(batchId) {
   const sales = currentSales.filter((sale) => sale.sale_batch_id === batchId);
   if (sales.length === 0) {
     showMessage(saleMessage, 'Aucune ligne trouvée pour cette facture.', true);
     return;
   }
 
+  showMessage(saleMessage, 'Préparation de la facture…');
+  let invoiceNumberResult;
+  try {
+    invoiceNumberResult = await supabase.rpc('get_or_assign_invoice_number', {
+      p_sale_batch_id: batchId
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'erreur de connexion';
+    showMessage(saleMessage, `Impossible de préparer la facture : ${detail}.`, true);
+    return;
+  }
+  const { data: invoiceNumber, error: invoiceNumberError } = invoiceNumberResult;
+  if (invoiceNumberError) {
+    const migrationRequired = invoiceNumberError.code === 'PGRST202'
+      || invoiceNumberError.message?.includes('get_or_assign_invoice_number');
+    const message = migrationRequired
+      ? `Mise à jour SQL requise. Exécutez supabase/invoice-numbering.sql : ${invoiceNumberError.message}`
+      : friendlyError(invoiceNumberError);
+    showMessage(saleMessage, message, true);
+    return;
+  }
+  if (typeof invoiceNumber !== 'string' || !invoiceNumber.trim()) {
+    showMessage(saleMessage, 'Le numéro de facture n’a pas pu être attribué.', true);
+    return;
+  }
+
   const invoice = document.createElement('main');
   invoice.id = 'invoice-print';
-  const title = document.createElement('h1');
-  title.textContent = 'Facture de vente';
-  invoice.append(title);
-  const companyName = document.createElement('p');
+  const invoiceHeader = document.createElement('header');
+  invoiceHeader.className = 'invoice-header';
+  const logo = document.createElement('img');
+  logo.className = 'invoice-logo';
+  logo.alt = 'BS GROUP';
+  logo.src = new URL('./logo bs group asbl.png', import.meta.url).href;
+  const companyDetails = document.createElement('div');
+  companyDetails.className = 'invoice-company';
+  const companyName = document.createElement('h2');
+  companyName.className = 'invoice-company-name';
   companyName.textContent = company.name;
-  invoice.append(companyName);
-  const date = document.createElement('p');
-  date.textContent = `Date : ${new Date(sales[0].sold_at).toLocaleString('fr-CD')}`;
-  invoice.append(date);
-  const seller = document.createElement('p');
-  seller.textContent = `Validé par : ${sales[0].sold_by_name || '—'}`;
-  invoice.append(seller);
+  const companyDescription = document.createElement('p');
+  companyDescription.className = 'invoice-company-description';
+  companyDescription.textContent = company.invoiceDescription;
+  companyDetails.append(companyName, companyDescription);
+  invoiceHeader.append(logo, companyDetails);
 
+  const title = document.createElement('h1');
+  title.className = 'invoice-title';
+  title.textContent = `FACTURE N° ${invoiceNumber}`;
+  invoice.append(invoiceHeader, title);
+
+  const invoiceContent = document.createElement('section');
+  invoiceContent.className = 'invoice-content';
+  const watermark = document.createElement('img');
+  watermark.className = 'invoice-watermark';
+  watermark.alt = '';
+  watermark.setAttribute('aria-hidden', 'true');
+  watermark.src = logo.src;
+  invoiceContent.append(watermark);
   const table = document.createElement('table');
-  const header = document.createElement('thead');
-  const headerRow = document.createElement('tr');
-  for (const label of ['Article', 'Quantité', 'Prix unitaire', 'Total']) addCell(headerRow, label);
-  header.append(headerRow);
-  table.append(header);
-  const body = document.createElement('tbody');
-  let total = 0;
-  for (const sale of sales) {
-    const row = document.createElement('tr');
-    addCell(row, sale.item_name);
-    addCell(row, String(sale.quantity));
-    addCell(row, formatCdf(sale.unit_price));
-    addCell(row, formatCdf(sale.total_amount));
-    total += Number(sale.total_amount || 0);
-    body.append(row);
+  table.className = 'invoice-table';
+  const tableHeader = table.createTHead();
+  const headerRow = tableHeader.insertRow();
+  for (const label of ['N°', 'LIBELLÉS', 'Q.TÉ', 'P.U (CDF)', 'P.T (CDF)']) {
+    const cell = document.createElement('th');
+    cell.scope = 'col';
+    cell.textContent = label;
+    headerRow.append(cell);
   }
-  table.append(body);
-  invoice.append(table);
-  const totalLine = document.createElement('p');
-  totalLine.className = 'invoice-total';
-  totalLine.textContent = `Total : ${formatCdf(total)}`;
-  invoice.append(totalLine);
+  const body = table.createTBody();
+  let total = 0;
+  const visibleRows = Math.max(sales.length, 3);
+  for (let index = 0; index < visibleRows; index += 1) {
+    const sale = sales[index];
+    const row = body.insertRow();
+    row.className = 'invoice-item-row';
+    const values = sale
+      ? [
+        String(index + 1),
+        sale.item_name,
+        String(sale.quantity),
+        Number(sale.unit_price || 0).toLocaleString('fr-CD', { maximumFractionDigits: 2 }),
+        Number(sale.total_amount || 0).toLocaleString('fr-CD', { maximumFractionDigits: 2 })
+      ]
+      : [String(index + 1), '', '', '', ''];
+    for (const value of values) {
+      const cell = row.insertCell();
+      cell.textContent = value;
+    }
+    if (sale) total += Number(sale.total_amount || 0);
+  }
+  const wordsRow = body.insertRow();
+  wordsRow.className = 'invoice-words-row';
+  const wordsCell = wordsRow.insertCell();
+  wordsCell.colSpan = 5;
+  let amountWords;
+  try {
+    amountWords = amountInFrench(total);
+  } catch (error) {
+    showMessage(saleMessage, error.message, true);
+    return;
+  }
+  wordsCell.textContent = `Nous disons : ${amountWords}`;
+  const totalRow = body.insertRow();
+  totalRow.className = 'invoice-total-row';
+  const totalLabel = document.createElement('th');
+  totalLabel.colSpan = 4;
+  totalLabel.scope = 'row';
+  totalLabel.textContent = 'TOTAL';
+  totalRow.append(totalLabel);
+  const totalCell = totalRow.insertCell();
+  totalCell.textContent = formatCdf(total);
+  invoiceContent.append(table);
+  invoice.append(invoiceContent);
+
+  const invoiceFooter = document.createElement('footer');
+  invoiceFooter.className = 'invoice-footer';
+  const soldAt = new Date(sales[0].sold_at);
+  const dateLine = document.createElement('p');
+  dateLine.textContent = `Fait à Goma, le ${new Intl.DateTimeFormat('fr-CD', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Africa/Lubumbashi'
+  }).format(soldAt)}`;
+  const validatorLine = document.createElement('p');
+  validatorLine.textContent = `Validé par : ${sales[0].sold_by_name || '—'}`;
+  const printerName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || '—';
+  const printerLine = document.createElement('p');
+  printerLine.textContent = `Imprimé par « ${printerName} »`;
+  invoiceFooter.append(dateLine, validatorLine, printerLine);
+  invoice.append(invoiceFooter);
   document.body.append(invoice);
+
+  try {
+    await Promise.all([logo.decode(), watermark.decode()]);
+  } catch {
+    invoice.remove();
+    showMessage(saleMessage, 'Le logo BS GROUP n’a pas pu être chargé pour la facture.', true);
+    return;
+  }
 
   const removeInvoice = () => invoice.remove();
   window.addEventListener('afterprint', removeInvoice, { once: true });
   window.print();
-  window.setTimeout(removeInvoice, 1000);
+  window.setTimeout(removeInvoice, 60000);
 }
 
 function populateSaleProducts() {
@@ -973,6 +1094,67 @@ function createActionButton(label, action, id, accessibleName) {
 
 function formatCdf(value) {
   return `${Number(value || 0).toLocaleString('fr-CD', { maximumFractionDigits: 2 })} CDF`;
+}
+
+function amountInFrench(value) {
+  const amount = Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+  if (!Number.isFinite(amount) || amount < 0 || amount >= 1000000000000) {
+    throw new RangeError('Le montant ne peut pas être écrit en toutes lettres.');
+  }
+  const whole = Math.floor(amount);
+  const cents = Math.round((amount - whole) * 100);
+  const majorUnit = whole === 1 ? 'franc congolais' : 'francs congolais';
+  const centText = cents
+    ? ` et ${integerInFrench(cents)} centime${cents === 1 ? '' : 's'}`
+    : '';
+  return `${integerInFrench(whole)} ${majorUnit}${centText}`;
+}
+
+function integerInFrench(value) {
+  if (value < 1000) return hundredsInFrench(value);
+  const scales = [
+    { value: 1000000000, name: 'milliard' },
+    { value: 1000000, name: 'million' },
+    { value: 1000, name: 'mille' }
+  ];
+  let remainder = value;
+  const parts = [];
+  for (const scale of scales) {
+    const count = Math.floor(remainder / scale.value);
+    if (!count) continue;
+    const countText = scale.value === 1000 && count === 1
+      ? ''
+      : `${hundredsInFrench(count)} `;
+    parts.push(`${countText}${scale.name}${scale.name === 'mille' || count === 1 ? '' : 's'}`);
+    remainder %= scale.value;
+  }
+  if (remainder) parts.push(hundredsInFrench(remainder));
+  return parts.join(' ');
+}
+
+function hundredsInFrench(value) {
+  if (value < 100) return tensInFrench(value);
+  const hundreds = Math.floor(value / 100);
+  const remainder = value % 100;
+  const prefix = hundreds === 1 ? 'cent' : `${tensInFrench(hundreds)} cent${remainder ? '' : 's'}`;
+  return remainder ? `${prefix} ${tensInFrench(remainder)}` : prefix;
+}
+
+function tensInFrench(value) {
+  const units = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize'];
+  if (value <= 16) return units[value];
+  if (value < 20) return `dix-${units[value - 10]}`;
+  const tens = { 20: 'vingt', 30: 'trente', 40: 'quarante', 50: 'cinquante', 60: 'soixante' };
+  if (value < 70) {
+    const base = Math.floor(value / 10) * 10;
+    const remainder = value % 10;
+    if (!remainder) return tens[base];
+    return remainder === 1 ? `${tens[base]} et un` : `${tens[base]}-${units[remainder]}`;
+  }
+  if (value === 71) return 'soixante et onze';
+  if (value < 80) return `soixante-${tensInFrench(value - 60)}`;
+  if (value === 80) return 'quatre-vingts';
+  return `quatre-vingt-${tensInFrench(value - 80)}`;
 }
 
 async function loginFunctionErrorMessage(error) {
