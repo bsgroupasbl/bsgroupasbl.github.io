@@ -2,7 +2,7 @@
 
 ## Migration du projet existant
 
-Le projet actuel a deja execute `setup.sql` et possede des profils et articles. Dans Supabase **SQL Editor**, executer une seule fois `upgrade-companies-sales.sql`. Cette migration elargit les entreprises a `print`, `cafe`, `pharma` et `tech`, ajoute les noms et prix manquants, puis cree l'historique de vente et la fonction transactionnelle qui diminue le stock. Elle ne supprime pas les articles existants.
+Le projet actuel a deja execute `setup.sql` et possede des profils et articles. Dans Supabase **SQL Editor**, executer `upgrade-companies-sales.sql`. Cette migration elargit les entreprises a `print`, `cafe`, `pharma` et `tech`, ajoute les noms et prix manquants, cree l'historique de vente et les fonctions transactionnelles de gestion du stock et des ventes. Elle ne supprime pas les articles existants et peut etre relancee pour installer ses mises a jour.
 
 Apres la migration, attribuer le nom et le postnom au profil admin deja cree. Remplacer les exemples et l'UUID par les vraies valeurs dans le SQL Editor :
 
@@ -14,7 +14,9 @@ where user_id = 'UUID_DE_TON_COMPTE_ADMIN';
 
 Le couple prenom + nom doit etre unique. La connexion utilise prenom + nom + mot de passe; l'adresse e-mail reste utilisee pour recevoir l'invitation et recuperer le compte.
 
-Pour autoriser les consultants a enregistrer des ventes sans leur donner le droit de modifier l'inventaire, executer `allow-consultant-sales.sql` une fois dans le SQL Editor. Les ventes diminuent le stock via `record_sale`; les politiques RLS d'ajout, de modification et de suppression restent reservees aux administrateurs et gestionnaires.
+La migration mise a jour configure deja les fonctions de vente pour les roles `admin`, `manager` et `viewer`; il n'est donc pas necessaire d'executer `allow-consultant-sales.sql` apres celle-ci. Ce script reste pour les anciennes installations qui n'ont pas encore mis a jour leur fonction de vente. Le prix unitaire reel est conserve dans l'historique; le prix de reference reste fixe dans l'inventaire. Le panier est valide en une transaction, avec un horodatage, l'ordre des articles et le nom du validant conserves pour chaque ligne. Les politiques RLS d'ajout, de modification et de suppression restent reservees aux administrateurs et gestionnaires.
+
+Dans l'espace entreprise, l'entree d'un article existant augmente sa quantite sans modifier ses autres informations. Les ventes peuvent etre filtrees par jour ou par mois, le montant de la periode est calcule et une facture peut etre imprimee pour chaque vente groupee.
 
 ## Deploiement des fonctions
 

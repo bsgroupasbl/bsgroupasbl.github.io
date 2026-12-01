@@ -43,6 +43,15 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 .inventory-heading h1 { margin-bottom: 8px; }
 .inventory-company { margin: 0; }
 .inventory-session-actions { align-items: end; display: flex; flex-wrap: wrap; gap: 10px; }
+.workspace-actions { border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 10px; padding: 18px 0 22px; }
+.workspace-actions .quiet-button { background: var(--white); }
+.workspace-dialog { background: var(--paper); border: 1px solid var(--line); color: var(--ink); max-height: 88vh; max-width: 1120px; overflow: auto; padding: 28px; width: calc(100% - 32px); }
+.workspace-dialog::backdrop { backdrop-filter: blur(2px); background: rgba(15, 30, 34, 0.62); }
+.workspace-dialog .user-admin-panel { padding-top: 0; }
+.workspace-dialog .stock-list, .workspace-dialog .sales-history { padding-top: 0; }
+.dialog-heading-actions { align-items: end; display: flex; gap: 14px; justify-content: flex-end; }
+.dialog-heading-actions > p { color: var(--muted); font-size: 0.84rem; margin: 0; }
+.dialog-footer { border-top: 1px solid var(--line); display: flex; justify-content: flex-end; margin-top: 24px; padding-top: 16px; }
 .company-switcher { color: var(--muted); display: grid; font-size: 0.75rem; gap: 5px; }
 .company-switcher select { background: var(--white); border: 1px solid var(--line); color: var(--ink); min-height: 40px; padding: 8px 10px; }
 .company-switcher select:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
@@ -60,6 +69,8 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 #invite-submit-button:disabled { cursor: wait; opacity: 0.6; }
 .product-form { border-bottom: 1px solid var(--line); padding: 28px 0 30px; }
 .product-form h2 { margin-bottom: 18px; }
+.product-match-message { color: #32614f; font-size: 0.82rem; margin: 14px 0 0; }
+.product-match-message.is-match { color: var(--coral); }
 .form-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .form-actions .primary-button { margin-top: 0; }
 .form-grid { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -68,14 +79,26 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 .sales-heading h2 { margin: 0; }
 .sales-heading > p { color: var(--muted); font-size: 0.84rem; margin: 0; }
 #sale-form { display: grid; gap: 14px; justify-items: start; }
-.sale-form-grid { align-items: end; display: grid; gap: 14px; grid-template-columns: minmax(0, 1.5fr) minmax(130px, 0.6fr) minmax(180px, 0.8fr); width: 100%; }
+.sale-form-grid { align-items: end; display: grid; gap: 14px; grid-template-columns: minmax(0, 1.3fr) minmax(120px, 0.55fr) minmax(150px, 0.8fr) minmax(180px, 0.9fr) minmax(150px, 0.8fr); width: 100%; }
 .sale-form-grid label { color: var(--muted); display: grid; font-size: 0.78rem; gap: 6px; }
 .sale-form-grid select { background: var(--white); border: 1px solid var(--line); color: var(--ink); min-height: 42px; padding: 9px 11px; width: 100%; }
 .sale-form-grid select:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
-.sale-total { border-left: 1px solid var(--line); display: grid; gap: 3px 14px; grid-template-columns: 1fr 1fr; min-height: 60px; padding-left: 14px; }
-.sale-total span { color: var(--muted); font-size: 0.7rem; }
-.sale-total strong { font-size: 0.86rem; font-weight: normal; }
+.sale-reference-price, .sale-total { border-left: 1px solid var(--line); display: grid; gap: 6px; min-height: 60px; padding-left: 14px; }
+.sale-reference-price span, .sale-total span { color: var(--muted); font-size: 0.7rem; }
+.sale-reference-price strong, .sale-total strong { font-size: 0.86rem; font-weight: normal; }
 .sales-history { padding-top: 32px; }
+.sales-period-controls { align-items: end; display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 18px; }
+.sales-period-control { align-items: end; display: flex; gap: 8px; }
+.sales-period-control label { color: var(--muted); display: grid; font-size: 0.75rem; gap: 5px; width: 180px; }
+.sales-period-control .quiet-button { white-space: nowrap; }
+.sales-period-summary { align-items: baseline; border-left: 1px solid var(--line); display: flex; gap: 12px; margin: 0 0 4px auto; padding-left: 16px; }
+.sales-period-summary span { color: var(--muted); font-size: 0.82rem; }
+.sales-period-summary strong { font-weight: normal; }
+.sale-cart { margin-top: 24px; width: 100%; }
+.sale-cart h3 { font-family: var(--serif); font-size: 1.2rem; font-weight: normal; margin: 0; }
+.sale-cart table { min-width: 560px; }
+.sale-cart-total { align-items: center; display: flex; gap: 12px; justify-content: flex-end; margin: 14px 0 0; }
+.sale-cart-total strong { font-weight: normal; }
 .stock-list { padding-top: 32px; }
 .stock-list-heading { align-items: end; display: flex; justify-content: space-between; margin-bottom: 18px; }
 .search-label { width: min(270px, 42%); }
@@ -92,7 +115,9 @@ td:first-child { font-weight: bold; }
 .row-actions button:hover { border-color: var(--coral); color: var(--coral); }
 .stock-status { color: #32614f; font-size: 0.75rem; white-space: nowrap; }
 .stock-status.low { color: #b24932; font-weight: bold; }
-.sales-history table { min-width: 620px; }
+.sales-history table { min-width: 900px; }
+.sales-history td button { background: transparent; border: 1px solid var(--line); color: var(--ink); cursor: pointer; min-height: 32px; padding: 4px 8px; white-space: nowrap; }
+.sales-history td button:hover { border-color: var(--coral); color: var(--coral); }
 .empty-state, .no-results { color: var(--muted); font-size: 0.9rem; padding: 24px 12px; text-align: center; }
 .app-footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.75rem; padding: 18px 0 26px; }
 .visually-hidden { clip: rect(0, 0, 0, 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
@@ -110,10 +135,15 @@ td:first-child { font-weight: bold; }
   .inventory-heading h1 { font-size: 2.25rem; }
   .quiet-button { font-size: 0.75rem; }
   .user-admin-heading, .sales-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .dialog-heading-actions { align-items: flex-start; flex-direction: column; }
+  .sales-period-controls { align-items: stretch; flex-direction: column; gap: 12px; }
+  .sales-period-control { align-items: end; }
+  .sales-period-control label { flex: 1; width: auto; }
+  .sales-period-summary { border-left: 0; justify-content: space-between; margin-left: 0; padding-left: 0; width: 100%; }
   .invite-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sale-form-grid { grid-template-columns: minmax(0, 1fr) minmax(120px, 0.6fr); }
-  .sale-total { grid-column: 1 / -1; }
+  .sale-reference-price, .sale-total { grid-column: 1 / -1; }
 }
 @media (max-width: 440px) {
   .app-shell { padding: 0 16px; }
@@ -125,7 +155,22 @@ td:first-child { font-weight: bold; }
   .company-switcher { width: 100%; }
   .company-switcher select { width: 100%; }
   .invite-form-grid { grid-template-columns: 1fr; }
+  .workspace-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .workspace-actions .quiet-button { width: 100%; }
+  .workspace-dialog { padding: 18px; width: calc(100% - 20px); }
   .sale-form-grid { grid-template-columns: 1fr; }
-  .sale-total { grid-column: auto; }
+  .sale-reference-price, .sale-total { grid-column: auto; }
+  .sales-period-control { align-items: stretch; flex-direction: column; }
+  .sales-period-control label { width: 100%; }
 }
 
+#invoice-print { display: none; }
+@media print {
+  body > * { display: none !important; }
+  body > #invoice-print { color: #111; display: block !important; font: 14px Arial, sans-serif; padding: 24px; }
+  #invoice-print h1 { font-size: 24px; margin-bottom: 8px; }
+  #invoice-print p { margin: 5px 0; }
+  #invoice-print table { border-collapse: collapse; margin-top: 24px; min-width: 0; width: 100%; }
+  #invoice-print th, #invoice-print td { background: transparent; border: 1px solid #bbb; color: #111; padding: 8px; }
+  #invoice-print .invoice-total { font-size: 18px; font-weight: bold; margin-top: 20px; text-align: right; }
+}
