@@ -153,9 +153,20 @@ td:first-child { font-weight: bold; }
 .row-actions button:hover { border-color: var(--coral); color: var(--coral); }
 .stock-status { color: #32614f; font-size: 0.75rem; white-space: nowrap; }
 .stock-status.low { color: #b24932; font-weight: bold; }
-.sales-history table { min-width: 900px; }
+.sales-history table { min-width: 1020px; }
+.invoice-management-table { min-width: 1040px; }
 .sales-history td button { background: transparent; border: 1px solid var(--line); color: var(--ink); cursor: pointer; min-height: 32px; padding: 4px 8px; white-space: nowrap; }
 .sales-history td button:hover { border-color: var(--coral); color: var(--coral); }
+.sales-history .admin-hover-button { opacity: 0; transition: opacity 140ms ease; }
+.sales-history tbody tr:hover .admin-hover-button,
+.sales-history .admin-hover-button:focus-visible { opacity: 1; }
+.invoice-management .admin-hover-button { opacity: 0; transition: opacity 140ms ease; }
+.invoice-management tbody tr:hover .admin-hover-button,
+.invoice-management .admin-hover-button:focus-visible { opacity: 1; }
+@media (hover: none) {
+  .sales-history .admin-hover-button,
+  .invoice-management .admin-hover-button { opacity: 1; }
+}
 .empty-state, .no-results { color: var(--muted); font-size: 0.9rem; padding: 24px 12px; text-align: center; }
 .app-footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.75rem; padding: 18px 0 26px; }
 .visually-hidden { clip: rect(0, 0, 0, 0); clip-path: inset(50%); height: 1px; left: 0; overflow: hidden; position: absolute; top: 0; white-space: nowrap; width: 1px; }
