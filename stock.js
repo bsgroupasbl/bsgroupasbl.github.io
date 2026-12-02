@@ -76,6 +76,8 @@ const saleCartEmptyState = document.querySelector('#sale-cart-empty-state');
 const saleCartTotal = document.querySelector('#sale-cart-total');
 const salesStartInput = document.querySelector('#sales-date-start');
 const salesEndInput = document.querySelector('#sales-date-end');
+const salesStartPicker = document.querySelector('#sales-date-start-picker');
+const salesEndPicker = document.querySelector('#sales-date-end-picker');
 const salesRangeForm = document.querySelector('#sales-range-form');
 const salesFilterButton = document.querySelector('#sales-filter-button');
 const salesPeriodLabel = document.querySelector('#sales-period-label');
@@ -99,6 +101,8 @@ const emptyState = document.querySelector('#empty-state');
 const noResults = document.querySelector('#no-results');
 const loginMessage = document.querySelector('#login-message');
 const inventoryMessage = document.querySelector('#inventory-message');
+const stockAlerts = document.querySelector('#stock-alerts');
+const stockAlertList = document.querySelector('#stock-alert-list');
 const setupMessage = document.querySelector('#setup-message');
 const productFormTitle = document.querySelector('#product-form-title');
 const productSubmitButton = document.querySelector('#product-submit-button');
@@ -117,9 +121,12 @@ let salesLoadRequestId = 0;
 
 const today = new Date();
 const todayValue = toDateInputValue(today);
-salesStartInput.value = todayValue;
-salesEndInput.value = todayValue;
-let activeSalesRange = dateSalesRange(todayValue, todayValue);
+const todayCalendarDate = formatCalendarDate(today);
+salesStartInput.value = todayCalendarDate;
+salesEndInput.value = todayCalendarDate;
+salesStartPicker.value = todayValue;
+salesEndPicker.value = todayValue;
+let activeSalesRange = dateSalesRange(todayCalendarDate, todayCalendarDate);
 
 for (const [button, dialog] of [
   [openStockEntryButton, stockEntryDialog],
@@ -362,7 +369,8 @@ productForm.addEventListener('submit', async (event) => {
     unit_price: Number(formData.get('unit_price')),
     threshold: Number(formData.get('threshold')),
     batch: String(formData.get('batch')).trim(),
-    expiry: String(formData.get('expiry')) || null
+    expiry: String(formData.get('expiry')) || null,
+    expiry_alert_months: Number(formData.get('expiry_alert_months'))
   };
   const { error } = editingProductId
     ? await supabase.from('inventory').update(productData).eq('id', editingProductId).eq('company', companyKey)
@@ -427,6 +435,21 @@ salesFilterButton.addEventListener('click', () => {
   salesFilterButton.setAttribute('aria-expanded', String(isOpening));
   if (isOpening) salesStartInput.focus();
 });
+for (const [textInput, datePicker] of [
+  [salesStartInput, salesStartPicker],
+  [salesEndInput, salesEndPicker]
+]) {
+  textInput.addEventListener('input', () => {
+    const date = parseDateInput(textInput.value);
+    datePicker.value = date ? toDateInputValue(date) : '';
+  });
+  datePicker.addEventListener('change', () => {
+    const [year, month, day] = datePicker.value.split('-').map(Number);
+    textInput.value = year && month && day
+      ? formatCalendarDate(new Date(year, month - 1, day))
+      : '';
+  });
+}
 salesRangeForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const range = dateSalesRange(salesStartInput.value, salesEndInput.value);
@@ -553,6 +576,8 @@ function showLogin() {
   loginForm.reset();
   products = [];
   stockRows.replaceChildren();
+  stockAlertList.replaceChildren();
+  stockAlerts.hidden = true;
   salesRows.replaceChildren();
   showMessage(inventoryMessage, '');
 }
@@ -569,19 +594,28 @@ function syncCompanyDisplay() {
   document.querySelector('#inventory-company').textContent = company.name;
   document.querySelector('#batch-field').hidden = !company.pharma;
   document.querySelector('#expiry-field').hidden = !company.pharma;
+  document.querySelector('#expiry-alert-field').hidden = !company.pharma;
   if (companySelect.value !== companyKey) companySelect.value = companyKey;
 }
 
 async function loadProducts() {
   const requestId = ++productsLoadRequestId;
+  stockAlerts.hidden = true;
+  stockAlertList.replaceChildren();
   showMessage(inventoryMessage, 'Chargement du stock…');
   const { data, error } = await supabase
     .from('inventory')
-    .select('id, name, sku, quantity, unit, unit_price, threshold, batch, expiry')
+    .select('id, name, sku, quantity, unit, unit_price, threshold, batch, expiry, expiry_alert_months')
     .eq('company', companyKey)
     .order('name');
   if (error) {
-    if (requestId === productsLoadRequestId) showMessage(inventoryMessage, friendlyError(error), true);
+    if (requestId === productsLoadRequestId) {
+      const migrationRequired = error.message?.includes('expiry_alert_months');
+      const message = migrationRequired
+        ? `Mise à jour SQL requise. Exécutez supabase/expiry-alerts.sql : ${error.message}`
+        : friendlyError(error);
+      showMessage(inventoryMessage, message, true);
+    }
     return false;
   }
   if (requestId !== productsLoadRequestId) return false;
@@ -589,6 +623,7 @@ async function loadProducts() {
   showMessage(inventoryMessage, '');
   syncProductEntryMode();
   populateSaleProducts();
+  renderStockAlerts();
   renderProducts();
   return true;
 }
@@ -734,10 +769,14 @@ function dateSalesRange(startValue, endValue) {
 }
 
 function parseDateInput(value) {
-  const [year, month, day] = String(value || '').split('-').map(Number);
-  if (!year || !month || !day) return null;
+  const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(String(value || ''));
+  if (!match) return null;
+  const [, dayValue, monthValue, yearValue] = match;
+  const year = Number(yearValue);
+  const month = Number(monthValue);
+  const day = Number(dayValue);
   const date = new Date(year, month - 1, day);
-  return toDateInputValue(date) === value ? date : null;
+  return toDateInputValue(date) === `${yearValue}-${monthValue}-${dayValue}` ? date : null;
 }
 
 function formatCalendarDate(date) {
@@ -1036,7 +1075,7 @@ function renderProducts() {
     const row = document.createElement('tr');
     addCell(row, product.name);
     addCell(row, [product.sku, product.batch].filter(Boolean).join(' · ') || '—');
-    addCell(row, product.expiry || '—');
+    addCell(row, product.expiry ? formatExpiryDate(product.expiry) : '—');
 
     const quantityCell = document.createElement('td');
     if (profile.role === 'viewer') {
@@ -1077,6 +1116,70 @@ function renderProducts() {
   }
 }
 
+function renderStockAlerts() {
+  stockAlertList.replaceChildren();
+  const today = currentLubumbashiDate();
+  const alerts = [];
+
+  for (const product of products) {
+    if (product.expiry) {
+      if (product.expiry < today) {
+        alerts.push({
+          type: 'expired',
+          message: `Date d’expiration dépassée : ${product.name} — Quantité : ${product.quantity} ${product.unit} — Expiré le ${formatExpiryDate(product.expiry)}.`
+        });
+      } else {
+        const alertMonths = Number(product.expiry_alert_months) || 1;
+        if (product.expiry <= addMonthsToDate(today, alertMonths)) {
+          alerts.push({
+            type: 'expiry',
+            message: `Date d’expiration proche : ${product.name} — Quantité : ${product.quantity} ${product.unit} — Expire le ${formatExpiryDate(product.expiry)}.`
+          });
+        }
+      }
+    }
+
+    if (Number(product.quantity) <= Number(product.threshold)) {
+      alerts.push({
+        type: 'low-stock',
+        message: `Presque à court de stock : ${product.name} — Quantité : ${product.quantity} ${product.unit}.`
+      });
+    }
+  }
+
+  for (const alert of alerts) {
+    const item = document.createElement('li');
+    item.className = `stock-alert stock-alert-${alert.type}`;
+    item.textContent = alert.message;
+    stockAlertList.append(item);
+  }
+  stockAlerts.hidden = alerts.length === 0;
+}
+
+function currentLubumbashiDate() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'Africa/Lubumbashi'
+  }).formatToParts(new Date());
+  const fields = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${fields.year}-${fields.month}-${fields.day}`;
+}
+
+function addMonthsToDate(value, months) {
+  const [year, month, day] = value.split('-').map(Number);
+  const target = new Date(Date.UTC(year, month - 1 + months, 1));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(day, lastDay));
+  return target.toISOString().slice(0, 10);
+}
+
+function formatExpiryDate(value) {
+  const [year, month, day] = value.split('-');
+  return `${day}-${month}-${year}`;
+}
+
 function startEditing(product) {
   editingProductId = product.id;
   productQuantityInput.min = '0';
@@ -1088,6 +1191,7 @@ function startEditing(product) {
   productForm.elements.threshold.value = product.threshold;
   productForm.elements.batch.value = product.batch || '';
   productForm.elements.expiry.value = product.expiry || '';
+  productForm.elements.expiry_alert_months.value = String(product.expiry_alert_months || 1);
   productFormTitle.textContent = 'Modifier un article';
   productSubmitLabel.textContent = 'Enregistrer les modifications';
   productSubmitIcon.textContent = '✓';
@@ -1103,6 +1207,7 @@ function cancelEdit() {
   productQuantityInput.min = '1';
   productForm.reset();
   productForm.elements.threshold.value = '5';
+  productForm.elements.expiry_alert_months.value = '1';
   productForm.elements.unit_price.value = '0';
   syncProductEntryMode();
   cancelEditButton.hidden = true;

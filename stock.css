@@ -53,6 +53,12 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 .inventory-heading .inventory-company { color: var(--ink); }
 .inventory-subtitle { color: var(--muted); font-size: 0.84rem; margin: 0; }
 .inventory-session-actions { align-items: end; display: flex; flex-wrap: wrap; gap: 10px; }
+.stock-alerts { background: linear-gradient(135deg, #fff5e8, #fffdf8); border: 1px solid rgba(226, 168, 63, 0.5); border-left: 4px solid var(--coral); border-radius: 6px; margin-top: 20px; padding: 16px 18px; }
+.stock-alerts h2 { font-family: var(--sans); font-size: 1rem; font-weight: bold; margin: 0 0 10px; }
+.stock-alert-list { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.stock-alert { background: rgba(255, 253, 248, 0.9); border-left: 3px solid var(--gold); border-radius: 3px; font-size: 0.85rem; padding: 10px 12px; }
+.stock-alert-expiry { border-left-color: var(--gold); }
+.stock-alert-expired, .stock-alert-low-stock { border-left-color: var(--coral); }
 .workspace-layout { align-items: start; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr) 260px; }
 .workspace-content { min-width: 0; }
 .workspace-actions { align-self: start; background: linear-gradient(145deg, rgba(255, 253, 248, 0.92), rgba(233, 239, 232, 0.82)); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(23, 49, 58, 0.06); display: grid; gap: 8px; padding: 12px; position: sticky; top: 20px; width: 100%; }
@@ -103,6 +109,12 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 .sales-period-controls { align-items: end; display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 18px; }
 .sales-range-form { align-items: end; display: flex; flex-wrap: wrap; gap: 12px; }
 .sales-range-form label { color: var(--muted); display: grid; font-size: 0.75rem; gap: 5px; width: 180px; }
+.sales-date-field { position: relative; }
+.sales-date-field > input[type="text"] { padding-right: 48px; }
+.sales-date-picker { cursor: pointer; min-height: 42px; opacity: 0; padding: 0; position: absolute; right: 0; top: 0; width: 42px; z-index: 1; }
+.sales-date-picker-icon { align-items: center; border-left: 1px solid var(--line); color: var(--ink); display: flex; height: 42px; justify-content: center; pointer-events: none; position: absolute; right: 0; top: 0; width: 42px; }
+.sales-date-picker-icon svg { fill: none; height: 17px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 17px; }
+.sales-date-picker:focus-visible + .sales-date-picker-icon { outline: 2px solid var(--coral); outline-offset: 2px; }
 .sales-range-form button { white-space: nowrap; }
 .sales-period-controls > .quiet-button { white-space: nowrap; }
 .sales-period-summary { align-items: baseline; border-left: 1px solid var(--line); display: flex; gap: 12px; margin: 0 0 4px auto; padding-left: 16px; }
