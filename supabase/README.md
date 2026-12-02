@@ -24,6 +24,10 @@ Apres `upgrade-companies-sales.sql`, executer `invoice-numbering.sql` dans le SQ
 
 La page peut continuer a enregistrer des ventes avant cette migration, mais l'impression de la nouvelle facture exige que `invoice-numbering.sql` soit execute.
 
+## Alertes de stock et d'expiration
+
+Executer `expiry-alerts.sql` dans le SQL Editor Supabase. Cette migration ajoute le delai d'alerte d'expiration aux produits, avec une valeur par defaut d'un mois pour les produits existants. Dans l'espace entreprise, les alertes s'affichent apres la connexion : les produits dont l'expiration approche selon le delai choisi (1 a 4 mois), les produits deja expires et ceux dont la quantite est inferieure ou egale au seuil d'alerte.
+
 ## Deploiement des fonctions
 
 Dans le tableau de bord Supabase, **Edge Functions**, deployer les deux fonctions depuis leurs fichiers. Regler la validation JWT selon `config.toml` :
