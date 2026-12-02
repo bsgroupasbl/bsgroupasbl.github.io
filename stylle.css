@@ -69,8 +69,9 @@ h1 { font-size: clamp(3.1rem, 6vw, 6.3rem); line-height: 0.98; margin-bottom: 28
 .business-login:hover { background: var(--white); color: var(--ink); }
 .business-login:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .story { display: grid; gap: 70px; grid-template-columns: 0.7fr 1.3fr; }
-.story-label { border-top: 1px solid var(--line); padding-top: 24px; }
+.story-label { border-top: 1px solid var(--line); display: flex; flex-direction: column; padding-top: 24px; }
 .story-year { color: var(--gold); font-family: var(--serif); font-size: 50PX; }
+.story-logo { display: block; height: auto; margin: auto 0; max-width: 100%; width: min(100%, 340px); }
 .story-content { max-width: 700px; }
 .story-content h2 { margin-bottom: 34px; }
 .story-content p { color: var(--muted); font-size: 1.05rem; }
@@ -81,6 +82,8 @@ h1 { font-size: clamp(3.1rem, 6vw, 6.3rem); line-height: 0.98; margin-bottom: 28
 .values-list h3 { font-size: 1.45rem; margin: 0; }
 .values-list p { color: #40595a; font-size: 0.88rem; margin: 0; }
 .contact { align-items: end; background: var(--coral); color: var(--white); display: grid; gap: 70px; grid-template-columns: 1fr 1fr; }
+.contact-intro { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
+.contact-section-logo { align-self: center; display: block; height: auto; margin: auto; max-width: min(100%, 360px); width: 100%; }
 .contact .eyebrow { color: var(--ink); }
 .contact h2 { max-width: 570px; }
 .contact-details { border-top: 1px solid rgba(255, 253, 248, 0.5); padding-top: 24px; }
@@ -113,11 +116,15 @@ h1 { font-size: clamp(3.1rem, 6vw, 6.3rem); line-height: 0.98; margin-bottom: 28
   .intro-copy, .story-content, .values-list, .contact-details { margin-top: 45px; }
   .section-heading-wide { display: block; margin-bottom: 40px; }
   .section-heading-wide > p:last-child { margin-top: 24px; }
+  .story-label { display: block; }
+  .story-logo { margin: 30px 0 0; }
   .activity-grid { grid-template-columns: 1fr; }
   .activity-card { min-height: 250px; }
   .values-list > div { grid-template-columns: 38px 1fr; }
   .values-list p { grid-column: 2; }
   .contact-details { padding-bottom: 10px; }
+  .contact-intro { display: block; }
+  .contact-section-logo { margin: 0 auto 36px; max-width: min(100%, 320px); }
   .site-footer { align-items: flex-start; flex-direction: column; gap: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
