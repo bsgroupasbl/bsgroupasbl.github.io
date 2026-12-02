@@ -63,13 +63,15 @@ const saleForm = document.querySelector('#sale-form');
 const salesPanel = document.querySelector('#sales-panel');
 const salesRows = document.querySelector('#sales-rows');
 const salesEmptyState = document.querySelector('#sales-empty-state');
-const saleProductSelect = document.querySelector('#sale-product');
+const saleProductInput = document.querySelector('#sale-product');
+const saleProductSuggestions = document.querySelector('#sale-product-suggestions');
 const saleQuantityInput = document.querySelector('#sale-quantity');
 const saleReferenceUnitPrice = document.querySelector('#sale-reference-unit-price');
 const saleUnitPriceInput = document.querySelector('#sale-unit-price');
 const saleTotal = document.querySelector('#sale-total');
 const saleMessage = document.querySelector('#sale-message');
 const saleAddButton = document.querySelector('#sale-add-button');
+const saleInjectStockButton = document.querySelector('#sale-inject-stock-button');
 const saleSubmitButton = document.querySelector('#sale-submit-button');
 const saleCartSection = document.querySelector('#sale-cart-section');
 const saleCartRows = document.querySelector('#sale-cart-rows');
@@ -83,6 +85,9 @@ const salesFilterButton = document.querySelector('#sales-filter-button');
 const salesPeriodLabel = document.querySelector('#sales-period-label');
 const salesPeriodTotal = document.querySelector('#sales-period-total');
 const stockEntryDialog = document.querySelector('#stock-entry-dialog');
+const stockIntakeAlert = document.querySelector('#stock-intake-alert');
+const stockIntakeAlertMessage = document.querySelector('#stock-intake-alert-message');
+const stockIntakeAddButton = document.querySelector('#stock-intake-add-button');
 const inventoryDialog = document.querySelector('#inventory-dialog');
 const deleteReasonDialog = document.querySelector('#delete-reason-dialog');
 const invoiceManagementDialog = document.querySelector('#invoice-management-dialog');
@@ -137,6 +142,7 @@ let saleCart = [];
 let currentSales = [];
 let currentInvoices = [];
 let pendingRemoval = null;
+let pendingSaleStockIntake = null;
 let productsLoadRequestId = 0;
 let salesLoadRequestId = 0;
 let invoicesLoadRequestId = 0;
@@ -353,6 +359,8 @@ companySelect.addEventListener('change', async () => {
   syncCompanyDisplay();
   cancelEdit();
   clearSaleCart();
+  resetSaleForm();
+  clearPendingSaleStockIntake();
   await Promise.all([loadProducts(), loadSales()]);
 });
 
@@ -388,6 +396,7 @@ inviteUserForm.addEventListener('submit', async (event) => {
 cancelEditButton.addEventListener('click', cancelEdit);
 
 productForm.addEventListener('input', syncProductEntryMode);
+stockIntakeAddButton.addEventListener('click', prefillProductFormFromSale);
 productForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const existingProduct = editingProductId ? null : findMatchingProduct();
@@ -411,8 +420,7 @@ productForm.addEventListener('submit', async (event) => {
     }
 
     productForm.reset();
-    const refreshed = await loadProducts();
-    if (refreshed) showMessage(inventoryMessage, `${quantity} ${existingProduct.unit} ajouté(s) à « ${existingProduct.name} ».`);
+    await finishStockEntry(existingProduct.name, `${quantity} ${existingProduct.unit} ajouté(s) à « ${existingProduct.name} ».`);
     return;
   }
 
@@ -436,18 +444,30 @@ productForm.addEventListener('submit', async (event) => {
     return;
   }
   cancelEdit();
-  const refreshed = await loadProducts();
-  if (refreshed) showMessage(inventoryMessage, 'Article ajouté au stock.');
+  await finishStockEntry(productData.name, 'Article ajouté au stock.');
 });
 
-saleProductSelect.addEventListener('change', () => {
-  const product = products.find((item) => item.id === saleProductSelect.value);
-  saleUnitPriceInput.value = String(Number(product?.unit_price || 0));
+saleProductInput.addEventListener('input', () => {
+  saleInjectStockButton.hidden = true;
+  if (pendingSaleStockIntake && normalizeProductName(saleProductInput.value) !== normalizeProductName(pendingSaleStockIntake.name)) {
+    clearPendingSaleStockIntake();
+  }
+  const product = findSaleProduct();
+  saleUnitPriceInput.value = product ? String(Number(product.unit_price || 0)) : '';
+  showMessage(saleMessage, '');
   renderSaleEstimate();
 });
-saleQuantityInput.addEventListener('input', renderSaleEstimate);
+saleQuantityInput.addEventListener('input', () => {
+  if (pendingSaleStockIntake) clearPendingSaleStockIntake();
+  renderSaleEstimate();
+});
 saleUnitPriceInput.addEventListener('input', renderSaleEstimate);
+saleForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  addSaleCartItem();
+});
 saleAddButton.addEventListener('click', addSaleCartItem);
+saleInjectStockButton.addEventListener('click', injectSaleProductToStock);
 saleCartRows.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-action="remove-sale"]');
   if (!button) return;
@@ -479,9 +499,7 @@ saleSubmitButton.addEventListener('click', async () => {
   }
 
   clearSaleCart();
-  saleForm.reset();
-  saleQuantityInput.value = '1';
-  saleUnitPriceInput.value = String(Number(products.find((item) => item.id === saleProductSelect.value)?.unit_price || 0));
+  resetSaleForm();
   const [, salesRefreshed] = await Promise.all([loadProducts(), loadSales()]);
   if (salesRefreshed) showMessage(saleMessage, 'Vente enregistrée et stock mis à jour.');
 });
@@ -762,6 +780,8 @@ function showLogin() {
   showMessage(inviteMessage, '');
   showMessage(saleMessage, '');
   clearSaleCart();
+  resetSaleForm();
+  clearPendingSaleStockIntake();
   inventoryPanel.hidden = true;
   loginPanel.hidden = false;
   loginForm.reset();
@@ -1297,46 +1317,69 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
 }
 
 function populateSaleProducts() {
-  const selectedId = saleProductSelect.value;
-  saleProductSelect.replaceChildren();
-  for (const product of products) {
+  saleProductSuggestions.replaceChildren();
+  for (const product of products.filter((item) => Number(item.quantity) > 0)) {
     const option = document.createElement('option');
-    option.value = product.id;
-    option.textContent = `${product.name} · ${product.quantity} ${product.unit}`;
-    saleProductSelect.append(option);
+    option.value = product.name;
+    option.label = `${product.quantity} ${product.unit}${product.sku ? ` · ${product.sku}` : ''}`;
+    saleProductSuggestions.append(option);
   }
-  if (products.some((product) => product.id === selectedId)) saleProductSelect.value = selectedId;
-  if (products.length === 0) {
-    const option = document.createElement('option');
-    option.value = '';
-    option.textContent = 'Aucun article en stock';
-    saleProductSelect.append(option);
-  }
-  const selectedProduct = products.find((item) => item.id === saleProductSelect.value);
+  const selectedProduct = findSaleProduct();
   if (selectedProduct && saleUnitPriceInput.value.trim() === '') {
     saleUnitPriceInput.value = String(Number(selectedProduct.unit_price || 0));
   }
   renderSaleEstimate();
 }
 
+function findSaleProduct() {
+  const enteredName = normalizeProductName(saleProductInput.value);
+  if (!enteredName) return undefined;
+  return products.find((product) => normalizeProductName(product.name) === enteredName)
+    || products.find((product) => normalizeProductName(product.sku) === enteredName);
+}
+
 function renderSaleEstimate() {
-  const product = products.find((item) => item.id === saleProductSelect.value);
+  const product = findSaleProduct();
   const referenceUnitPrice = Number(product?.unit_price || 0);
   const unitPrice = Number(saleUnitPriceInput.value);
   const quantity = Math.max(0, Number(saleQuantityInput.value) || 0);
   saleReferenceUnitPrice.textContent = formatCdf(referenceUnitPrice);
   saleTotal.textContent = formatCdf(Number.isFinite(unitPrice) ? unitPrice * quantity : 0);
-  saleAddButton.disabled = !product || !profile;
+  saleAddButton.disabled = !profile || !saleProductInput.value.trim();
   renderSaleCart();
 }
 
 function addSaleCartItem() {
-  const product = products.find((item) => item.id === saleProductSelect.value);
+  const enteredName = saleProductInput.value.trim();
+  const product = findSaleProduct();
   const quantity = Number(saleQuantityInput.value);
   const unitPrice = Number(saleUnitPriceInput.value);
-  if (!product || !Number.isInteger(quantity) || quantity <= 0
-    || saleUnitPriceInput.value.trim() === '' || !Number.isFinite(unitPrice) || unitPrice < 0) {
-    showMessage(saleMessage, 'Choisissez un article, une quantité et un prix unitaire valides.', true);
+  if (!enteredName) {
+    showMessage(saleMessage, 'Saisissez le nom d’un article.', true);
+    saleProductInput.focus();
+    return;
+  }
+  if (!Number.isInteger(quantity) || quantity <= 0) {
+    showMessage(saleMessage, 'La quantité vendue doit être un nombre entier supérieur à zéro.', true);
+    saleQuantityInput.focus();
+    return;
+  }
+  if (!product || Number(product.quantity) <= 0) {
+    saleInjectStockButton.hidden = !['admin', 'manager'].includes(profile?.role);
+    showMessage(
+      saleMessage,
+      profile?.role === 'viewer'
+        ? `« ${enteredName} » n’est pas en stock. Demandez à un administrateur ou gestionnaire de l’ajouter.`
+        : `« ${enteredName} » n’est pas en stock. Cliquez sur « Injecter au stock » pour l’ajouter d’abord.`,
+      true
+    );
+    return;
+  }
+
+  saleInjectStockButton.hidden = true;
+  if (saleUnitPriceInput.value.trim() === '' || !Number.isFinite(unitPrice) || unitPrice < 0) {
+    showMessage(saleMessage, 'Saisissez un prix unitaire valide.', true);
+    saleUnitPriceInput.focus();
     return;
   }
 
@@ -1356,10 +1399,97 @@ function addSaleCartItem() {
     unitPrice
   });
   renderSaleCart();
+  saleProductInput.value = '';
   saleQuantityInput.value = '1';
-  saleUnitPriceInput.value = String(Number(product.unit_price || 0));
+  saleUnitPriceInput.value = '';
+  saleReferenceUnitPrice.textContent = formatCdf(0);
+  saleInjectStockButton.hidden = true;
   showMessage(saleMessage, `« ${product.name} » ajouté à la vente.`);
   renderSaleEstimate();
+}
+
+function injectSaleProductToStock() {
+  const name = saleProductInput.value.trim();
+  const quantity = Number(saleQuantityInput.value);
+  if (!name) {
+    showMessage(saleMessage, 'Saisissez le nom du produit avant de l’injecter au stock.', true);
+    saleProductInput.focus();
+    return;
+  }
+  if (!['admin', 'manager'].includes(profile?.role)) {
+    showMessage(saleMessage, 'Seuls les administrateurs et gestionnaires peuvent ajouter un produit au stock.', true);
+    return;
+  }
+  if (!Number.isInteger(quantity) || quantity <= 0) {
+    showMessage(saleMessage, 'La quantité vendue doit être un nombre entier supérieur à zéro.', true);
+    saleQuantityInput.focus();
+    return;
+  }
+
+  pendingSaleStockIntake = { name, quantity, company: companyKey };
+  stockIntakeAlertMessage.textContent = `« ${name} » · ${quantity} unité(s) demandée(s) pour cette vente.`;
+  stockIntakeAlert.hidden = false;
+  saleInjectStockButton.hidden = true;
+  if (!stockEntryDialog.open) stockEntryDialog.showModal();
+  stockIntakeAddButton.focus();
+}
+
+function prefillProductFormFromSale() {
+  if (!pendingSaleStockIntake || pendingSaleStockIntake.company !== companyKey) {
+    clearPendingSaleStockIntake();
+    showMessage(inventoryMessage, 'La demande de vente n’est plus disponible. Relancez l’ajout depuis le formulaire de vente.', true);
+    return;
+  }
+
+  cancelEdit();
+  productNameInput.value = pendingSaleStockIntake.name;
+  productQuantityInput.value = String(pendingSaleStockIntake.quantity);
+  productSkuInput.value = '';
+  syncProductEntryMode();
+  productForm.elements.unit.focus();
+}
+
+async function finishStockEntry(productName, successMessage) {
+  const intake = pendingSaleStockIntake;
+  const saleRequest = intake
+    && intake.company === companyKey
+    && normalizeProductName(intake.name) === normalizeProductName(productName)
+    ? intake
+    : null;
+  if (saleRequest) clearPendingSaleStockIntake();
+
+  if (!await loadProducts()) return;
+
+  if (saleRequest) {
+    saleProductInput.value = saleRequest.name;
+    saleQuantityInput.value = String(saleRequest.quantity);
+    const product = findSaleProduct();
+    saleUnitPriceInput.value = product ? String(Number(product.unit_price || 0)) : '';
+    saleInjectStockButton.hidden = true;
+    renderSaleEstimate();
+    showMessage(saleMessage, `« ${saleRequest.name} » est en stock. Cliquez sur « Ajouter un produit » pour poursuivre la vente.`);
+  }
+  showMessage(inventoryMessage, successMessage);
+}
+
+function clearPendingSaleStockIntake() {
+  pendingSaleStockIntake = null;
+  stockIntakeAlert.hidden = true;
+  stockIntakeAlertMessage.textContent = '';
+  saleInjectStockButton.hidden = true;
+}
+
+function resetSaleForm() {
+  saleForm.reset();
+  saleQuantityInput.value = '1';
+  saleUnitPriceInput.value = '';
+  saleReferenceUnitPrice.textContent = formatCdf(0);
+  saleInjectStockButton.hidden = true;
+  renderSaleEstimate();
+}
+
+function normalizeProductName(value) {
+  return String(value || '').trim().toLocaleLowerCase('fr');
 }
 
 function renderSaleCart() {
