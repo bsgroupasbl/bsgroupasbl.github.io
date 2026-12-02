@@ -178,10 +178,13 @@
 
       <dialog class="workspace-dialog" id="inventory-dialog" aria-labelledby="stock-list-title">
       <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer cette fenêtre">Fermer <span aria-hidden="true">×</span></button>
-      <section class="stock-list" aria-labelledby="stock-list-title">
+      <section class="stock-list" id="inventory-list" aria-labelledby="stock-list-title">
         <div class="stock-list-heading">
           <div><p class="eyebrow">Inventaire</p><h2 id="stock-list-title">Articles en stock</h2></div>
-          <label class="search-label">Rechercher<input id="search-input" type="search" placeholder="Nom ou référence"></label>
+          <div class="stock-list-actions">
+            <label class="search-label">Rechercher<input id="search-input" type="search" placeholder="Nom ou référence"></label>
+            <button class="quiet-button" id="open-trash-button" type="button" hidden>Corbeille</button>
+          </div>
         </div>
         <div class="table-scroll">
           <table>
@@ -192,6 +195,36 @@
         <p class="empty-state" id="empty-state">Aucun article. Ajoutez votre premier article ci-dessus.</p>
         <p class="no-results" id="no-results" hidden>Aucun résultat pour cette recherche.</p>
       </section>
+      <section class="stock-list trash-list" id="inventory-trash" aria-labelledby="inventory-trash-title" hidden>
+        <div class="stock-list-heading">
+          <div><p class="eyebrow">Corbeille</p><h2 id="inventory-trash-title">Articles supprimés</h2></div>
+          <button class="quiet-button" id="back-to-inventory-button" type="button">Retour à l’inventaire</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Article</th><th>Entreprise</th><th>Référence / lot</th><th>Expiration</th><th>Quantité</th><th>Motif</th><th>Supprimé par</th><th>Date de suppression</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody id="trash-rows"></tbody>
+          </table>
+        </div>
+        <p class="empty-state" id="trash-empty-state" hidden>La corbeille est vide.</p>
+        <p class="app-message" id="trash-message" role="status" aria-live="polite"></p>
+      </section>
+      </dialog>
+
+      <dialog class="workspace-dialog delete-reason-dialog" id="delete-reason-dialog" aria-labelledby="delete-reason-title">
+      <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer cette fenêtre">Fermer <span aria-hidden="true">×</span></button>
+      <form class="delete-reason-form" id="delete-reason-form">
+        <h2 id="delete-reason-title">Confirmer la suppression</h2>
+        <p id="delete-reason-item-name"></p>
+        <label for="delete-reason">Motif de suppression
+          <textarea id="delete-reason" name="reason" maxlength="500" rows="4" required></textarea>
+        </label>
+        <p class="app-message" id="delete-reason-message" role="alert" aria-live="assertive"></p>
+        <div class="form-actions">
+          <button class="quiet-button" type="button" data-dialog-close>Annuler</button>
+          <button class="primary-button" id="delete-reason-submit-button" type="submit">Supprimer</button>
+        </div>
+      </form>
       </dialog>
 
       <section class="sales-panel" id="sales-panel" aria-labelledby="sales-title">

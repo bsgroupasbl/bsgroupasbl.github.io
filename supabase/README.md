@@ -14,7 +14,7 @@ where user_id = 'UUID_DE_TON_COMPTE_ADMIN';
 
 Le couple prenom + nom doit etre unique. La connexion utilise prenom + nom + mot de passe; l'adresse e-mail reste utilisee pour recevoir l'invitation et recuperer le compte.
 
-La migration mise a jour configure deja les fonctions de vente pour les roles `admin`, `manager` et `viewer`; il n'est donc pas necessaire d'executer `allow-consultant-sales.sql` apres celle-ci. Ce script reste pour les anciennes installations qui n'ont pas encore mis a jour leur fonction de vente. Le prix unitaire reel est conserve dans l'historique; le prix de reference reste fixe dans l'inventaire. Le panier est valide en une transaction, avec un horodatage, l'ordre des articles et le nom du validant conserves pour chaque ligne. Les politiques RLS d'ajout, de modification et de suppression restent reservees aux administrateurs et gestionnaires.
+La migration mise a jour configure deja les fonctions de vente pour les roles `admin`, `manager` et `viewer`; il n'est donc pas necessaire d'executer `allow-consultant-sales.sql` apres celle-ci. Ce script reste pour les anciennes installations qui n'ont pas encore mis a jour leur fonction de vente. Le prix unitaire reel est conserve dans l'historique; le prix de reference reste fixe dans l'inventaire. Le panier est valide en une transaction, avec un horodatage, l'ordre des articles et le nom du validant conserves pour chaque ligne. L'ajout et la modification des articles restent reserves aux administrateurs et gestionnaires.
 
 Dans l'espace entreprise, l'entree d'un article existant augmente sa quantite sans modifier ses autres informations. Le journal des ventes affiche d'abord le jour courant. Le bouton « Choisir les dates » permet ensuite de filtrer entre une date de debut et une date de fin; les dates de vente et d'expiration sont affichees comme « 14 Décembre 2026 ». Le montant de la periode est calcule et une facture peut etre imprimee pour chaque vente groupee.
 
@@ -27,6 +27,10 @@ La page peut continuer a enregistrer des ventes avant cette migration, mais l'im
 ## Alertes de stock et d'expiration
 
 Executer `expiry-alerts.sql` dans le SQL Editor Supabase. Cette migration ajoute le delai d'alerte d'expiration aux produits, avec une valeur par defaut d'un mois pour les produits existants. Dans l'espace entreprise, les alertes s'affichent apres la connexion : les produits dont l'expiration approche selon le delai choisi (1 a 4 mois), les produits deja expires et ceux dont la quantite est inferieure ou egale au seuil d'alerte.
+
+## Corbeille des articles
+
+Apres `expiry-alerts.sql`, executer `inventory-trash.sql` dans le SQL Editor Supabase **avant de publier la nouvelle version du site**. Une suppression demande un motif, puis archive l'article avec le nom de la personne et la date. Les articles et leur historique ne sont pas effaces physiquement. Seul le compte administrateur peut ouvrir la corbeille et restaurer un article; les responsables gestionnaires peuvent uniquement envoyer les articles de leur entreprise dans la corbeille.
 
 ## Deploiement des fonctions
 

@@ -13,7 +13,7 @@
 
 * { box-sizing: border-box; }
 body { background: linear-gradient(135deg, #f8f5ee 0%, #eff3ee 52%, #f7efe8 100%); background-attachment: fixed; color: var(--ink); font-family: var(--sans); line-height: 1.5; margin: 0; min-height: 100vh; }
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button, a, input { -webkit-tap-highlight-color: transparent; }
 .app-shell { margin: 0 auto; max-width: 1600px; min-height: 100vh; padding: 0 28px; }
 .app-header { align-items: center; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; min-height: 82px; }
@@ -32,6 +32,7 @@ h2 { font-size: 1.65rem; margin: 0; }
 #login-form label, #password-reset-form label, #password-setup-form label, .form-grid label, .search-label { color: var(--muted); display: grid; font-size: 0.78rem; gap: 6px; }
 input { background: var(--white); border: 1px solid var(--line); border-radius: 0; color: var(--ink); min-height: 42px; padding: 9px 11px; width: 100%; }
 input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 #login-form select { background: var(--white); border: 1px solid var(--line); color: var(--ink); min-height: 42px; padding: 9px 11px; width: 100%; }
 #login-form select:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .password-input { position: relative; }
@@ -67,6 +68,14 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 .workspace-dialog::backdrop { backdrop-filter: blur(2px); background: rgba(15, 30, 34, 0.62); }
 .workspace-dialog .user-admin-panel { padding-top: 0; }
 .workspace-dialog .stock-list { padding-top: 0; }
+.delete-reason-dialog { max-width: 560px; }
+.delete-reason-form { display: grid; gap: 12px; }
+.delete-reason-form > p { color: var(--muted); margin: 0; }
+.delete-reason-form label { color: var(--muted); display: grid; font-size: 0.78rem; gap: 6px; }
+.delete-reason-form textarea { background: var(--white); border: 1px solid var(--line); border-radius: 0; color: var(--ink); min-height: 120px; padding: 9px 11px; resize: vertical; width: 100%; }
+.delete-reason-form .app-message { min-height: 1.4em; }
+.delete-reason-form .form-actions { justify-content: flex-end; }
+.delete-reason-form .form-actions .primary-button { margin-top: 0; }
 .dialog-close-button { align-items: center; display: flex; gap: 8px; margin: 0 0 16px auto; position: sticky; top: 0; z-index: 5; }
 .dialog-close-button span { font-size: 1.1rem; line-height: 1; }
 .dialog-heading-actions { align-items: end; display: flex; gap: 14px; justify-content: flex-end; }
@@ -127,6 +136,9 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 .sale-cart-total strong { font-weight: normal; }
 .stock-list { padding-top: 32px; }
 .stock-list-heading { align-items: end; display: flex; justify-content: space-between; margin-bottom: 18px; }
+.stock-list-actions { align-items: end; display: flex; gap: 10px; }
+.stock-list-actions .quiet-button { white-space: nowrap; }
+.trash-list table { min-width: 1260px; }
 .search-label { width: min(270px, 42%); }
 .table-scroll { overflow-x: auto; }
 table { border-collapse: collapse; min-width: 760px; text-align: left; width: 100%; }
@@ -164,6 +176,8 @@ td:first-child { font-weight: bold; }
   .inventory-heading h1 { font-size: 2.25rem; }
   .quiet-button { font-size: 0.75rem; }
   .user-admin-heading, .sales-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .stock-list-actions { align-items: stretch; flex-direction: column; }
+  .stock-list-actions .quiet-button { width: 100%; }
   .dialog-heading-actions { align-items: flex-start; flex-direction: column; }
   .sales-period-controls { align-items: stretch; flex-direction: column; gap: 12px; }
   .sales-range-form { align-items: stretch; flex-direction: column; }
@@ -178,6 +192,7 @@ td:first-child { font-weight: bold; }
   .app-shell { padding: 0 16px; }
   .setup-message { margin: 18px 0; }
   .stock-list-heading { align-items: stretch; flex-direction: column; gap: 14px; }
+  .stock-list-actions { width: 100%; }
   .search-label { width: 100%; }
   .form-grid { grid-template-columns: 1fr; }
   .inventory-heading, .inventory-session-actions { flex-direction: column; width: 100%; }

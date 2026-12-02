@@ -26,6 +26,8 @@ create table if not exists public.inventory (
   threshold integer not null default 5 check (threshold >= 0),
   batch text not null default '',
   expiry date,
+  expiry_alert_months smallint not null default 1 check (expiry_alert_months between 1 and 4),
+  deleted_at timestamptz,
   created_by uuid not null default auth.uid() references auth.users (id),
   created_at timestamptz not null default now(),
   constraint inventory_pharma_fields_check check (
@@ -62,7 +64,12 @@ grant execute on function public.current_profile_role() to authenticated;
 grant execute on function public.current_profile_company() to authenticated;
 
 grant select on public.profiles to authenticated;
-grant select, insert, update, delete on public.inventory to authenticated;
+revoke all on public.inventory from public, anon, authenticated;
+grant select on public.inventory to authenticated;
+grant insert (company, name, sku, quantity, unit, unit_price, threshold, batch, expiry, expiry_alert_months)
+on public.inventory to authenticated;
+grant update (name, sku, quantity, unit, unit_price, threshold, batch, expiry, expiry_alert_months)
+on public.inventory to authenticated;
 
 drop policy if exists "Users can read their own profile" on public.profiles;
 create policy "Users can read their own profile"
@@ -74,7 +81,10 @@ create policy "Users can read their company inventory"
 on public.inventory for select to authenticated
 using (
   (select public.current_profile_role()) = 'admin'
-  or company = (select public.current_profile_company())
+  or (
+    company = (select public.current_profile_company())
+    and deleted_at is null
+  )
 );
 
 drop policy if exists "Managers can add company inventory" on public.inventory;
@@ -92,30 +102,27 @@ drop policy if exists "Managers can update company inventory" on public.inventor
 create policy "Managers can update company inventory"
 on public.inventory for update to authenticated
 using (
-  (select public.current_profile_role()) = 'admin'
-  or (
-    (select public.current_profile_role()) = 'manager'
-    and company = (select public.current_profile_company())
+  deleted_at is null
+  and (
+    (select public.current_profile_role()) = 'admin'
+    or (
+      (select public.current_profile_role()) = 'manager'
+      and company = (select public.current_profile_company())
+    )
   )
 )
 with check (
-  (select public.current_profile_role()) = 'admin'
-  or (
-    (select public.current_profile_role()) = 'manager'
-    and company = (select public.current_profile_company())
+  deleted_at is null
+  and (
+    (select public.current_profile_role()) = 'admin'
+    or (
+      (select public.current_profile_role()) = 'manager'
+      and company = (select public.current_profile_company())
+    )
   )
 );
 
 drop policy if exists "Managers can delete company inventory" on public.inventory;
-create policy "Managers can delete company inventory"
-on public.inventory for delete to authenticated
-using (
-  (select public.current_profile_role()) = 'admin'
-  or (
-    (select public.current_profile_role()) = 'manager'
-    and company = (select public.current_profile_company())
-  )
-);
 
 -- Creer les comptes dans Supabase Auth, puis leur attribuer un profil ici.
 -- Exemple responsable: insert into public.profiles (user_id, company, role)

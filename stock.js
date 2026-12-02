@@ -84,11 +84,12 @@ const salesPeriodLabel = document.querySelector('#sales-period-label');
 const salesPeriodTotal = document.querySelector('#sales-period-total');
 const stockEntryDialog = document.querySelector('#stock-entry-dialog');
 const inventoryDialog = document.querySelector('#inventory-dialog');
+const deleteReasonDialog = document.querySelector('#delete-reason-dialog');
 const userAdminDialog = document.querySelector('#user-admin-dialog');
 const openStockEntryButton = document.querySelector('#open-stock-entry-button');
 const openInventoryButton = document.querySelector('#open-inventory-button');
 const openUserAdminButton = document.querySelector('#open-user-admin-button');
-const workspaceDialogs = [stockEntryDialog, inventoryDialog, userAdminDialog];
+const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, userAdminDialog];
 const inviteUserForm = document.querySelector('#invite-user-form');
 const inviteUserPanel = document.querySelector('#user-admin-panel');
 const inviteMessage = document.querySelector('#invite-message');
@@ -96,6 +97,18 @@ const inviteSubmitButton = document.querySelector('#invite-submit-button');
 const companySelect = document.querySelector('#company-select');
 const companySwitcher = document.querySelector('#company-switcher');
 const stockRows = document.querySelector('#stock-rows');
+const inventoryList = document.querySelector('#inventory-list');
+const inventoryTrash = document.querySelector('#inventory-trash');
+const openTrashButton = document.querySelector('#open-trash-button');
+const backToInventoryButton = document.querySelector('#back-to-inventory-button');
+const trashRows = document.querySelector('#trash-rows');
+const trashEmptyState = document.querySelector('#trash-empty-state');
+const trashMessage = document.querySelector('#trash-message');
+const deleteReasonForm = document.querySelector('#delete-reason-form');
+const deleteReasonItemName = document.querySelector('#delete-reason-item-name');
+const deleteReasonInput = document.querySelector('#delete-reason');
+const deleteReasonMessage = document.querySelector('#delete-reason-message');
+const deleteReasonSubmitButton = document.querySelector('#delete-reason-submit-button');
 const searchInput = document.querySelector('#search-input');
 const emptyState = document.querySelector('#empty-state');
 const noResults = document.querySelector('#no-results');
@@ -116,6 +129,7 @@ let profile;
 let editingProductId = null;
 let saleCart = [];
 let currentSales = [];
+let productPendingDeletion = null;
 let productsLoadRequestId = 0;
 let salesLoadRequestId = 0;
 
@@ -135,21 +149,50 @@ for (const [button, dialog] of [
 ]) {
   button.addEventListener('click', () => {
     if (!button.hidden && !dialog.open) dialog.showModal();
+    if (button === openInventoryButton) {
+      inventoryList.hidden = false;
+      inventoryTrash.hidden = true;
+      showMessage(trashMessage, '');
+    }
   });
 }
 for (const dialog of workspaceDialogs) {
   dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) dialog.close();
+    if (event.target === dialog && !(dialog === deleteReasonDialog && deleteReasonSubmitButton.disabled)) {
+      dialog.close();
+    }
   });
   dialog.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       event.preventDefault();
+      if (dialog === deleteReasonDialog && deleteReasonSubmitButton.disabled) return;
       dialog.close();
     }
   });
 }
 document.querySelectorAll('[data-dialog-close]').forEach((button) => {
   button.addEventListener('click', () => button.closest('dialog').close());
+});
+
+openTrashButton.addEventListener('click', () => {
+  if (profile?.role !== 'admin') return;
+  inventoryList.hidden = true;
+  inventoryTrash.hidden = false;
+  void loadInventoryTrash();
+});
+backToInventoryButton.addEventListener('click', () => {
+  inventoryTrash.hidden = true;
+  inventoryList.hidden = false;
+  showMessage(trashMessage, '');
+});
+deleteReasonDialog.addEventListener('close', () => {
+  productPendingDeletion = null;
+  deleteReasonForm.reset();
+  deleteReasonSubmitButton.disabled = false;
+  deleteReasonDialog.querySelectorAll('[data-dialog-close]').forEach((button) => {
+    button.disabled = false;
+  });
+  showMessage(deleteReasonMessage, '');
 });
 
 companySelect.value = companyKey;
@@ -483,24 +526,12 @@ stockRows.addEventListener('click', async (event) => {
   }
 
   if (button.dataset.action === 'remove') {
-    button.disabled = true;
-    const { data, error } = await supabase
-      .from('inventory')
-      .delete()
-      .eq('id', product.id)
-      .select('id');
-    if (error) {
-      button.disabled = false;
-      showMessage(inventoryMessage, friendlyError(error), true);
-      return;
-    }
-    if (!data?.length) {
-      button.disabled = false;
-      await loadProducts();
-      showMessage(inventoryMessage, 'L’article n’a pas été supprimé. Vérifiez vos droits ou actualisez la liste.', true);
-      return;
-    }
-    if (await loadProducts()) showMessage(inventoryMessage, `Article « ${product.name} » supprimé.`);
+    productPendingDeletion = product;
+    deleteReasonItemName.textContent = `Article : ${product.name}`;
+    deleteReasonInput.value = '';
+    showMessage(deleteReasonMessage, '');
+    deleteReasonDialog.showModal();
+    deleteReasonInput.focus();
     return;
   }
 
@@ -514,6 +545,66 @@ stockRows.addEventListener('click', async (event) => {
     return;
   }
   await loadProducts();
+});
+
+deleteReasonForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!productPendingDeletion) {
+    showMessage(deleteReasonMessage, 'Choisissez un article avant de confirmer sa suppression.', true);
+    return;
+  }
+
+  const reason = deleteReasonInput.value.trim();
+  if (!reason) {
+    showMessage(deleteReasonMessage, 'Le motif de suppression est obligatoire.', true);
+    deleteReasonInput.focus();
+    return;
+  }
+
+  deleteReasonSubmitButton.disabled = true;
+  deleteReasonDialog.querySelectorAll('[data-dialog-close]').forEach((button) => {
+    button.disabled = true;
+  });
+  showMessage(deleteReasonMessage, 'Envoi vers la corbeille…');
+  const product = productPendingDeletion;
+  const { error } = await supabase.rpc('soft_delete_inventory_item', {
+    p_inventory_id: product.id,
+    p_reason: reason
+  });
+  if (error) {
+    deleteReasonSubmitButton.disabled = false;
+    deleteReasonDialog.querySelectorAll('[data-dialog-close]').forEach((button) => {
+      button.disabled = false;
+    });
+    showMessage(deleteReasonMessage, inventoryTrashErrorMessage(error), true);
+    return;
+  }
+
+  const productName = product.name;
+  deleteReasonDialog.close();
+  if (await loadProducts()) {
+    showMessage(inventoryMessage, `Article « ${productName} » déplacé dans la corbeille.`);
+  }
+});
+
+trashRows.addEventListener('click', async (event) => {
+  if (profile?.role !== 'admin') return;
+  const button = event.target.closest('button[data-action="restore"]');
+  if (!button) return;
+
+  button.disabled = true;
+  const { error } = await supabase.rpc('restore_inventory_item', {
+    p_inventory_id: button.dataset.id
+  });
+  if (error) {
+    button.disabled = false;
+    showMessage(trashMessage, inventoryTrashErrorMessage(error), true);
+    return;
+  }
+
+  const itemName = button.dataset.name;
+  const [trashLoaded] = await Promise.all([loadInventoryTrash(), loadProducts()]);
+  if (trashLoaded) showMessage(trashMessage, `Article « ${itemName} » restauré.`);
 });
 
 async function initialize() {
@@ -568,6 +659,9 @@ async function showInventory(userId) {
   productForm.hidden = profile.role === 'viewer';
   openStockEntryButton.hidden = profile.role === 'viewer';
   openUserAdminButton.hidden = profile.role !== 'admin';
+  openTrashButton.hidden = profile.role !== 'admin';
+  inventoryList.hidden = false;
+  inventoryTrash.hidden = true;
   salesPanel.hidden = false;
   saleForm.hidden = false;
   document.querySelector('#user-role').textContent = roleLabels[profile.role] || '';
@@ -580,6 +674,9 @@ function showLogin() {
   cancelEdit();
   profile = undefined;
   companySwitcher.hidden = true;
+  openTrashButton.hidden = true;
+  inventoryList.hidden = false;
+  inventoryTrash.hidden = true;
   inviteUserPanel.hidden = true;
   salesPanel.hidden = true;
   passwordResetPanel.hidden = true;
@@ -593,10 +690,13 @@ function showLogin() {
   loginForm.reset();
   products = [];
   stockRows.replaceChildren();
+  trashRows.replaceChildren();
+  trashEmptyState.hidden = true;
   stockAlertList.replaceChildren();
   stockAlerts.hidden = true;
   salesRows.replaceChildren();
   showMessage(inventoryMessage, '');
+  showMessage(trashMessage, '');
 }
 
 function closeWorkspaceDialogs() {
@@ -624,13 +724,14 @@ async function loadProducts() {
     .from('inventory')
     .select('id, name, sku, quantity, unit, unit_price, threshold, batch, expiry, expiry_alert_months')
     .eq('company', companyKey)
+    .is('deleted_at', null)
     .order('name');
   if (error) {
     if (requestId === productsLoadRequestId) {
       const migrationRequired = error.message?.includes('expiry_alert_months');
       const message = migrationRequired
         ? `Mise à jour SQL requise. Exécutez supabase/expiry-alerts.sql : ${error.message}`
-        : friendlyError(error);
+        : inventoryTrashErrorMessage(error);
       showMessage(inventoryMessage, message, true);
     }
     return false;
@@ -642,6 +743,43 @@ async function loadProducts() {
   populateSaleProducts();
   renderStockAlerts();
   renderProducts();
+  return true;
+}
+
+async function loadInventoryTrash() {
+  trashRows.replaceChildren();
+  trashEmptyState.hidden = true;
+  showMessage(trashMessage, 'Chargement de la corbeille…');
+  const { data, error } = await supabase.rpc('get_inventory_trash');
+  if (error) {
+    showMessage(trashMessage, inventoryTrashErrorMessage(error), true);
+    return false;
+  }
+
+  const items = data || [];
+  trashEmptyState.hidden = items.length > 0;
+  for (const item of items) {
+    const row = document.createElement('tr');
+    addCell(row, item.item_name);
+    addCell(row, companies[item.company]?.name || item.company);
+    addCell(row, [item.sku, item.batch].filter(Boolean).join(' · ') || '—');
+    addCell(row, formatDateOnly(item.expiry));
+    addCell(row, `${item.quantity} ${item.unit}`);
+    addCell(row, item.reason);
+    addCell(row, item.deleted_by_name);
+    addCell(row, formatFrenchDate(new Date(item.deleted_at), true));
+
+    const actionCell = document.createElement('td');
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
+    const restoreButton = createActionButton('Restaurer', 'restore', item.inventory_id, `Restaurer ${item.item_name}`);
+    restoreButton.dataset.name = item.item_name;
+    actions.append(restoreButton);
+    actionCell.append(actions);
+    row.append(actionCell);
+    trashRows.append(row);
+  }
+  showMessage(trashMessage, '');
   return true;
 }
 
@@ -1387,4 +1525,14 @@ function friendlyError(error) {
     return 'Accès refusé. Vérifiez le rôle du compte et les règles de sécurité Supabase.';
   }
   return error.message || 'Une erreur est survenue. Réessayez.';
+}
+
+function inventoryTrashErrorMessage(error) {
+  const message = error?.message || '';
+  const normalizedMessage = message.toLocaleLowerCase('fr');
+  const migrationMissing = ['deleted_at', 'get_inventory_trash', 'soft_delete_inventory_item', 'restore_inventory_item']
+    .some((value) => normalizedMessage.includes(value));
+  return migrationMissing
+    ? `Mise à jour SQL requise. Exécutez supabase/inventory-trash.sql : ${message}`
+    : friendlyError(error);
 }
