@@ -71,8 +71,8 @@ const saleTotal = document.querySelector('#sale-total');
 const saleMessage = document.querySelector('#sale-message');
 const saleAddButton = document.querySelector('#sale-add-button');
 const saleSubmitButton = document.querySelector('#sale-submit-button');
+const saleCartSection = document.querySelector('#sale-cart-section');
 const saleCartRows = document.querySelector('#sale-cart-rows');
-const saleCartEmptyState = document.querySelector('#sale-cart-empty-state');
 const saleCartTotal = document.querySelector('#sale-cart-total');
 const salesStartInput = document.querySelector('#sales-date-start');
 const salesEndInput = document.querySelector('#sales-date-end');
@@ -85,11 +85,13 @@ const salesPeriodTotal = document.querySelector('#sales-period-total');
 const stockEntryDialog = document.querySelector('#stock-entry-dialog');
 const inventoryDialog = document.querySelector('#inventory-dialog');
 const deleteReasonDialog = document.querySelector('#delete-reason-dialog');
+const invoiceManagementDialog = document.querySelector('#invoice-management-dialog');
 const userAdminDialog = document.querySelector('#user-admin-dialog');
 const openStockEntryButton = document.querySelector('#open-stock-entry-button');
 const openInventoryButton = document.querySelector('#open-inventory-button');
+const openInvoiceManagementButton = document.querySelector('#open-invoice-management-button');
 const openUserAdminButton = document.querySelector('#open-user-admin-button');
-const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, userAdminDialog];
+const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog];
 const inviteUserForm = document.querySelector('#invite-user-form');
 const inviteUserPanel = document.querySelector('#user-admin-panel');
 const inviteMessage = document.querySelector('#invite-message');
@@ -104,7 +106,11 @@ const backToInventoryButton = document.querySelector('#back-to-inventory-button'
 const trashRows = document.querySelector('#trash-rows');
 const trashEmptyState = document.querySelector('#trash-empty-state');
 const trashMessage = document.querySelector('#trash-message');
+const invoiceManagementRows = document.querySelector('#invoice-management-rows');
+const invoiceManagementEmptyState = document.querySelector('#invoice-management-empty-state');
+const invoiceManagementMessage = document.querySelector('#invoice-management-message');
 const deleteReasonForm = document.querySelector('#delete-reason-form');
+const deleteReasonTitle = document.querySelector('#delete-reason-title');
 const deleteReasonItemName = document.querySelector('#delete-reason-item-name');
 const deleteReasonInput = document.querySelector('#delete-reason');
 const deleteReasonMessage = document.querySelector('#delete-reason-message');
@@ -129,9 +135,11 @@ let profile;
 let editingProductId = null;
 let saleCart = [];
 let currentSales = [];
-let productPendingDeletion = null;
+let currentInvoices = [];
+let pendingRemoval = null;
 let productsLoadRequestId = 0;
 let salesLoadRequestId = 0;
+let invoicesLoadRequestId = 0;
 
 const today = new Date();
 const todayValue = toDateInputValue(today);
@@ -145,10 +153,12 @@ let activeSalesRange = dateSalesRange(todayCalendarDate, todayCalendarDate);
 for (const [button, dialog] of [
   [openStockEntryButton, stockEntryDialog],
   [openInventoryButton, inventoryDialog],
+  [openInvoiceManagementButton, invoiceManagementDialog],
   [openUserAdminButton, userAdminDialog]
 ]) {
   button.addEventListener('click', () => {
     if (!button.hidden && !dialog.open) dialog.showModal();
+    if (button === openInvoiceManagementButton) void loadInvoiceManagement();
     if (button === openInventoryButton) {
       inventoryList.hidden = false;
       inventoryTrash.hidden = true;
@@ -186,8 +196,10 @@ backToInventoryButton.addEventListener('click', () => {
   showMessage(trashMessage, '');
 });
 deleteReasonDialog.addEventListener('close', () => {
-  productPendingDeletion = null;
+  pendingRemoval = null;
   deleteReasonForm.reset();
+  deleteReasonTitle.textContent = 'Confirmer la suppression';
+  deleteReasonSubmitButton.textContent = 'Supprimer';
   deleteReasonSubmitButton.disabled = false;
   deleteReasonDialog.querySelectorAll('[data-dialog-close]').forEach((button) => {
     button.disabled = false;
@@ -507,8 +519,37 @@ salesRangeForm.addEventListener('submit', async (event) => {
   }
 });
 salesRows.addEventListener('click', (event) => {
-  const button = event.target.closest('button[data-action="print-invoice"]');
-  if (button) void printInvoice(button.dataset.id);
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  if (button.dataset.action === 'print-invoice') {
+    void printInvoice(button.dataset.id);
+    return;
+  }
+  if (button.dataset.action === 'remove-sale' && profile?.role === 'admin') {
+    const sale = currentSales.find((item) => item.id === button.dataset.id);
+    if (sale) requestRemoval({
+      source: 'sale',
+      id: sale.id,
+      name: `${sale.item_name} (${sale.quantity})`
+    });
+  }
+});
+invoiceManagementRows.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const invoice = currentInvoices.find((item) => item.sale_batch_id === button.dataset.id);
+  if (!invoice) return;
+  if (button.dataset.action === 'print-invoice') {
+    void printInvoice(invoice.sale_batch_id, invoice.company, invoiceManagementMessage);
+    return;
+  }
+  if (button.dataset.action === 'remove-invoice' && profile?.role === 'admin') {
+    requestRemoval({
+      source: 'invoice',
+      id: invoice.sale_batch_id,
+      name: `Facture N° ${invoice.invoice_number} — ${companies[invoice.company]?.name || invoice.company}`
+    });
+  }
 });
 
 searchInput.addEventListener('input', renderProducts);
@@ -526,12 +567,7 @@ stockRows.addEventListener('click', async (event) => {
   }
 
   if (button.dataset.action === 'remove') {
-    productPendingDeletion = product;
-    deleteReasonItemName.textContent = `Article : ${product.name}`;
-    deleteReasonInput.value = '';
-    showMessage(deleteReasonMessage, '');
-    deleteReasonDialog.showModal();
-    deleteReasonInput.focus();
+    requestRemoval({ source: 'inventory', id: product.id, name: product.name });
     return;
   }
 
@@ -549,8 +585,8 @@ stockRows.addEventListener('click', async (event) => {
 
 deleteReasonForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!productPendingDeletion) {
-    showMessage(deleteReasonMessage, 'Choisissez un article avant de confirmer sa suppression.', true);
+  if (!pendingRemoval) {
+    showMessage(deleteReasonMessage, 'Choisissez un élément avant de confirmer son retrait.', true);
     return;
   }
 
@@ -566,25 +602,48 @@ deleteReasonForm.addEventListener('submit', async (event) => {
     button.disabled = true;
   });
   showMessage(deleteReasonMessage, 'Envoi vers la corbeille…');
-  const product = productPendingDeletion;
-  const { error } = await supabase.rpc('soft_delete_inventory_item', {
-    p_inventory_id: product.id,
-    p_reason: reason
-  });
+  const removal = pendingRemoval;
+  const rpcBySource = {
+    inventory: ['soft_delete_inventory_item', { p_inventory_id: removal.id, p_reason: reason }],
+    sale: ['cancel_sale_line', { p_sale_id: removal.id, p_reason: reason }],
+    invoice: ['archive_sales_invoice', { p_sale_batch_id: removal.id, p_reason: reason }]
+  };
+  const request = rpcBySource[removal.source];
+  if (!request) {
+    deleteReasonSubmitButton.disabled = false;
+    deleteReasonDialog.querySelectorAll('[data-dialog-close]').forEach((button) => {
+      button.disabled = false;
+    });
+    showMessage(deleteReasonMessage, 'La provenance de cet élément est inconnue.', true);
+    return;
+  }
+  const [rpcName, rpcArguments] = request;
+  const { error } = await supabase.rpc(rpcName, rpcArguments);
   if (error) {
     deleteReasonSubmitButton.disabled = false;
     deleteReasonDialog.querySelectorAll('[data-dialog-close]').forEach((button) => {
       button.disabled = false;
     });
-    showMessage(deleteReasonMessage, inventoryTrashErrorMessage(error), true);
+    const message = removal.source === 'inventory'
+      ? inventoryTrashErrorMessage(error)
+      : salesManagementErrorMessage(error);
+    showMessage(deleteReasonMessage, message, true);
     return;
   }
 
-  const productName = product.name;
+  const { source, name } = removal;
   deleteReasonDialog.close();
-  if (await loadProducts()) {
-    showMessage(inventoryMessage, `Article « ${productName} » déplacé dans la corbeille.`);
+  if (source === 'inventory') {
+    if (await loadProducts()) showMessage(inventoryMessage, `Article « ${name} » déplacé dans la corbeille.`);
+    return;
   }
+  if (source === 'sale') {
+    const refreshed = await Promise.all([loadProducts(), loadSales(), loadInvoiceManagement()]);
+    if (refreshed.every(Boolean)) showMessage(saleMessage, `Vente « ${name} » retirée et stock mis à jour.`);
+    return;
+  }
+  const refreshed = await Promise.all([loadSales(), loadInvoiceManagement()]);
+  if (refreshed.every(Boolean)) showMessage(invoiceManagementMessage, `${name} déplacée dans la corbeille.`);
 });
 
 trashRows.addEventListener('click', async (event) => {
@@ -593,18 +652,35 @@ trashRows.addEventListener('click', async (event) => {
   if (!button) return;
 
   button.disabled = true;
-  const { error } = await supabase.rpc('restore_inventory_item', {
-    p_inventory_id: button.dataset.id
-  });
+  const restoreBySource = {
+    stock: ['restore_inventory_item', { p_inventory_id: button.dataset.id }],
+    sale: ['restore_cancelled_sale', { p_sale_id: button.dataset.id }],
+    invoice: ['restore_sales_invoice', { p_sale_batch_id: button.dataset.id }]
+  };
+  const [rpcName, rpcArguments] = restoreBySource[button.dataset.source] || [];
+  if (!rpcName) {
+    button.disabled = false;
+    showMessage(trashMessage, 'La provenance de cet élément est inconnue.', true);
+    return;
+  }
+  const { error } = await supabase.rpc(rpcName, rpcArguments);
   if (error) {
     button.disabled = false;
-    showMessage(trashMessage, inventoryTrashErrorMessage(error), true);
+    const message = button.dataset.source === 'stock'
+      ? inventoryTrashErrorMessage(error)
+      : salesManagementErrorMessage(error);
+    showMessage(trashMessage, message, true);
     return;
   }
 
   const itemName = button.dataset.name;
-  const [trashLoaded] = await Promise.all([loadInventoryTrash(), loadProducts()]);
-  if (trashLoaded) showMessage(trashMessage, `Article « ${itemName} » restauré.`);
+  const [trashLoaded, ...viewsLoaded] = await Promise.all([
+    loadInventoryTrash(),
+    loadProducts(),
+    loadSales(),
+    loadInvoiceManagement()
+  ]);
+  if (trashLoaded && viewsLoaded.every(Boolean)) showMessage(trashMessage, `« ${itemName} » restauré.`);
 });
 
 async function initialize() {
@@ -695,8 +771,11 @@ function showLogin() {
   stockAlertList.replaceChildren();
   stockAlerts.hidden = true;
   salesRows.replaceChildren();
+  invoiceManagementRows.replaceChildren();
+  currentInvoices = [];
   showMessage(inventoryMessage, '');
   showMessage(trashMessage, '');
+  showMessage(invoiceManagementMessage, '');
 }
 
 function closeWorkspaceDialogs() {
@@ -750,9 +829,9 @@ async function loadInventoryTrash() {
   trashRows.replaceChildren();
   trashEmptyState.hidden = true;
   showMessage(trashMessage, 'Chargement de la corbeille…');
-  const { data, error } = await supabase.rpc('get_inventory_trash');
+  const { data, error } = await supabase.rpc('get_all_trash');
   if (error) {
-    showMessage(trashMessage, inventoryTrashErrorMessage(error), true);
+    showMessage(trashMessage, salesManagementErrorMessage(error), true);
     return false;
   }
 
@@ -760,11 +839,11 @@ async function loadInventoryTrash() {
   trashEmptyState.hidden = items.length > 0;
   for (const item of items) {
     const row = document.createElement('tr');
-    addCell(row, item.item_name);
+    addCell(row, { stock: 'Stock', sale: 'Vente', invoice: 'Facture' }[item.source] || item.source);
     addCell(row, companies[item.company]?.name || item.company);
-    addCell(row, [item.sku, item.batch].filter(Boolean).join(' · ') || '—');
-    addCell(row, formatDateOnly(item.expiry));
-    addCell(row, `${item.quantity} ${item.unit}`);
+    addCell(row, item.title);
+    addCell(row, item.reference || '—');
+    addCell(row, item.quantity == null ? '—' : `${item.quantity} ${item.unit || ''}`.trim());
     addCell(row, item.reason);
     addCell(row, item.deleted_by_name);
     addCell(row, formatFrenchDate(new Date(item.deleted_at), true));
@@ -772,8 +851,9 @@ async function loadInventoryTrash() {
     const actionCell = document.createElement('td');
     const actions = document.createElement('div');
     actions.className = 'row-actions';
-    const restoreButton = createActionButton('Restaurer', 'restore', item.inventory_id, `Restaurer ${item.item_name}`);
-    restoreButton.dataset.name = item.item_name;
+    const restoreButton = createActionButton('Restaurer', 'restore', item.item_id, `Restaurer ${item.title}`);
+    restoreButton.dataset.source = item.source;
+    restoreButton.dataset.name = item.title;
     actions.append(restoreButton);
     actionCell.append(actions);
     row.append(actionCell);
@@ -795,8 +875,10 @@ async function loadSales() {
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase
       .from('sales')
-      .select('id, item_name, quantity, unit_price, total_amount, sold_at, sold_by_name, sale_batch_id, batch_position')
+      .select('id, company, item_name, quantity, unit_price, total_amount, sold_at, sold_by_name, sale_batch_id, batch_position')
       .eq('company', salesCompany)
+      .is('voided_at', null)
+      .is('invoice_archived_at', null)
       .gte('sold_at', salesRange.start)
       .lt('sold_at', salesRange.end)
       .order('sold_at', { ascending: false })
@@ -806,10 +888,9 @@ async function loadSales() {
     if (requestId !== salesLoadRequestId) return false;
     if (error) {
       const schemaColumns = ['sold_by_name', 'sale_batch_id', 'batch_position'];
-      const migrationRequired = schemaColumns.some((column) => error.message?.includes(column));
-      const message = migrationRequired
+      const message = schemaColumns.some((column) => error.message?.includes(column))
         ? `Mise à jour SQL requise (supabase/upgrade-companies-sales.sql) : ${error.message}`
-        : friendlyError(error);
+        : salesManagementErrorMessage(error);
       showMessage(saleMessage, message, true);
       return false;
     }
@@ -821,6 +902,67 @@ async function loadSales() {
   renderSales(sales, salesRange);
   showMessage(saleMessage, '');
   return true;
+}
+
+async function loadInvoiceManagement() {
+  const requestId = ++invoicesLoadRequestId;
+  currentInvoices = [];
+  invoiceManagementRows.replaceChildren();
+  invoiceManagementEmptyState.hidden = true;
+  showMessage(invoiceManagementMessage, 'Chargement des factures…');
+  const { data, error } = await supabase.rpc('get_invoice_management');
+  if (requestId !== invoicesLoadRequestId) return false;
+  if (error) {
+    showMessage(invoiceManagementMessage, salesManagementErrorMessage(error), true);
+    return false;
+  }
+
+  currentInvoices = data || [];
+  renderInvoiceManagement();
+  showMessage(invoiceManagementMessage, '');
+  return true;
+}
+
+function renderInvoiceManagement() {
+  invoiceManagementRows.replaceChildren();
+  invoiceManagementEmptyState.hidden = currentInvoices.length > 0;
+  for (const invoice of currentInvoices) {
+    const row = document.createElement('tr');
+    const activeCount = Number(invoice.active_item_count || 0);
+    const cancelledCount = Number(invoice.cancelled_item_count || 0);
+    addCell(row, invoice.invoice_number || '—');
+    addCell(row, companies[invoice.company]?.name || invoice.company);
+    addCell(row, formatSaleDateTime(invoice.sold_at));
+    addCell(row, invoice.sold_by_name || '—');
+    addCell(row, `${activeCount}${cancelledCount ? ` (${cancelledCount} retiré(s))` : ''}`);
+    addCell(row, formatCdf(invoice.total_amount));
+    addCell(row, activeCount === 0 ? 'Toutes les lignes retirées' : cancelledCount ? 'Partiellement retirée' : 'Active');
+
+    const actionCell = document.createElement('td');
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
+    if (activeCount > 0) {
+      actions.append(createActionButton(
+        'Imprimer',
+        'print-invoice',
+        invoice.sale_batch_id,
+        `Imprimer la facture ${invoice.invoice_number}`
+      ));
+    }
+    if (profile?.role === 'admin') {
+      const archiveButton = createActionButton(
+        'Retirer',
+        'remove-invoice',
+        invoice.sale_batch_id,
+        `Retirer la facture ${invoice.invoice_number}`
+      );
+      archiveButton.classList.add('admin-hover-button');
+      actions.append(archiveButton);
+    }
+    actionCell.append(actions);
+    row.append(actionCell);
+    invoiceManagementRows.append(row);
+  }
 }
 
 function renderSales(sales, salesRange) {
@@ -842,6 +984,11 @@ function renderSales(sales, salesRange) {
     if (!printedInvoices.has(sale.sale_batch_id)) {
       invoiceCell.append(createActionButton('Imprimer', 'print-invoice', sale.sale_batch_id, `Imprimer la facture de ${sale.item_name}`));
       printedInvoices.add(sale.sale_batch_id);
+    }
+    if (profile?.role === 'admin') {
+      const removeButton = createActionButton('Retirer', 'remove-sale', sale.id, `Retirer ${sale.item_name} de la vente`);
+      removeButton.classList.add('admin-hover-button');
+      invoiceCell.append(removeButton);
     }
     row.append(invoiceCell);
     salesRows.append(row);
@@ -966,36 +1113,53 @@ function formatSaleDateTime(value) {
   return formatFrenchDate(new Date(value), true);
 }
 
-async function printInvoice(batchId) {
-  const sales = currentSales.filter((sale) => sale.sale_batch_id === batchId);
-  if (sales.length === 0) {
-    showMessage(saleMessage, 'Aucune ligne trouvée pour cette facture.', true);
+async function printInvoice(batchId, expectedCompany = null, messageTarget = saleMessage) {
+  const { data: sales, error: salesError } = await supabase
+    .from('sales')
+    .select('id, company, item_name, quantity, unit_price, total_amount, sold_at, sold_by_name, sale_batch_id, batch_position')
+    .eq('sale_batch_id', batchId)
+    .is('voided_at', null)
+    .is('invoice_archived_at', null)
+    .order('batch_position', { ascending: true })
+    .order('id', { ascending: true });
+  if (salesError) {
+    showMessage(messageTarget, salesManagementErrorMessage(salesError), true);
+    return;
+  }
+  if (!sales?.length || (expectedCompany && sales.some((sale) => sale.company !== expectedCompany))) {
+    showMessage(messageTarget, 'Aucune ligne active trouvée pour cette facture.', true);
     return;
   }
 
-  showMessage(saleMessage, 'Préparation de la facture…');
+  const invoiceCompany = companies[sales[0].company];
+  if (!invoiceCompany || sales.some((sale) => sale.company !== sales[0].company)) {
+    showMessage(messageTarget, 'Les lignes de cette facture ne correspondent pas à une seule entreprise.', true);
+    return;
+  }
+
+  showMessage(messageTarget, 'Préparation de la facture…');
   let invoiceNumberResult;
   try {
-    invoiceNumberResult = await supabase.rpc('get_or_assign_invoice_number', {
+    invoiceNumberResult = await supabase.rpc('prepare_invoice_number_for_print', {
       p_sale_batch_id: batchId
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : 'erreur de connexion';
-    showMessage(saleMessage, `Impossible de préparer la facture : ${detail}.`, true);
+    showMessage(messageTarget, `Impossible de préparer la facture : ${detail}.`, true);
     return;
   }
   const { data: invoiceNumber, error: invoiceNumberError } = invoiceNumberResult;
   if (invoiceNumberError) {
     const migrationRequired = invoiceNumberError.code === 'PGRST202'
-      || invoiceNumberError.message?.includes('get_or_assign_invoice_number');
+      || invoiceNumberError.message?.includes('prepare_invoice_number_for_print');
     const message = migrationRequired
-      ? `Mise à jour SQL requise. Exécutez supabase/invoice-numbering.sql : ${invoiceNumberError.message}`
+      ? salesManagementErrorMessage(invoiceNumberError)
       : friendlyError(invoiceNumberError);
-    showMessage(saleMessage, message, true);
+    showMessage(messageTarget, message, true);
     return;
   }
   if (typeof invoiceNumber !== 'string' || !invoiceNumber.trim()) {
-    showMessage(saleMessage, 'Le numéro de facture n’a pas pu être attribué.', true);
+    showMessage(messageTarget, 'Le numéro de facture n’a pas pu être attribué.', true);
     return;
   }
 
@@ -1011,10 +1175,10 @@ async function printInvoice(batchId) {
   companyDetails.className = 'invoice-company';
   const companyName = document.createElement('h2');
   companyName.className = 'invoice-company-name';
-  companyName.textContent = company.name;
+  companyName.textContent = invoiceCompany.name;
   const companyDescription = document.createElement('p');
   companyDescription.className = 'invoice-company-description';
-  companyDescription.textContent = company.invoiceDescription;
+  companyDescription.textContent = invoiceCompany.invoiceDescription;
   companyDetails.append(companyName, companyDescription);
   invoiceHeader.append(logo, companyDetails);
 
@@ -1071,7 +1235,8 @@ async function printInvoice(batchId) {
   try {
     amountWords = amountInFrench(total);
   } catch (error) {
-    showMessage(saleMessage, error.message, true);
+    invoice.remove();
+    showMessage(messageTarget, error.message, true);
     return;
   }
   wordsCell.textContent = `Nous disons : ${amountWords}`;
@@ -1120,7 +1285,7 @@ async function printInvoice(batchId) {
     await Promise.all([logo.decode(), watermark.decode(), qrImage.decode()]);
   } catch {
     invoice.remove();
-    showMessage(saleMessage, 'Un élément visuel de la facture n’a pas pu être chargé.', true);
+    showMessage(messageTarget, 'Un élément visuel de la facture n’a pas pu être chargé.', true);
     return;
   }
 
@@ -1197,8 +1362,8 @@ function addSaleCartItem() {
 }
 
 function renderSaleCart() {
+  saleCartSection.hidden = saleCart.length === 0;
   saleCartRows.replaceChildren();
-  saleCartEmptyState.hidden = saleCart.length > 0;
   saleSubmitButton.disabled = saleCart.length === 0 || !profile;
   let total = 0;
 
@@ -1376,6 +1541,19 @@ function addCell(row, text) {
   row.append(cell);
 }
 
+function requestRemoval(removal) {
+  if (!removal || (removal.source !== 'inventory' && profile?.role !== 'admin')) return;
+  pendingRemoval = removal;
+  const isInventoryItem = removal.source === 'inventory';
+  deleteReasonTitle.textContent = isInventoryItem ? 'Confirmer la suppression' : 'Confirmer le retrait';
+  deleteReasonSubmitButton.textContent = isInventoryItem ? 'Supprimer' : 'Retirer';
+  deleteReasonItemName.textContent = `${isInventoryItem ? 'Article' : removal.source === 'sale' ? 'Vente' : 'Facture'} : ${removal.name}`;
+  deleteReasonInput.value = '';
+  showMessage(deleteReasonMessage, '');
+  if (!deleteReasonDialog.open) deleteReasonDialog.showModal();
+  deleteReasonInput.focus();
+}
+
 function createActionButton(label, action, id, accessibleName) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -1534,5 +1712,24 @@ function inventoryTrashErrorMessage(error) {
     .some((value) => normalizedMessage.includes(value));
   return migrationMissing
     ? `Mise à jour SQL requise. Exécutez supabase/inventory-trash.sql : ${message}`
+    : friendlyError(error);
+}
+
+function salesManagementErrorMessage(error) {
+  const message = error?.message || '';
+  const migrationMissing = error?.code === 'PGRST202'
+    || [
+      'get_all_trash',
+      'get_invoice_management',
+      'cancel_sale_line',
+      'restore_cancelled_sale',
+      'archive_sales_invoice',
+      'restore_sales_invoice',
+      'prepare_invoice_number_for_print',
+      'voided_at',
+      'invoice_archived_at'
+    ].some((value) => message.includes(value));
+  return migrationMissing
+    ? `Mise à jour SQL requise. Exécutez supabase/sales-invoices-management.sql après les migrations précédentes : ${message}`
     : friendlyError(error);
 }

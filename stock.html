@@ -202,7 +202,7 @@
         </div>
         <div class="table-scroll">
           <table>
-            <thead><tr><th>Article</th><th>Entreprise</th><th>Référence / lot</th><th>Expiration</th><th>Quantité</th><th>Motif</th><th>Supprimé par</th><th>Date de suppression</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+            <thead><tr><th>Provenance</th><th>Entreprise</th><th>Élément</th><th>Référence</th><th>Quantité</th><th>Motif</th><th>Retiré par</th><th>Date de retrait</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
             <tbody id="trash-rows"></tbody>
           </table>
         </div>
@@ -227,6 +227,23 @@
       </form>
       </dialog>
 
+      <dialog class="workspace-dialog" id="invoice-management-dialog" aria-labelledby="invoice-management-title">
+      <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer cette fenêtre">Fermer <span aria-hidden="true">×</span></button>
+      <section class="invoice-management" aria-labelledby="invoice-management-title">
+        <div class="stock-list-heading">
+          <div><p class="eyebrow">Gestion</p><h2 id="invoice-management-title">Factures numérotées</h2></div>
+        </div>
+        <div class="table-scroll">
+          <table class="invoice-management-table">
+            <thead><tr><th>N° facture</th><th>Entreprise</th><th>Date</th><th>Validé par</th><th>Articles</th><th>Total (CDF)</th><th>État</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody id="invoice-management-rows"></tbody>
+          </table>
+        </div>
+        <p class="empty-state" id="invoice-management-empty-state" hidden>Aucune facture numérotée pour cette période.</p>
+        <p class="app-message" id="invoice-management-message" role="status" aria-live="polite"></p>
+      </section>
+      </dialog>
+
       <section class="sales-panel" id="sales-panel" aria-labelledby="sales-title">
         <div class="sales-heading">
           <div><p class="eyebrow">Ventes</p><h2 id="sales-title">Enregistrer une vente</h2></div>
@@ -243,7 +260,7 @@
           <button class="primary-button" id="sale-add-button" type="button">Ajouter un produit <span aria-hidden="true">+</span></button>
         </form>
         <p class="app-message" id="sale-message" role="status" aria-live="polite"></p>
-        <section class="sale-cart" aria-labelledby="sale-cart-title">
+        <section class="sale-cart" id="sale-cart-section" aria-labelledby="sale-cart-title" hidden>
           <div class="stock-list-heading">
             <div><p class="eyebrow">Vente en cours</p><h3 id="sale-cart-title">Produits à valider</h3></div>
           </div>
@@ -253,7 +270,6 @@
               <tbody id="sale-cart-rows"></tbody>
             </table>
           </div>
-          <p class="empty-state" id="sale-cart-empty-state">Ajoutez les produits de cette vente avant de la valider.</p>
           <p class="sale-cart-total">Total de la vente <strong id="sale-cart-total">0 CDF</strong></p>
           <button class="primary-button" id="sale-submit-button" type="button" disabled>Valider la vente <span aria-hidden="true">→</span></button>
         </section>
@@ -299,6 +315,7 @@
       <nav class="workspace-actions" aria-label="Ouvrir une section de gestion">
         <button class="quiet-button" id="open-stock-entry-button" type="button" aria-haspopup="dialog" aria-controls="stock-entry-dialog">Entrée en stock</button>
         <button class="quiet-button" id="open-inventory-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog">Articles en stock</button>
+        <button class="quiet-button" id="open-invoice-management-button" type="button" aria-haspopup="dialog" aria-controls="invoice-management-dialog">Gestion des factures</button>
         <button class="quiet-button" id="open-user-admin-button" type="button" aria-haspopup="dialog" aria-controls="user-admin-dialog" hidden>Gestion utilisateur</button>
       </nav>
       </div>
