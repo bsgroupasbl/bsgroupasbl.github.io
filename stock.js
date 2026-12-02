@@ -1,5 +1,6 @@
 ﻿import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
+import { loadingFetch, withLoading } from './loading.js?v=loading-1';
 
 const companies = {
   print: {
@@ -225,7 +226,9 @@ if (SUPABASE_URL.includes('YOUR_PROJECT_ID') || SUPABASE_ANON_KEY.includes('YOUR
   setupMessage.textContent = 'Supabase n’est pas encore configuré. Ajoutez l’URL du projet et la clé publishable dans supabase-config.js.';
   loginSubmitButton.disabled = true;
 } else {
-  supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { fetch: loadingFetch }
+  });
   initialize();
 }
 
@@ -285,7 +288,7 @@ passwordResetForm.addEventListener('submit', async (event) => {
   passwordResetSubmitButton.disabled = true;
   showMessage(passwordResetMessage, 'Envoi en cours…');
   try {
-    const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+    const res = await withLoading('Envoi de la demande…', () => fetch("https://api.emailjs.com/api/v1.0/email/send", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -298,7 +301,7 @@ passwordResetForm.addEventListener('submit', async (event) => {
           message: "Bonjour Admin Joel, l'utilisateur avec l'email " + email + " a oublie son mot de passe."
         }
       })
-    });
+    }));
        if (!res.ok) {
       const detail = await res.text();
       showMessage(passwordResetMessage, 'Erreur EmailJS : ' + res.status + ' - ' + detail, true);

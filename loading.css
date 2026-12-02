@@ -1,0 +1,52 @@
+.app-loading-overlay {
+  align-items: center;
+  background: transparent;
+  display: grid;
+  inset: 0;
+  justify-items: center;
+  position: fixed;
+  z-index: 10000;
+}
+
+.app-loading-overlay[hidden] {
+  display: none;
+}
+
+.app-loading-content {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+}
+
+.app-loading-spinner {
+  animation: app-loading-spin 0.95s linear infinite;
+  border: 5px solid rgba(23, 49, 58, 0.14);
+  border-right-color: #e2a83f;
+  border-top-color: #17313a;
+  border-radius: 50%;
+  box-shadow: inset 0 0 12px rgba(23, 49, 58, 0.12), 0 8px 26px rgba(23, 49, 58, 0.13);
+  box-sizing: border-box;
+  height: 2cm;
+  width: 2cm;
+}
+
+.app-loading-message {
+  color: #17313a;
+  font: 600 clamp(1rem, 2.6vw, 1.4rem)/1.4 'Segoe UI', sans-serif;
+  margin: 0;
+}
+
+body.app-loading-active {
+  overflow: hidden;
+}
+
+@keyframes app-loading-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-loading-spinner { animation: none; }
+}
