@@ -13,6 +13,7 @@
   <meta property="og:description" content="Des entreprises et des ONG engagées dans l'entrepreneuriat, l'éducation, la santé et le développement communautaire à Goma et en RDC.">
   <title>BS GROUP a.s.b.l. à Goma | Christ en nous l'espérance de la gloire </title>
   <link rel="stylesheet" href="stylle.css?v=contact-form-1">
+  <link rel="stylesheet" href="loading.css?v=loading-1">
 </head>
 
 <body>
@@ -201,7 +202,9 @@
       }
     }
   </script>
-  <script>
+  <script type="module">
+    import { withLoading } from './loading.js?v=loading-1';
+
     const contactForm = document.querySelector('#contact-form');
     const contactSubmitButton = document.querySelector('#contact-submit');
     const contactSubmitLabel = document.querySelector('#contact-submit-label');
@@ -230,7 +233,7 @@
       contactFormStatus.textContent = 'Votre message est en cours d’envoi.';
 
       try {
-        const response = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+        const response = await withLoading('Envoi du message…', () => fetch('https://api.emailjs.com/api/v1.0/email/send', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -244,7 +247,7 @@
               message: String(formData.get('message')).trim()
             }
           })
-        });
+        }));
 
         if (!response.ok) {
           throw new Error(`EmailJS a répondu avec le statut ${response.status}.`);
