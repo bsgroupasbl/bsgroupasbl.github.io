@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Gestion de stock | BS GROUP</title>
-  <link rel="stylesheet" href="stock.css?v=stock-alerts-2">
-  <script type="module" src="stock.js?v=stock-alerts-2"></script>
+  <link rel="stylesheet" href="stock.css?v=sales-management-2">
+  <script type="module" src="stock.js?v=sales-management-2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script>
     emailjs.init("Nq0YSbj2WGZWCY9Ri");
@@ -183,7 +183,6 @@
           <div><p class="eyebrow">Inventaire</p><h2 id="stock-list-title">Articles en stock</h2></div>
           <div class="stock-list-actions">
             <label class="search-label">Rechercher<input id="search-input" type="search" placeholder="Nom ou référence"></label>
-            <button class="quiet-button" id="open-trash-button" type="button" hidden>Corbeille</button>
           </div>
         </div>
         <div class="table-scroll">
@@ -197,7 +196,7 @@
       </section>
       <section class="stock-list trash-list" id="inventory-trash" aria-labelledby="inventory-trash-title" hidden>
         <div class="stock-list-heading">
-          <div><p class="eyebrow">Corbeille</p><h2 id="inventory-trash-title">Articles supprimés</h2></div>
+          <div><p class="eyebrow">Corbeille</p><h2 id="inventory-trash-title">Éléments supprimés</h2></div>
           <button class="quiet-button" id="back-to-inventory-button" type="button">Retour à l’inventaire</button>
         </div>
         <div class="table-scroll">
@@ -315,6 +314,7 @@
       <nav class="workspace-actions" aria-label="Ouvrir une section de gestion">
         <button class="quiet-button" id="open-stock-entry-button" type="button" aria-haspopup="dialog" aria-controls="stock-entry-dialog">Entrée en stock</button>
         <button class="quiet-button" id="open-inventory-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog">Articles en stock</button>
+        <button class="quiet-button" id="open-trash-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog" hidden>Corbeille</button>
         <button class="quiet-button" id="open-invoice-management-button" type="button" aria-haspopup="dialog" aria-controls="invoice-management-dialog">Gestion des factures</button>
         <button class="quiet-button" id="open-user-admin-button" type="button" aria-haspopup="dialog" aria-controls="user-admin-dialog" hidden>Gestion utilisateur</button>
       </nav>

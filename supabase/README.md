@@ -30,11 +30,13 @@ Executer `expiry-alerts.sql` dans le SQL Editor Supabase. Cette migration ajoute
 
 ## Corbeille des articles
 
-Apres `expiry-alerts.sql`, executer `inventory-trash.sql` dans le SQL Editor Supabase **avant de publier la nouvelle version du site**. Une suppression demande un motif, puis archive l'article avec le nom de la personne et la date. Les articles et leur historique ne sont pas effaces physiquement. Seul le compte administrateur peut ouvrir la corbeille et restaurer un article; les responsables gestionnaires peuvent uniquement envoyer les articles de leur entreprise dans la corbeille.
+Apres `expiry-alerts.sql`, executer `inventory-trash.sql` dans le SQL Editor Supabase **avant de publier la nouvelle version du site**. Une suppression demande un motif, puis archive l'article avec le nom de la personne et la date. Les articles et leur historique ne sont pas effaces physiquement. Le bouton Corbeille est dans le menu lateral et seul le compte administrateur peut l'ouvrir et restaurer un article; les responsables gestionnaires peuvent uniquement envoyer les articles de leur entreprise dans la corbeille.
 
 ## Gestion des ventes, factures et corbeille unifiée
 
 Apres `inventory-trash.sql` et `invoice-numbering.sql`, executer `sales-invoices-management.sql` dans le SQL Editor Supabase **avant de publier la nouvelle version du site**. Les administrateurs peuvent retirer une ligne de vente ou une facture avec un motif obligatoire; le retrait d'une ligne remet sa quantite en stock. Ces retraits sont conserves dans l'historique et peuvent etre restaures uniquement par l'administrateur. La corbeille regroupe les articles, lignes de vente et factures par provenance et entreprise. La gestion des factures liste toutes les factures numerotees, meme celles dont les lignes de vente ont ete retirees; les gestionnaires et consultants ne voient que celles de leur entreprise.
+
+Si `sales-invoices-management.sql` a deja ete execute et que la gestion des factures affiche `column reference "company" is ambiguous`, executer `fix-invoice-management-company-ambiguity.sql`. Ce correctif remplace uniquement la fonction de lecture des factures.
 
 ## Deploiement des fonctions
 
