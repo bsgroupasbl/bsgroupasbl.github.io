@@ -537,10 +537,10 @@ begin
     raise exception using errcode = '42501', message = 'Connexion requise.';
   end if;
 
-  select role, company
+  select p.role, p.company
   into v_role, v_company
-  from public.profiles
-  where user_id = v_user_id;
+  from public.profiles as p
+  where p.user_id = v_user_id;
 
   if v_role is null or v_role not in ('admin', 'manager', 'viewer') then
     raise exception using errcode = '42501', message = 'Acces refuse.';

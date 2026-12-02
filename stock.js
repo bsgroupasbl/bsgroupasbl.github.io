@@ -153,6 +153,7 @@ let activeSalesRange = dateSalesRange(todayCalendarDate, todayCalendarDate);
 for (const [button, dialog] of [
   [openStockEntryButton, stockEntryDialog],
   [openInventoryButton, inventoryDialog],
+  [openTrashButton, inventoryDialog],
   [openInvoiceManagementButton, invoiceManagementDialog],
   [openUserAdminButton, userAdminDialog]
 ]) {
@@ -1717,6 +1718,10 @@ function inventoryTrashErrorMessage(error) {
 
 function salesManagementErrorMessage(error) {
   const message = error?.message || '';
+  const normalizedMessage = message.toLocaleLowerCase('en');
+  if (normalizedMessage.includes('column reference "company" is ambiguous')) {
+    return `Correction SQL requise. Exécutez supabase/fix-invoice-management-company-ambiguity.sql : ${message}`;
+  }
   const migrationMissing = error?.code === 'PGRST202'
     || [
       'get_all_trash',
