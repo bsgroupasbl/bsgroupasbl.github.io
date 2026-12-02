@@ -482,15 +482,32 @@ stockRows.addEventListener('click', async (event) => {
     return;
   }
 
-  let request;
   if (button.dataset.action === 'remove') {
-    request = supabase.from('inventory').delete().eq('id', product.id);
-  } else {
-    const change = button.dataset.action === 'increase' ? 1 : -1;
-    request = supabase.from('inventory')
-      .update({ quantity: Math.max(0, product.quantity + change) })
-      .eq('id', product.id);
+    button.disabled = true;
+    const { data, error } = await supabase
+      .from('inventory')
+      .delete()
+      .eq('id', product.id)
+      .select('id');
+    if (error) {
+      button.disabled = false;
+      showMessage(inventoryMessage, friendlyError(error), true);
+      return;
+    }
+    if (!data?.length) {
+      button.disabled = false;
+      await loadProducts();
+      showMessage(inventoryMessage, 'L’article n’a pas été supprimé. Vérifiez vos droits ou actualisez la liste.', true);
+      return;
+    }
+    if (await loadProducts()) showMessage(inventoryMessage, `Article « ${product.name} » supprimé.`);
+    return;
   }
+
+  const change = button.dataset.action === 'increase' ? 1 : -1;
+  const request = supabase.from('inventory')
+    .update({ quantity: Math.max(0, product.quantity + change) })
+    .eq('id', product.id);
   const { error } = await request;
   if (error) {
     showMessage(inventoryMessage, friendlyError(error), true);
@@ -779,24 +796,36 @@ function parseDateInput(value) {
   return toDateInputValue(date) === `${yearValue}-${monthValue}-${dayValue}` ? date : null;
 }
 
+function formatFrenchDate(date, includeTime = false) {
+  const options = {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Africa/Lubumbashi'
+  };
+  if (includeTime) Object.assign(options, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const parts = new Intl.DateTimeFormat('fr-CD', options).formatToParts(date);
+  const fields = Object.fromEntries(parts.map(({ type, value: partValue }) => [type, partValue]));
+  const month = `${fields.month[0].toLocaleUpperCase('fr-CD')}${fields.month.slice(1)}`;
+  const formattedDate = `${fields.day} ${month} ${fields.year}`;
+  return includeTime ? `${formattedDate} à ${fields.hour}:${fields.minute}` : formattedDate;
+}
+
 function formatCalendarDate(date) {
   const day = String(date.getDate()).padStart(2, '0');
   const month = String(date.getMonth() + 1).padStart(2, '0');
   return `${day}-${month}-${date.getFullYear()}`;
 }
 
+function formatDateOnly(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+  if (!match) return '—';
+  const [, year, month, day] = match;
+  return `${day}-${month}-${year}`;
+}
+
 function formatSaleDateTime(value) {
-  const parts = new Intl.DateTimeFormat('fr-CD', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-    timeZone: 'Africa/Lubumbashi'
-  }).formatToParts(new Date(value));
-  const fields = Object.fromEntries(parts.map(({ type, value: partValue }) => [type, partValue]));
-  return `${fields.day}-${fields.month}-${fields.year} ${fields.hour}:${fields.minute}`;
+  return formatFrenchDate(new Date(value), true);
 }
 
 async function printInvoice(batchId) {
@@ -936,12 +965,7 @@ async function printInvoice(batchId) {
   siteLink.append(qrImage, qrCaption);
   const soldAt = new Date(sales[0].sold_at);
   const dateLine = document.createElement('p');
-  dateLine.textContent = `Fait à Goma, le ${new Intl.DateTimeFormat('fr-CD', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Africa/Lubumbashi'
-  }).format(soldAt)}`;
+  dateLine.textContent = `Fait à Goma, le ${formatFrenchDate(soldAt)}`;
   const validatorLine = document.createElement('p');
   validatorLine.textContent = `Validé par : ${sales[0].sold_by_name || '—'}`;
   const printerName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || '—';
@@ -1075,7 +1099,7 @@ function renderProducts() {
     const row = document.createElement('tr');
     addCell(row, product.name);
     addCell(row, [product.sku, product.batch].filter(Boolean).join(' · ') || '—');
-    addCell(row, product.expiry ? formatExpiryDate(product.expiry) : '—');
+    addCell(row, formatDateOnly(product.expiry));
 
     const quantityCell = document.createElement('td');
     if (profile.role === 'viewer') {
@@ -1107,7 +1131,7 @@ function renderProducts() {
       actions.className = 'row-actions';
       actions.append(
         createActionButton('Modifier', 'edit', product.id, `Modifier ${product.name}`),
-        createActionButton('×', 'remove', product.id, `Supprimer ${product.name}`)
+        createActionButton('Supprimer', 'remove', product.id, `Supprimer ${product.name}`)
       );
       actionCell.append(actions);
     }
@@ -1126,14 +1150,14 @@ function renderStockAlerts() {
       if (product.expiry < today) {
         alerts.push({
           type: 'expired',
-          message: `Date d’expiration dépassée : ${product.name} — Quantité : ${product.quantity} ${product.unit} — Expiré le ${formatExpiryDate(product.expiry)}.`
+          message: `Date d’expiration dépassée : ${product.name} — Quantité : ${product.quantity} ${product.unit} — Expiré le ${formatDateOnly(product.expiry)}.`
         });
       } else {
         const alertMonths = Number(product.expiry_alert_months) || 1;
         if (product.expiry <= addMonthsToDate(today, alertMonths)) {
           alerts.push({
             type: 'expiry',
-            message: `Date d’expiration proche : ${product.name} — Quantité : ${product.quantity} ${product.unit} — Expire le ${formatExpiryDate(product.expiry)}.`
+            message: `Date d’expiration proche : ${product.name} — Quantité : ${product.quantity} ${product.unit} — Expire le ${formatDateOnly(product.expiry)}.`
           });
         }
       }
@@ -1173,11 +1197,6 @@ function addMonthsToDate(value, months) {
   const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
   target.setUTCDate(Math.min(day, lastDay));
   return target.toISOString().slice(0, 10);
-}
-
-function formatExpiryDate(value) {
-  const [year, month, day] = value.split('-');
-  return `${day}-${month}-${year}`;
 }
 
 function startEditing(product) {
