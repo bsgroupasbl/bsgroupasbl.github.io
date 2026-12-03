@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.invite-user]
 verify_jwt = true
+
+[functions.manage-users]
+verify_jwt = true
