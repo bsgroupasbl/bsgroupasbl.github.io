@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Gestion de stock | BS GROUP</title>
-  <link rel="stylesheet" href="stock.css?v=user-management-1">
+  <link rel="stylesheet" href="stock.css?v=user-management-2">
   <link rel="stylesheet" href="loading.css?v=loading-1">
-  <script type="module" src="stock.js?v=user-management-1"></script>
+  <script type="module" src="stock.js?v=user-management-2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script>
     emailjs.init("Nq0YSbj2WGZWCY9Ri");
@@ -75,11 +75,11 @@
     <section class="login-panel" id="password-reset-panel" hidden aria-labelledby="password-reset-title">
       <p class="eyebrow">Récupération du compte</p>
       <h1 id="password-reset-title">Réinitialiser le mot de passe</h1>
-      <p class="login-company">Un lien sera envoyé à l’adresse e-mail du compte.</p>
+      <p class="login-company">Une demande de réinitialisation sera envoyée à l’administrateur.</p>
       <form id="password-reset-form">
         <label for="reset-email">Adresse e-mail</label>
         <input id="reset-email" name="email" type="email" autocomplete="email" required>
-        <button class="primary-button" id="password-reset-submit-button" type="submit">Envoyer le lien <span aria-hidden="true">→</span></button>
+        <button class="primary-button" id="password-reset-submit-button" type="submit">Envoyer un mail <span aria-hidden="true">→</span></button>
         <button class="quiet-button" id="back-to-login-button" type="button">Retour à la connexion</button>
       </form>
       <p class="app-message" id="password-reset-message" role="status" aria-live="polite"></p>

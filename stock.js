@@ -309,7 +309,7 @@ passwordResetForm.addEventListener('submit', async (event) => {
   const formData = new FormData(passwordResetForm);
   const email = String(formData.get('email')).trim();
   passwordResetSubmitButton.disabled = true;
-  showMessage(passwordResetMessage, 'Envoi en cours…');
+  showMessage(passwordResetMessage, 'Envoi de la demande à l’administrateur…');
   try {
     const res = await withLoading('Envoi de la demande…', () => fetch("https://api.emailjs.com/api/v1.0/email/send", {
       method: "POST",
@@ -321,28 +321,19 @@ passwordResetForm.addEventListener('submit', async (event) => {
         template_params: {
           from_name: email,
           to_email: "joelbaumasaleh@gmail.com",
-          message: "Bonjour Admin Joel, l'utilisateur avec l'email " + email + " a oublie son mot de passe."
+          subject: "Demande de réinitialisation de mot de passe",
+          message: `Bonjour Admin Joel,\n\nL’utilisateur ${email} demande la réinitialisation de son compte.\nMerci de traiter sa demande depuis la gestion des utilisateurs.`
         }
       })
     }));
-       if (!res.ok) {
-      const detail = await res.text();
-      showMessage(passwordResetMessage, 'Erreur EmailJS : ' + res.status + ' - ' + detail, true);
-      return;
-    }
-  } catch (e) {
-    showMessage(passwordResetMessage, 'Erreur reseau EmailJS : ' + e.message, true);
-    return;
+    if (!res.ok) throw new Error(`Le service e-mail a répondu avec le statut ${res.status}.`);
+    passwordResetForm.reset();
+    showMessage(passwordResetMessage, 'Votre demande a été envoyée à l’administrateur. Il pourra réinitialiser votre mot de passe depuis la gestion des utilisateurs.');
+  } catch (error) {
+    showMessage(passwordResetMessage, `La demande n’a pas pu être envoyée : ${error instanceof Error ? error.message : 'erreur inconnue'}. Réessayez ou contactez l’administrateur.`, true);
+  } finally {
+    passwordResetSubmitButton.disabled = false;
   }
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: 'https://bsgroupasbl.github.io/stock.html?invite=1'
-  });
-  passwordResetSubmitButton.disabled = false;
-  if (error) {
-    showMessage(passwordResetMessage, friendlyError(error), true);
-    return;
-  }
-  showMessage(passwordResetMessage, 'Message envoye a l’Admin et lien envoye a votre email.');
 });
 passwordSetupForm.addEventListener('submit', async (event) => {
   event.preventDefault();

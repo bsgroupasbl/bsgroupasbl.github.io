@@ -12,7 +12,7 @@
   <meta property="og:title" content="BS GROUP a.s.b.l. à Goma | Entreprendre et agir">
   <meta property="og:description" content="Des entreprises et des ONG engagées dans l'entrepreneuriat, l'éducation, la santé et le développement communautaire à Goma et en RDC.">
   <title>BS GROUP a.s.b.l. à Goma | Christ en nous l'espérance de la gloire </title>
-  <link rel="stylesheet" href="stylle.css?v=contact-form-1">
+  <link rel="stylesheet" href="stylle.css?v=contact-form-2">
   <link rel="stylesheet" href="loading.css?v=loading-1">
 </head>
 
@@ -166,8 +166,13 @@
       </div>
       <div class="contact-details">
         <p>Vous souhaitez collaborer avec BS GROUP, soutenir une action ou en savoir plus sur nos activités ? Notre équipe est à votre écoute.</p>
-        <a class="contact-email" href="mailto:joelbaumasaleh@gmail.com">joelbaumasaleh@gmail.com <span aria-hidden="true">↗</span></a>
-        <form class="contact-form" id="contact-form" data-emailjs-template-id="">
+        <a class="contact-whatsapp" href="https://wa.me/243977422299" target="_blank" rel="noopener noreferrer" aria-label="Nous contacter sur WhatsApp">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M20.2 11.7a8.2 8.2 0 0 1-12.1 7.2L3 20l1.2-4.9a8.2 8.2 0 1 1 16-3.4Z"></path>
+            <path d="M8.2 7.8c.2-.4.4-.4.7-.4h.5c.2 0 .4.1.5.4l.7 1.7c.1.2.1.4 0 .6l-.5.7c-.2.2-.2.4 0 .6.6 1 1.5 1.8 2.5 2.3.2.1.4.1.6-.1l.8-.9c.2-.2.4-.2.6-.1l1.6.8c.3.1.4.3.4.5 0 .4-.2 1.2-.7 1.6-.5.5-1.3.7-2 .6-1-.2-2.2-.7-3.6-1.9-1.7-1.4-2.8-3.2-3.1-4.3-.3-1.1 0-1.8.4-2.2Z"></path>
+          </svg>
+        </a>
+        <form class="contact-form" id="contact-form" data-emailjs-template-id="template_lhesqn1">
           <label for="contact-name">Votre nom
             <input id="contact-name" name="name" autocomplete="name" maxlength="100" required>
           </label>
@@ -219,22 +224,15 @@
     const contactSubmitLabel = document.querySelector('#contact-submit-label');
     const contactSpinner = document.querySelector('#contact-spinner');
     const contactFormStatus = document.querySelector('#contact-form-status');
-    const contactEmail = 'joelbaumasaleh@gmail.com';
-
-    if (!contactForm.dataset.emailjsTemplateId.trim()) {
-      contactSubmitButton.disabled = true;
-      contactFormStatus.textContent = `Le formulaire est en cours de configuration. Vous pouvez nous écrire à ${contactEmail}.`;
-    }
 
     contactForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       const contactTemplateId = contactForm.dataset.emailjsTemplateId.trim();
-      if (!contactTemplateId) {
-        contactFormStatus.textContent = `Le formulaire n’est pas encore configuré. Écrivez-nous à ${contactEmail}.`;
-        return;
-      }
-
       const formData = new FormData(contactForm);
+      const name = String(formData.get('name')).trim();
+      const email = String(formData.get('email')).trim();
+      const subject = String(formData.get('subject')).trim();
+      const message = String(formData.get('message')).trim();
       contactSubmitButton.disabled = true;
       contactSubmitButton.setAttribute('aria-busy', 'true');
       contactSpinner.hidden = false;
@@ -250,23 +248,39 @@
             template_id: contactTemplateId,
             user_id: 'Nq0YSbj2WGZWCY9Ri',
             template_params: {
-              from_name: String(formData.get('name')).trim(),
-              reply_to: String(formData.get('email')).trim(),
-              subject: String(formData.get('subject')).trim(),
-              message: String(formData.get('message')).trim()
+              from_name: name,
+              to_email: 'joelbaumasaleh@gmail.com',
+              reply_to: email,
+              subject: `Contact BS GROUP : ${subject}`,
+              message: `NOUVEAU MESSAGE DU FORMULAIRE DE CONTACT\n\nNom : ${name}\nAdresse e-mail : ${email}\nObjet : ${subject}\n\nMessage :\n${message}`
             }
           })
         }));
 
         if (!response.ok) {
-          throw new Error(`EmailJS a répondu avec le statut ${response.status}.`);
+          throw new Error(`Le service e-mail a répondu avec le statut ${response.status}.`);
         }
 
         contactForm.reset();
         contactFormStatus.textContent = 'Merci, votre message a bien été envoyé.';
       } catch (error) {
         console.error('Échec de l’envoi du formulaire de contact :', error);
-        contactFormStatus.textContent = `Impossible d’envoyer votre message. Réessayez ou écrivez-nous à ${contactEmail}.`;
+        const gmailParameters = new URLSearchParams({
+          view: 'cm',
+          fs: '1',
+          to: 'joelbaumasaleh@gmail.com',
+          su: `Contact BS GROUP : ${subject}`,
+          body: `Nom : ${name}\nAdresse e-mail : ${email}\nObjet : ${subject}\n\nMessage :\n${message}`
+        });
+        const gmailLink = document.createElement('a');
+        gmailLink.href = `https://mail.google.com/mail/?${gmailParameters}`;
+        gmailLink.target = '_blank';
+        gmailLink.rel = 'noopener noreferrer';
+        gmailLink.textContent = 'Ouvrir Gmail avec le message prérempli';
+        contactFormStatus.replaceChildren(
+          document.createTextNode('L’envoi direct a échoué. '),
+          gmailLink
+        );
       } finally {
         contactSubmitButton.disabled = false;
         contactSubmitButton.removeAttribute('aria-busy');
