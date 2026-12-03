@@ -98,6 +98,29 @@ const inventoryDialog = document.querySelector('#inventory-dialog');
 const deleteReasonDialog = document.querySelector('#delete-reason-dialog');
 const invoiceManagementDialog = document.querySelector('#invoice-management-dialog');
 const userAdminDialog = document.querySelector('#user-admin-dialog');
+const managedUsersSearch = document.querySelector('#managed-users-search');
+const managedUsersSearchButton = document.querySelector('#managed-users-search-button');
+const managedUsersMessage = document.querySelector('#managed-users-message');
+const managedUsersListPanel = document.querySelector('#managed-users-list-panel');
+const managedUsersRows = document.querySelector('#managed-users-rows');
+const managedUsersEmpty = document.querySelector('#managed-users-empty');
+const userEditPanel = document.querySelector('#user-edit-panel');
+const userEditForm = document.querySelector('#user-edit-form');
+const userEditCancelButton = document.querySelector('#user-edit-cancel-button');
+const userEditSaveButton = document.querySelector('#user-edit-save-button');
+const userEditResetPasswordButton = document.querySelector('#user-edit-reset-password-button');
+const editUserCompany = document.querySelector('#edit-user-company');
+const editUserRole = document.querySelector('#edit-user-role');
+const userPasswordPanel = document.querySelector('#user-password-panel');
+const userPasswordForm = document.querySelector('#user-password-form');
+const userPasswordCancelButton = document.querySelector('#user-password-cancel-button');
+const userPasswordTarget = document.querySelector('#user-password-target');
+const userPasswordMessage = document.querySelector('#user-password-message');
+const userPasswordSubmitButton = document.querySelector('#user-password-submit-button');
+const userPasswordEmailButton = document.querySelector('#user-password-email-button');
+const directPasswordFields = document.querySelector('#direct-password-fields');
+const managedNewPassword = document.querySelector('#managed-new-password');
+const managedConfirmPassword = document.querySelector('#managed-confirm-password');
 const openStockEntryButton = document.querySelector('#open-stock-entry-button');
 const openInventoryButton = document.querySelector('#open-inventory-button');
 const openInvoiceManagementButton = document.querySelector('#open-invoice-management-button');
@@ -144,6 +167,8 @@ const idleTimeoutMs = 30 * 60 * 1000;
 let supabase;
 let products = [];
 let profile;
+let managedUsers = [];
+let selectedManagedUser;
 let activeUserId;
 let lockedUserId;
 let sessionLocked = false;
@@ -392,6 +417,149 @@ inviteUserForm.addEventListener('submit', async (event) => {
 
   inviteUserForm.reset();
   showMessage(inviteMessage, `Invitation envoyée à ${email}.`);
+});
+
+managedUsersSearchButton.addEventListener('click', refreshManagedUsers);
+managedUsersSearch.addEventListener('input', renderManagedUsers);
+managedUsersRows.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-user-action]');
+  if (!button) return;
+  const user = managedUsers.find((item) => item.id === button.dataset.userId);
+  if (!user) return;
+
+  if (button.dataset.userAction === 'edit') {
+    selectedManagedUser = user;
+    userEditForm.querySelector('[name="email"]').value = user.email;
+    userEditForm.querySelector('[name="first_name"]').value = user.first_name;
+    userEditForm.querySelector('[name="last_name"]').value = user.last_name;
+    editUserRole.value = user.role;
+    editUserCompany.value = user.company || 'print';
+    syncManagedUserLocationField();
+    managedUsersListPanel.hidden = true;
+    inviteUserForm.hidden = true;
+    userPasswordPanel.hidden = true;
+    userEditPanel.hidden = false;
+    return;
+  }
+
+  if (button.dataset.userAction === 'reset') {
+    selectedManagedUser = user;
+    userPasswordTarget.textContent = `${user.first_name} ${user.last_name} · ${user.email}`;
+    userPasswordForm.reset();
+    syncPasswordResetMethod();
+    managedUsersListPanel.hidden = true;
+    inviteUserForm.hidden = true;
+    userEditPanel.hidden = true;
+    showMessage(userPasswordMessage, '');
+    userPasswordPanel.hidden = false;
+    return;
+  }
+
+  if (button.dataset.userAction === 'status') {
+    const active = !user.active;
+    const confirmation = active
+      ? `Réactiver le compte de ${user.first_name} ${user.last_name} ?`
+      : `Désactiver le compte de ${user.first_name} ${user.last_name} ?`;
+    if (!window.confirm(confirmation)) return;
+    button.disabled = true;
+    showMessage(managedUsersMessage, active ? 'Réactivation du compte…' : 'Désactivation du compte…');
+    const { data, error } = await supabase.functions.invoke('manage-users', {
+      body: { action: 'status', user_id: user.id, active }
+    });
+    if (error || data?.error) {
+      showMessage(managedUsersMessage, await manageUsersErrorMessage(data, error), true);
+      button.disabled = false;
+      return;
+    }
+    showMessage(managedUsersMessage, active ? 'Compte réactivé.' : 'Compte désactivé.');
+    await refreshManagedUsers();
+  }
+});
+
+userEditCancelButton.addEventListener('click', returnToManagedUserList);
+editUserRole.addEventListener('change', syncManagedUserLocationField);
+userEditForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!selectedManagedUser) return;
+  userEditSaveButton.disabled = true;
+  showMessage(managedUsersMessage, 'Enregistrement des modifications…');
+  const formData = new FormData(userEditForm);
+  const { data, error } = await supabase.functions.invoke('manage-users', {
+    body: {
+      action: 'update',
+      user_id: selectedManagedUser.id,
+      email: String(formData.get('email')).trim(),
+      first_name: String(formData.get('first_name')).trim(),
+      last_name: String(formData.get('last_name')).trim(),
+      company: String(formData.get('company') || ''),
+      role: String(formData.get('role'))
+    }
+  });
+  userEditSaveButton.disabled = false;
+  if (error || data?.error) {
+    showMessage(managedUsersMessage, await manageUsersErrorMessage(data, error), true);
+    return;
+  }
+  showMessage(managedUsersMessage, 'Profil utilisateur mis à jour.');
+  await refreshManagedUsers();
+  returnToManagedUserList();
+});
+
+userEditResetPasswordButton.addEventListener('click', () => {
+  if (!selectedManagedUser) return;
+  userPasswordTarget.textContent = `${selectedManagedUser.first_name} ${selectedManagedUser.last_name} · ${selectedManagedUser.email}`;
+  userPasswordForm.reset();
+  syncPasswordResetMethod();
+  userEditPanel.hidden = true;
+  showMessage(userPasswordMessage, '');
+  userPasswordPanel.hidden = false;
+});
+
+userPasswordCancelButton.addEventListener('click', returnToManagedUserList);
+userPasswordForm.querySelectorAll('[name="reset_method"]').forEach((input) => {
+  input.addEventListener('change', syncPasswordResetMethod);
+});
+userPasswordForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!selectedManagedUser) return;
+  const password = managedNewPassword.value;
+  if (password.length < 8) {
+    showMessage(userPasswordMessage, 'Le mot de passe doit contenir au moins 8 caractères.', true);
+    return;
+  }
+  if (password !== managedConfirmPassword.value) {
+    showMessage(userPasswordMessage, 'Les deux mots de passe ne correspondent pas.', true);
+    return;
+  }
+
+  userPasswordSubmitButton.disabled = true;
+  showMessage(userPasswordMessage, 'Mise à jour du mot de passe…');
+  const { data, error } = await supabase.functions.invoke('manage-users', {
+    body: { action: 'set-password', user_id: selectedManagedUser.id, password }
+  });
+  userPasswordSubmitButton.disabled = false;
+  if (error || data?.error) {
+    showMessage(userPasswordMessage, await manageUsersErrorMessage(data, error), true);
+    return;
+  }
+  userPasswordForm.reset();
+  syncPasswordResetMethod();
+  showMessage(userPasswordMessage, 'Mot de passe modifié avec succès.');
+});
+
+userPasswordEmailButton.addEventListener('click', async () => {
+  if (!selectedManagedUser) return;
+  userPasswordEmailButton.disabled = true;
+  showMessage(userPasswordMessage, 'Envoi du lien de réinitialisation…');
+  const { data, error } = await supabase.functions.invoke('manage-users', {
+    body: { action: 'send-reset', user_id: selectedManagedUser.id }
+  });
+  userPasswordEmailButton.disabled = false;
+  if (error || data?.error) {
+    showMessage(userPasswordMessage, await manageUsersErrorMessage(data, error), true);
+    return;
+  }
+  showMessage(userPasswordMessage, `Lien de réinitialisation envoyé à ${selectedManagedUser.email}.`);
 });
 
 cancelEditButton.addEventListener('click', cancelEdit);
@@ -861,6 +1029,15 @@ function showLogin() {
   passwordResetPanel.hidden = true;
   passwordSetupPanel.hidden = true;
   inviteUserForm.reset();
+  managedUsers = [];
+  selectedManagedUser = undefined;
+  managedUsersRows.replaceChildren();
+  managedUsersListPanel.hidden = true;
+  userEditPanel.hidden = true;
+  userPasswordPanel.hidden = true;
+  inviteUserForm.hidden = false;
+  managedUsersSearch.value = '';
+  showMessage(managedUsersMessage, '');
   showMessage(inviteMessage, '');
   showMessage(saleMessage, '');
   clearSaleCart();
@@ -881,6 +1058,109 @@ function showLogin() {
   showMessage(inventoryMessage, '');
   showMessage(trashMessage, '');
   showMessage(invoiceManagementMessage, '');
+}
+
+async function refreshManagedUsers() {
+  if (profile?.role !== 'admin') {
+    showMessage(managedUsersMessage, 'Réservé à l’administrateur.', true);
+    return;
+  }
+  managedUsersSearchButton.disabled = true;
+  showMessage(managedUsersMessage, 'Chargement des utilisateurs…');
+  const { data, error } = await supabase.functions.invoke('manage-users', {
+    body: { action: 'list' }
+  });
+  managedUsersSearchButton.disabled = false;
+  if (error || data?.error || !Array.isArray(data?.users)) {
+    showMessage(managedUsersMessage, await manageUsersErrorMessage(data, error), true);
+    return;
+  }
+  managedUsers = data.users;
+  managedUsersListPanel.hidden = false;
+  showMessage(managedUsersMessage, `${managedUsers.length} utilisateur(s) chargé(s).`);
+  renderManagedUsers();
+}
+
+function renderManagedUsers() {
+  const search = managedUsersSearch.value.trim().toLocaleLowerCase('fr');
+  const filteredUsers = managedUsers.filter((user) =>
+    `${user.first_name} ${user.last_name} ${user.email}`.toLocaleLowerCase('fr').includes(search)
+  );
+  managedUsersRows.replaceChildren();
+  managedUsersEmpty.hidden = filteredUsers.length > 0;
+
+  for (const user of filteredUsers) {
+    const row = document.createElement('tr');
+    const nameCell = document.createElement('td');
+    const name = document.createElement('span');
+    name.className = 'managed-user-name';
+    name.textContent = `${user.first_name} ${user.last_name}`.trim() || 'Nom non renseigné';
+    const email = document.createElement('span');
+    email.className = 'managed-user-email';
+    email.textContent = user.email;
+    nameCell.append(name, email);
+    row.append(nameCell);
+    addCell(row, user.role === 'admin' ? 'Tous les emplacements' : companies[user.company]?.name || 'Non défini');
+    addCell(row, roleLabels[user.role] || user.role);
+    const statusCell = document.createElement('td');
+    const status = document.createElement('span');
+    status.className = `managed-user-status${user.active ? '' : ' is-inactive'}`;
+    status.textContent = user.active ? 'Actif' : 'Désactivé';
+    statusCell.append(status);
+    row.append(statusCell);
+
+    const actionsCell = document.createElement('td');
+    const actions = document.createElement('div');
+    actions.className = 'managed-user-actions';
+    actions.append(
+      createManagedUserButton('Modifier', 'edit', user.id),
+      createManagedUserButton(user.active ? 'Désactiver' : 'Réactiver', 'status', user.id),
+      createManagedUserButton('Mot de passe', 'reset', user.id)
+    );
+    actionsCell.append(actions);
+    row.append(actionsCell);
+    managedUsersRows.append(row);
+  }
+}
+
+function createManagedUserButton(label, action, userId) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.userAction = action;
+  button.dataset.userId = userId;
+  button.textContent = label;
+  return button;
+}
+
+function syncManagedUserLocationField() {
+  const isAdmin = editUserRole.value === 'admin';
+  editUserCompany.disabled = isAdmin;
+  editUserCompany.required = !isAdmin;
+}
+
+function syncPasswordResetMethod() {
+  const method = userPasswordForm.querySelector('[name="reset_method"]:checked')?.value;
+  const direct = method === 'direct';
+  directPasswordFields.hidden = !direct;
+  managedNewPassword.disabled = !direct;
+  managedConfirmPassword.disabled = !direct;
+  managedNewPassword.required = direct;
+  managedConfirmPassword.required = direct;
+  userPasswordSubmitButton.hidden = !direct;
+  userPasswordEmailButton.hidden = direct;
+}
+
+function returnToManagedUserList() {
+  selectedManagedUser = undefined;
+  userEditForm.reset();
+  userPasswordForm.reset();
+  syncManagedUserLocationField();
+  syncPasswordResetMethod();
+  userEditPanel.hidden = true;
+  userPasswordPanel.hidden = true;
+  managedUsersListPanel.hidden = false;
+  inviteUserForm.hidden = false;
+  showMessage(userPasswordMessage, '');
 }
 
 for (const eventName of ['pointerdown', 'keydown', 'mousemove', 'scroll', 'touchstart']) {
@@ -1966,6 +2246,22 @@ async function inviteUserErrorMessage(data, error) {
     return `Erreur Supabase (${response.status}). Vérifiez le déploiement et les logs de la fonction.`;
   }
   return error?.message || 'Impossible d’envoyer l’invitation. Vérifiez le déploiement de la fonction Supabase.';
+}
+
+async function manageUsersErrorMessage(data, error) {
+  if (data?.error) return data.error;
+  if (error?.context instanceof Response) {
+    const response = error.context;
+    if (response.status === 404) return 'La fonction manage-users est introuvable. Déployez-la depuis supabase/functions/manage-users.';
+    if (response.status === 401) return 'Session invalide. Reconnectez-vous en tant qu’administrateur.';
+    if (response.status === 403) return 'Accès refusé. Seul l’administrateur peut gérer les utilisateurs.';
+    try {
+      const body = await response.clone().json();
+      if (body?.error) return body.error;
+    } catch {}
+    return `Erreur Supabase (${response.status}). Vérifiez le déploiement et les logs de manage-users.`;
+  }
+  return error?.message || 'Impossible de gérer les utilisateurs. Vérifiez le déploiement de la fonction Supabase.';
 }
 
 function friendlyError(error) {

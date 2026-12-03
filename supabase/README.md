@@ -40,12 +40,15 @@ Si `sales-invoices-management.sql` a deja ete execute et que la gestion des fact
 
 ## Deploiement des fonctions
 
-Dans le tableau de bord Supabase, **Edge Functions**, deployer les deux fonctions depuis leurs fichiers. Regler la validation JWT selon `config.toml` :
+Dans le tableau de bord Supabase, **Edge Functions**, deployer les fonctions depuis leurs fichiers. Regler la validation JWT selon `config.toml` :
 
 - `functions/login-by-name/index.ts`, nom `login-by-name`, avec **Verify JWT** desactive. La fonction est publique pour permettre la connexion avant authentification; elle retrouve l'e-mail cote serveur et verifie le mot de passe avec Supabase Auth.
 - `functions/invite-user/index.ts`, nom `invite-user`, avec **Verify JWT** active. Elle verifie que l'appelant a le role `admin` avant d'inviter et d'attribuer un profil.
+- `functions/manage-users/index.ts`, nom `manage-users`, avec **Verify JWT** active. Elle exige le role `admin` et gere la liste des comptes, les profils, les roles, les emplacements, les blocages, les mots de passe et les e-mails de recuperation.
 
-Les fonctions utilisent les secrets d'environnement Supabase `SUPABASE_URL`, `SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY`. Ne jamais copier `SUPABASE_SERVICE_ROLE_KEY` dans les fichiers du site ou sur GitHub.
+Dans l'espace utilisateur, le bouton « Afficher les utilisateurs » charge les comptes existants; le champ de recherche filtre les noms, prenoms et adresses e-mail. Les comptes desactives sont bloques dans Supabase Auth; les nouvelles connexions et le renouvellement des sessions sont refuses. Un administrateur peut modifier le profil, le role et l'emplacement, attribuer un nouveau mot de passe d'au moins 8 caracteres ou envoyer un lien de recuperation a distance. Le dernier administrateur actif et le role administrateur du compte actuellement connecte ne peuvent pas etre retires.
+
+Deployer `manage-users` dans Supabase **Edge Functions** avant de publier le site. Les fonctions utilisent les secrets d'environnement Supabase `SUPABASE_URL`, `SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY`. Ne jamais copier `SUPABASE_SERVICE_ROLE_KEY` dans les fichiers du site ou sur GitHub.
 
 L'envoi d'invitations peut necessiter un service SMTP configure dans les parametres Auth. Supabase doit aussi autoriser `https://bsgroupasbl.github.io` dans les URL de redirection Auth.
 

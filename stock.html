@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Gestion de stock | BS GROUP</title>
-  <link rel="stylesheet" href="stock.css?v=session-security-2">
+  <link rel="stylesheet" href="stock.css?v=user-management-1">
   <link rel="stylesheet" href="loading.css?v=loading-1">
-  <script type="module" src="stock.js?v=session-security-1"></script>
+  <script type="module" src="stock.js?v=user-management-1"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script>
     emailjs.init("Nq0YSbj2WGZWCY9Ri");
@@ -26,7 +26,7 @@
       <form id="login-form">
         <label for="full-name">Prénom &amp; Nom</label>
         <input id="full-name" name="full_name" autocomplete="name" maxlength="121" placeholder="Ex. Jean Bauma" required>
-        <label for="login-company">Entreprise</label>
+        <label for="login-company">Emplacement</label>
         <select id="login-company" name="company" required>
           <option value="">Choisir une entreprise</option>
           <option value="print">BS PRINT</option>
@@ -58,7 +58,7 @@
       <form id="session-renewal-form">
         <label for="renewal-full-name">Prénom &amp; Nom</label>
         <input id="renewal-full-name" name="full_name" autocomplete="name" maxlength="121" required>
-        <label for="renewal-company">Entreprise</label>
+        <label for="renewal-company">Emplacement</label>
         <select id="renewal-company" name="company" required>
           <option value="print">BS PRINT</option>
           <option value="cafe">BS CAFÉ</option>
@@ -134,18 +134,90 @@
         <div class="user-admin-heading">
           <div>
             <p class="eyebrow">Gestion utilisateur</p>
-            <h2 id="user-admin-title">Inviter un utilisateur</h2>
+            <h2 id="user-admin-title">Gérer les utilisateurs</h2>
           </div>
           <div class="dialog-heading-actions">
-            <p>Un e-mail d’invitation lui permettra de définir son mot de passe.</p>
+            <p>Recherchez un compte existant ou invitez un nouvel utilisateur.</p>
           </div>
         </div>
+        <section class="managed-users" aria-labelledby="managed-users-title">
+          <div class="managed-users-controls">
+            <label for="managed-users-search">Rechercher un utilisateur
+              <input id="managed-users-search" type="search" autocomplete="off" placeholder="Nom, prénom ou e-mail">
+            </label>
+            <button class="primary-button" id="managed-users-search-button" type="button">Afficher les utilisateurs <span aria-hidden="true">→</span></button>
+          </div>
+          <p class="app-message" id="managed-users-message" role="status" aria-live="polite"></p>
+          <section id="managed-users-list-panel" hidden aria-labelledby="managed-users-title">
+            <h3 id="managed-users-title">Utilisateurs enregistrés</h3>
+            <div class="table-scroll">
+              <table class="managed-users-table">
+                <thead><tr><th>Utilisateur</th><th>Emplacement</th><th>Rôle</th><th>État</th><th>Actions</th></tr></thead>
+                <tbody id="managed-users-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty-state" id="managed-users-empty" hidden>Aucun utilisateur ne correspond à cette recherche.</p>
+          </section>
+        </section>
+        <section id="user-edit-panel" hidden aria-labelledby="user-edit-title">
+          <div class="stock-list-heading">
+            <h3 id="user-edit-title">Modifier l’utilisateur</h3>
+            <button class="quiet-button" id="user-edit-cancel-button" type="button">Retour à la liste</button>
+          </div>
+          <form id="user-edit-form">
+            <div class="invite-form-grid">
+              <label for="edit-user-email">Adresse e-mail<input id="edit-user-email" name="email" type="email" autocomplete="off" required></label>
+              <label for="edit-user-first-name">Prénom<input id="edit-user-first-name" name="first_name" maxlength="60" required></label>
+              <label for="edit-user-last-name">Nom<input id="edit-user-last-name" name="last_name" maxlength="60" required></label>
+              <label for="edit-user-company">Emplacement
+                <select id="edit-user-company" name="company" required>
+                  <option value="print">BS PRINT</option>
+                  <option value="cafe">BS CAFÉ</option>
+                  <option value="pharma">BS PHARMA</option>
+                  <option value="tech">BS TECH</option>
+                </select>
+              </label>
+              <label for="edit-user-role">Rôle
+                <select id="edit-user-role" name="role" required>
+                  <option value="admin">Super administrateur</option>
+                  <option value="manager">Administrateur gestionnaire</option>
+                  <option value="viewer">Consultant</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-actions">
+              <button class="primary-button" id="user-edit-save-button" type="submit">Enregistrer les modifications <span aria-hidden="true">→</span></button>
+              <button class="quiet-button" id="user-edit-reset-password-button" type="button">Réinitialiser le mot de passe</button>
+            </div>
+          </form>
+        </section>
+        <section id="user-password-panel" hidden aria-labelledby="user-password-title">
+          <div class="stock-list-heading">
+            <h3 id="user-password-title">Réinitialiser le mot de passe</h3>
+            <button class="quiet-button" id="user-password-cancel-button" type="button">Retour à la liste</button>
+          </div>
+          <p id="user-password-target"></p>
+          <form id="user-password-form">
+            <fieldset class="password-reset-options">
+              <legend>Choisissez comment réinitialiser le mot de passe</legend>
+              <label><input type="radio" name="reset_method" value="direct" checked> Attribuer un nouveau mot de passe ici</label>
+              <label><input type="radio" name="reset_method" value="email"> Envoyer un lien de réinitialisation par e-mail</label>
+            </fieldset>
+            <div id="direct-password-fields">
+              <label for="managed-new-password">Nouveau mot de passe<input id="managed-new-password" name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+              <label for="managed-confirm-password">Confirmer le mot de passe<input id="managed-confirm-password" name="password_confirmation" type="password" autocomplete="new-password" minlength="8" required></label>
+            </div>
+            <p class="app-message" id="user-password-message" role="status" aria-live="polite"></p>
+            <button class="primary-button" id="user-password-submit-button" type="submit">Enregistrer le mot de passe <span aria-hidden="true">→</span></button>
+            <button class="primary-button" id="user-password-email-button" type="button" hidden>Envoyer le lien par e-mail <span aria-hidden="true">→</span></button>
+          </form>
+        </section>
         <form id="invite-user-form">
           <div class="invite-form-grid">
             <label for="invite-email">Adresse e-mail<input id="invite-email" name="email" type="email" autocomplete="off" required></label>
             <label for="invite-first-name">Prénom<input id="invite-first-name" name="first_name" maxlength="60" required></label>
             <label for="invite-last-name">Nom<input id="invite-last-name" name="last_name" maxlength="60" required></label>
-            <label for="invite-company">Entreprise
+            <label for="invite-company">Emplacement
               <select id="invite-company" name="company" required>
                 <option value="print">BS PRINT</option>
                 <option value="cafe">BS CAFÉ</option>
