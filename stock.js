@@ -16,6 +16,10 @@ let companyKey = companies[requestedCompany] ? requestedCompany : 'print';
 let company = companies[companyKey];
 
 const loginPanel = document.querySelector('#login-panel');
+const sessionLockDialog = document.querySelector('#session-lock-dialog');
+const sessionRenewalForm = document.querySelector('#session-renewal-form');
+const sessionRenewalButton = document.querySelector('#session-renewal-button');
+const sessionRenewalMessage = document.querySelector('#session-renewal-message');
 const passwordResetPanel = document.querySelector('#password-reset-panel');
 const passwordSetupPanel = document.querySelector('#password-setup-panel');
 const inventoryPanel = document.querySelector('#inventory-panel');
@@ -84,9 +88,16 @@ const productSubmitLabel = document.querySelector('#product-submit-label');
 const productSubmitIcon = document.querySelector('#product-submit-icon');
 const cancelEditButton = document.querySelector('#cancel-edit-button');
 const roleLabels = { admin: 'Super administrateur', manager: 'Administrateur gestionnaire', viewer: 'Consultant' };
+const idleTimeoutMs = 30 * 60 * 1000;
 let supabase;
 let products = [];
 let profile;
+let activeUserId;
+let lockedUserId;
+let sessionLocked = false;
+let idleTimeoutId;
+let lastActivityAt = 0;
+let lastIdleTimerResetAt = 0;
 let editingProductId = null;
 let saleCart = [];
 let currentSales = [];
@@ -139,24 +150,12 @@ if (SUPABASE_URL.includes('YOUR_PROJECT_ID') || SUPABASE_ANON_KEY.includes('YOUR
 
 loginForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  loginSubmitButton.disabled = true;
-  showMessage(loginMessage, 'Connexion en cours…');
-  const formData = new FormData(loginForm);
-  const { data, error } = await supabase.functions.invoke('login-by-name', {
-    body: {
-      first_name: String(formData.get('first_name')).trim(),
-      last_name: String(formData.get('last_name')).trim(),
-      password: String(formData.get('password'))
-    }
-  });
-  loginSubmitButton.disabled = false;
-  if (error || !data?.session) {
-    showMessage(loginMessage, data?.error || await loginFunctionErrorMessage(error), true);
-    return;
-  }
+  await authenticate(loginForm, loginSubmitButton, loginMessage, 'Connexion en cours…');
+});
 
-  const { error: sessionError } = await supabase.auth.setSession(data.session);
-  if (sessionError) showMessage(loginMessage, friendlyError(sessionError), true);
+sessionRenewalForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  await authenticate(sessionRenewalForm, sessionRenewalButton, sessionRenewalMessage, 'Vérification des identifiants…');
 });
 
 showPasswordResetButton.addEventListener('click', () => {
@@ -417,22 +416,72 @@ stockRows.addEventListener('click', async (event) => {
 
 async function initialize() {
   const { data: { session }, error } = await supabase.auth.getSession();
-  if (error) showMessage(loginMessage, friendlyError(error), true);
+  if (error) {
+    showMessage(loginMessage, friendlyError(error), true);
+    return;
+  }
   if (session) {
     if (inviteFlow) showPasswordSetup();
-    else await showInventory(session.user.id);
+    else {
+      const { data: sessionProfile, error: profileError } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+      if (profileError || !sessionProfile) {
+        const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+        const message = profileError
+          ? friendlyError(profileError)
+          : 'Aucun rôle n’est attribué à ce compte.';
+        showMessage(loginMessage, signOutError ? `${message} ${friendlyError(signOutError)}` : message, true);
+      } else if (sessionProfile.role === 'admin') {
+        const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+        if (signOutError) {
+          showMessage(loginMessage, friendlyError(signOutError), true);
+        } else {
+          showMessage(loginMessage, 'Pour votre sécurité, saisissez vos identifiants pour ouvrir la session administrateur.');
+        }
+      } else {
+        await showInventory(session.user.id);
+      }
+    }
   }
 
-  supabase.auth.onAuthStateChange((_event, sessionUpdate) => {
-    if (sessionUpdate) {
+  supabase.auth.onAuthStateChange((event, sessionUpdate) => {
+    if (sessionUpdate && event === 'SIGNED_IN') {
       window.setTimeout(() => {
         if (inviteFlow) showPasswordSetup();
         else showInventory(sessionUpdate.user.id);
       }, 0);
-    } else {
+    } else if (event === 'SIGNED_OUT' && !sessionLocked) {
       showLogin();
     }
   });
+}
+
+async function authenticate(form, button, message, pendingMessage) {
+  button.disabled = true;
+  showMessage(message, pendingMessage);
+  const formData = new FormData(form);
+  const { data, error } = await supabase.functions.invoke('login-by-name', {
+    body: {
+      first_name: String(formData.get('first_name')).trim(),
+      last_name: String(formData.get('last_name')).trim(),
+      password: String(formData.get('password'))
+    }
+  });
+  button.disabled = false;
+  if (error || !data?.session) {
+    showMessage(message, data?.error || await loginFunctionErrorMessage(error), true);
+    return;
+  }
+
+  const { error: sessionError } = await supabase.auth.setSession(data.session);
+  if (sessionError) {
+    showMessage(message, friendlyError(sessionError), true);
+    return;
+  }
+  form.reset();
 }
 
 function showPasswordSetup() {
@@ -443,6 +492,13 @@ function showPasswordSetup() {
 }
 
 async function showInventory(userId) {
+  if (sessionLocked && userId !== lockedUserId) {
+    const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+    const message = 'Pour reprendre, reconnectez-vous avec le compte qui a ouvert cette session.';
+    showMessage(sessionRenewalMessage, signOutError ? `${message} ${friendlyError(signOutError)}` : message, true);
+    return;
+  }
+
   const { data, error } = await supabase
     .from('profiles')
     .select('company, role, first_name, last_name')
@@ -450,10 +506,13 @@ async function showInventory(userId) {
     .maybeSingle();
   if (error || !data) {
     await supabase.auth.signOut();
-    showMessage(loginMessage, error ? friendlyError(error) : 'Aucun rôle n’est attribué à ce compte.', true);
+    const message = error ? friendlyError(error) : 'Aucun rôle n’est attribué à ce compte.';
+    if (sessionLocked) showMessage(sessionRenewalMessage, message, true);
+    else showMessage(loginMessage, message, true);
     return;
   }
 
+  activeUserId = userId;
   profile = data;
   if (profile.role !== 'admin') companyKey = profile.company;
   companySelect.value = companyKey;
@@ -471,10 +530,24 @@ async function showInventory(userId) {
   saleForm.hidden = false;
   document.querySelector('#user-role').textContent = roleLabels[profile.role] || '';
   showMessage(loginMessage, '');
+  if (sessionLocked) {
+    sessionLocked = false;
+    lockedUserId = undefined;
+    sessionLockDialog.close();
+    showMessage(sessionRenewalMessage, '');
+  }
+  resetIdleTimer();
   await Promise.all([loadProducts(), loadSales()]);
 }
 
 function showLogin() {
+  window.clearTimeout(idleTimeoutId);
+  idleTimeoutId = undefined;
+  sessionLocked = false;
+  activeUserId = undefined;
+  lockedUserId = undefined;
+  lastActivityAt = 0;
+  if (sessionLockDialog.open) sessionLockDialog.close();
   closeWorkspaceDialogs();
   cancelEdit();
   profile = undefined;
@@ -494,6 +567,59 @@ function showLogin() {
   stockRows.replaceChildren();
   salesRows.replaceChildren();
   showMessage(inventoryMessage, '');
+}
+
+for (const eventName of ['pointerdown', 'keydown', 'mousemove', 'scroll', 'touchstart']) {
+  window.addEventListener(eventName, handleUserActivity, { passive: true });
+}
+window.addEventListener('focus', handleUserActivity);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') handleUserActivity();
+});
+
+function handleUserActivity() {
+  if (!profile || sessionLocked) return;
+  const now = Date.now();
+  if (now - lastActivityAt >= idleTimeoutMs) {
+    void lockSession();
+    return;
+  }
+
+  lastActivityAt = now;
+  if (now - lastIdleTimerResetAt >= 1000) resetIdleTimer();
+}
+
+function resetIdleTimer() {
+  if (!profile || sessionLocked) return;
+  lastActivityAt = Date.now();
+  lastIdleTimerResetAt = lastActivityAt;
+  window.clearTimeout(idleTimeoutId);
+  idleTimeoutId = window.setTimeout(checkIdleTimeout, idleTimeoutMs);
+}
+
+function checkIdleTimeout() {
+  const remaining = idleTimeoutMs - (Date.now() - lastActivityAt);
+  if (remaining > 0) {
+    idleTimeoutId = window.setTimeout(checkIdleTimeout, remaining);
+    return;
+  }
+  void lockSession();
+}
+
+async function lockSession() {
+  if (!profile || sessionLocked) return;
+  sessionLocked = true;
+  lockedUserId = activeUserId;
+  window.clearTimeout(idleTimeoutId);
+  idleTimeoutId = undefined;
+  sessionRenewalForm.reset();
+  showMessage(sessionRenewalMessage, 'Session fermée après 30 minutes sans activité. Saisissez vos identifiants pour reprendre.');
+  if (!sessionLockDialog.open) sessionLockDialog.showModal();
+
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
+  if (error) {
+    showMessage(sessionRenewalMessage, `La session est verrouillée à l’écran, mais sa fermeture a échoué : ${friendlyError(error)}`, true);
+  }
 }
 
 function closeWorkspaceDialogs() {
