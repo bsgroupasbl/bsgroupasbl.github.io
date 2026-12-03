@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Gestion de stock | BS GROUP</title>
-  <link rel="stylesheet" href="stock.css?v=loading-1">
+  <link rel="stylesheet" href="stock.css?v=session-security-1">
   <link rel="stylesheet" href="loading.css?v=loading-1">
-  <script type="module" src="stock.js?v=loading-1"></script>
+  <script type="module" src="stock.js?v=session-security-1"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script>
     emailjs.init("Nq0YSbj2WGZWCY9Ri");
@@ -50,6 +50,27 @@
       <button class="quiet-button" id="show-password-reset-button" type="button">Mot de passe oublié ? Contactez l'Administrateur </button>
       <p class="app-message" id="login-message" role="status" aria-live="polite"></p>
     </section>
+
+    <dialog class="session-lock-dialog" id="session-lock-dialog" aria-labelledby="session-lock-title">
+      <p class="eyebrow">Session verrouillée</p>
+      <h1 id="session-lock-title">Votre session est fermée</h1>
+      <p class="login-company">Après 30 minutes sans activité, reconnectez-vous avec le même compte pour reprendre là où vous étiez.</p>
+      <form id="session-renewal-form">
+        <label for="renewal-full-name">Prénom &amp; Nom</label>
+        <input id="renewal-full-name" name="full_name" autocomplete="name" maxlength="121" required>
+        <label for="renewal-company">Entreprise</label>
+        <select id="renewal-company" name="company" required>
+          <option value="print">BS PRINT</option>
+          <option value="cafe">BS CAFÉ</option>
+          <option value="pharma">BS PHARMA</option>
+          <option value="tech">BS TECH</option>
+        </select>
+        <label for="renewal-password">Mot de passe</label>
+        <input id="renewal-password" name="password" type="password" autocomplete="current-password" required>
+        <button class="primary-button" id="session-renewal-button" type="submit">Renouveler la session <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="app-message" id="session-renewal-message" role="status" aria-live="polite"></p>
+    </dialog>
 
     <section class="login-panel" id="password-reset-panel" hidden aria-labelledby="password-reset-title">
       <p class="eyebrow">Récupération du compte</p>

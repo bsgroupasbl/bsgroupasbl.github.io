@@ -12,7 +12,7 @@ set first_name = 'TON_PRENOM', last_name = 'TON_NOM'
 where user_id = 'UUID_DE_TON_COMPTE_ADMIN';
 ```
 
-Le couple prenom + nom doit etre unique. La connexion utilise prenom + nom + mot de passe; l'adresse e-mail reste utilisee pour recevoir l'invitation et recuperer le compte.
+Le couple prenom + nom doit etre unique. La connexion utilise prenom + nom + mot de passe; l'adresse e-mail reste utilisee pour recevoir l'invitation et recuperer le compte. Pour securiser le compte administrateur, chaque nouvelle ouverture de l'espace entreprise ferme sa session admin precedente et demande de ressaisir les identifiants. Chaque session active est aussi verrouillee apres 30 minutes sans activite. Le bouton de renouvellement demande les identifiants du meme compte et restaure l'espace en cours. Le parcours de creation ou de recuperation du mot de passe conserve sa session temporaire.
 
 La migration mise a jour configure deja les fonctions de vente pour les roles `admin`, `manager` et `viewer`; il n'est donc pas necessaire d'executer `allow-consultant-sales.sql` apres celle-ci. Ce script reste pour les anciennes installations qui n'ont pas encore mis a jour leur fonction de vente. Le prix unitaire reel est conserve dans l'historique; le prix de reference reste fixe dans l'inventaire. Le panier est valide en une transaction, avec un horodatage, l'ordre des articles et le nom du validant conserves pour chaque ligne. L'ajout et la modification des articles restent reserves aux administrateurs et gestionnaires.
 
