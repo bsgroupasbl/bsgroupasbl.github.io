@@ -147,10 +147,10 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .sale-cart-total strong { font-weight: normal; }
 .stock-list { padding-top: 32px; }
 .stock-list-heading { align-items: end; display: flex; justify-content: space-between; margin-bottom: 18px; }
-.stock-list-actions { align-items: end; display: flex; gap: 10px; }
+.stock-list-actions { align-items: end; display: flex; flex: 0 1 270px; gap: 10px; min-width: 0; }
 .stock-list-actions .quiet-button { white-space: nowrap; }
 .trash-list table { min-width: 1260px; }
-.search-label { width: min(270px, 42%); }
+.search-label { min-width: 0; width: 100%; }
 .table-scroll { overflow-x: auto; }
 table { border-collapse: collapse; min-width: 760px; text-align: left; width: 100%; }
 th { background: linear-gradient(110deg, var(--ink), #294b52); color: var(--white); font-size: 0.72rem; font-weight: normal; padding: 12px; }
@@ -214,7 +214,7 @@ td:first-child { font-weight: bold; }
   .app-shell { padding: 0 16px; }
   .setup-message { margin: 18px 0; }
   .stock-list-heading { align-items: stretch; flex-direction: column; gap: 14px; }
-  .stock-list-actions { width: 100%; }
+  .stock-list-actions { flex-basis: auto; width: 100%; }
   .search-label { width: 100%; }
   .form-grid { grid-template-columns: 1fr; }
   .inventory-heading, .inventory-session-actions { flex-direction: column; width: 100%; }
