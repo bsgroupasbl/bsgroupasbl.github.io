@@ -63,6 +63,11 @@ const productForm = document.querySelector('#product-form');
 const productNameInput = productForm.querySelector('[name="name"]');
 const productSkuInput = productForm.querySelector('[name="sku"]');
 const productQuantityInput = productForm.querySelector('[name="quantity"]');
+const productPriceCurrencyField = document.querySelector('#product-price-currency-field');
+const productUnitPriceInput = document.querySelector('#product-unit-price');
+const productUnitPriceLabel = document.querySelector('#product-unit-price-label');
+const productCurrencyBadge = document.querySelector('#product-currency-badge');
+const productCurrencyPicker = document.querySelector('#product-currency-picker');
 const productDetailsGrid = document.querySelector('#product-details-grid');
 const productMatchMessage = document.querySelector('#product-match-message');
 const saleForm = document.querySelector('#sale-form');
@@ -73,7 +78,11 @@ const saleProductInput = document.querySelector('#sale-product');
 const saleProductSuggestions = document.querySelector('#sale-product-suggestions');
 const saleQuantityInput = document.querySelector('#sale-quantity');
 const saleReferenceUnitPrice = document.querySelector('#sale-reference-unit-price');
+const salePriceCurrencyField = document.querySelector('#sale-price-currency-field');
 const saleUnitPriceInput = document.querySelector('#sale-unit-price');
+const saleUnitPriceLabel = document.querySelector('#sale-unit-price-label');
+const saleCurrencyBadge = document.querySelector('#sale-currency-badge');
+const saleCurrencyPicker = document.querySelector('#sale-currency-picker');
 const saleTotal = document.querySelector('#sale-total');
 const saleMessage = document.querySelector('#sale-message');
 const saleAddButton = document.querySelector('#sale-add-button');
@@ -184,6 +193,25 @@ let pendingSaleStockIntake = null;
 let productsLoadRequestId = 0;
 let salesLoadRequestId = 0;
 let invoicesLoadRequestId = 0;
+
+const productCurrencyControl = createCurrencyFieldController({
+  field: productPriceCurrencyField,
+  input: productUnitPriceInput,
+  labelTextElement: productUnitPriceLabel,
+  baseLabel: 'Prix de référence',
+  badge: productCurrencyBadge,
+  picker: productCurrencyPicker,
+  onChange: () => syncProductEntryMode()
+});
+const saleCurrencyControl = createCurrencyFieldController({
+  field: salePriceCurrencyField,
+  input: saleUnitPriceInput,
+  labelTextElement: saleUnitPriceLabel,
+  baseLabel: 'Prix unitaire de la vente',
+  badge: saleCurrencyBadge,
+  picker: saleCurrencyPicker,
+  onChange: () => renderSaleEstimate()
+});
 
 const today = new Date();
 const todayValue = toDateInputValue(today);
@@ -580,6 +608,7 @@ productForm.addEventListener('submit', async (event) => {
     }
 
     productForm.reset();
+    productCurrencyControl.setCurrency('CDF');
     await finishStockEntry(existingProduct.name, `${quantity} ${existingProduct.unit} ajouté(s) à « ${existingProduct.name} ».`);
     return;
   }
@@ -591,6 +620,7 @@ productForm.addEventListener('submit', async (event) => {
     quantity: Number(formData.get('quantity')),
     unit: String(formData.get('unit')).trim(),
     unit_price: Number(formData.get('unit_price')),
+    price_currency: productCurrencyControl.getCurrency(),
     threshold: Number(formData.get('threshold')),
     batch: String(formData.get('batch')).trim(),
     expiry: String(formData.get('expiry')) || null,
@@ -614,6 +644,7 @@ saleProductInput.addEventListener('input', () => {
   }
   const product = findSaleProduct();
   saleUnitPriceInput.value = product ? String(Number(product.unit_price || 0)) : '';
+  saleCurrencyControl.setCurrency(product?.price_currency || 'CDF');
   showMessage(saleMessage, '');
   renderSaleEstimate();
 });
@@ -648,7 +679,8 @@ saleSubmitButton.addEventListener('click', async () => {
     p_items: saleCart.map((item) => ({
       inventory_id: item.inventoryId,
       quantity: item.quantity,
-      unit_price: item.unitPrice
+      unit_price: item.unitPrice,
+      currency: item.currency
     }))
   });
   if (error) {
@@ -1232,7 +1264,7 @@ async function loadProducts() {
   showMessage(inventoryMessage, 'Chargement du stock…');
   const { data, error } = await supabase
     .from('inventory')
-    .select('id, name, sku, quantity, unit, unit_price, threshold, batch, expiry, expiry_alert_months')
+    .select('id, name, sku, quantity, unit, unit_price, price_currency, threshold, batch, expiry, expiry_alert_months')
     .eq('company', companyKey)
     .is('deleted_at', null)
     .order('name');
@@ -1306,7 +1338,7 @@ async function loadSales() {
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase
       .from('sales')
-      .select('id, company, item_name, quantity, unit_price, total_amount, sold_at, sold_by_name, sale_batch_id, batch_position')
+      .select('id, company, item_name, quantity, unit_price, total_amount, currency, sold_at, sold_by_name, sale_batch_id, batch_position')
       .eq('company', salesCompany)
       .is('voided_at', null)
       .is('invoice_archived_at', null)
@@ -1366,7 +1398,7 @@ function renderInvoiceManagement() {
     addCell(row, formatSaleDateTime(invoice.sold_at));
     addCell(row, invoice.sold_by_name || '—');
     addCell(row, `${activeCount}${cancelledCount ? ` (${cancelledCount} retiré(s))` : ''}`);
-    addCell(row, formatCdf(invoice.total_amount));
+    addCell(row, formatMoney(invoice.total_amount, invoice.currency));
     addCell(row, activeCount === 0 ? 'Toutes les lignes retirées' : cancelledCount ? 'Partiellement retirée' : 'Active');
 
     const actionCell = document.createElement('td');
@@ -1401,15 +1433,19 @@ function renderSales(sales, salesRange) {
   salesRows.replaceChildren();
   salesEmptyState.hidden = sales.length > 0;
   salesPeriodLabel.textContent = salesRange.label;
-  salesPeriodTotal.textContent = formatCdf(sales.reduce((sum, sale) => sum + Number(sale.total_amount || 0), 0));
+  salesPeriodTotal.textContent = formatCurrencyTotals(
+    sales,
+    (sale) => sale.total_amount,
+    (sale) => sale.currency
+  );
   const printedInvoices = new Set();
   for (const sale of sales) {
     const row = document.createElement('tr');
     addCell(row, formatSaleDateTime(sale.sold_at));
     addCell(row, sale.item_name);
     addCell(row, String(sale.quantity));
-    addCell(row, formatCdf(sale.unit_price));
-    addCell(row, formatCdf(sale.total_amount));
+    addCell(row, formatMoney(sale.unit_price, sale.currency));
+    addCell(row, formatMoney(sale.total_amount, sale.currency));
     addCell(row, sale.sold_by_name || '—');
     const invoiceCell = document.createElement('td');
     if (!printedInvoices.has(sale.sale_batch_id)) {
@@ -1439,6 +1475,7 @@ function syncProductEntryMode() {
   const existingProduct = findMatchingProduct();
   productDetailsGrid.hidden = Boolean(existingProduct);
   detailInputs.forEach((input) => { input.disabled = Boolean(existingProduct); });
+  if (existingProduct) productCurrencyControl.closePicker();
   productMatchMessage.hidden = !existingProduct;
   productMatchMessage.classList.toggle('is-match', Boolean(existingProduct));
   if (existingProduct) {
@@ -1547,7 +1584,7 @@ function formatSaleDateTime(value) {
 async function printInvoice(batchId, expectedCompany = null, messageTarget = saleMessage) {
   const { data: sales, error: salesError } = await supabase
     .from('sales')
-    .select('id, company, item_name, quantity, unit_price, total_amount, sold_at, sold_by_name, sale_batch_id, batch_position')
+    .select('id, company, item_name, quantity, unit_price, total_amount, currency, sold_at, sold_by_name, sale_batch_id, batch_position')
     .eq('sale_batch_id', batchId)
     .is('voided_at', null)
     .is('invoice_archived_at', null)
@@ -1565,6 +1602,11 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
   const invoiceCompany = companies[sales[0].company];
   if (!invoiceCompany || sales.some((sale) => sale.company !== sales[0].company)) {
     showMessage(messageTarget, 'Les lignes de cette facture ne correspondent pas à une seule entreprise.', true);
+    return;
+  }
+  const invoiceCurrency = normalizeCurrency(sales[0].currency);
+  if (sales.some((sale) => normalizeCurrency(sale.currency) !== invoiceCurrency)) {
+    showMessage(messageTarget, 'Les lignes de cette facture utilisent plusieurs devises.', true);
     return;
   }
 
@@ -1630,7 +1672,7 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
   table.className = 'invoice-table';
   const tableHeader = table.createTHead();
   const headerRow = tableHeader.insertRow();
-  for (const label of ['N°', 'LIBELLÉS', 'Q.TÉ', 'P.U (CDF)', 'P.T (CDF)']) {
+  for (const label of ['N°', 'LIBELLÉS', 'Q.TÉ', `P.U (${invoiceCurrency})`, `P.T (${invoiceCurrency})`]) {
     const cell = document.createElement('th');
     cell.scope = 'col';
     cell.textContent = label;
@@ -1664,7 +1706,7 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
   wordsCell.colSpan = 5;
   let amountWords;
   try {
-    amountWords = amountInFrench(total);
+    amountWords = amountInFrench(total, invoiceCurrency);
   } catch (error) {
     invoice.remove();
     showMessage(messageTarget, error.message, true);
@@ -1679,7 +1721,7 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
   totalLabel.textContent = 'TOTAL';
   totalRow.append(totalLabel);
   const totalCell = totalRow.insertCell();
-  totalCell.textContent = formatCdf(total);
+  totalCell.textContent = formatMoney(total, invoiceCurrency);
   invoiceContent.append(table);
   invoice.append(invoiceContent);
 
@@ -1737,6 +1779,7 @@ function populateSaleProducts() {
   const selectedProduct = findSaleProduct();
   if (selectedProduct && saleUnitPriceInput.value.trim() === '') {
     saleUnitPriceInput.value = String(Number(selectedProduct.unit_price || 0));
+    saleCurrencyControl.setCurrency(selectedProduct.price_currency || 'CDF');
   }
   renderSaleEstimate();
 }
@@ -1751,10 +1794,12 @@ function findSaleProduct() {
 function renderSaleEstimate() {
   const product = findSaleProduct();
   const referenceUnitPrice = Number(product?.unit_price || 0);
+  const referenceCurrency = normalizeCurrency(product?.price_currency || 'CDF');
+  const saleCurrency = saleCurrencyControl.getCurrency();
   const unitPrice = Number(saleUnitPriceInput.value);
   const quantity = Math.max(0, Number(saleQuantityInput.value) || 0);
-  saleReferenceUnitPrice.textContent = formatCdf(referenceUnitPrice);
-  saleTotal.textContent = formatCdf(Number.isFinite(unitPrice) ? unitPrice * quantity : 0);
+  saleReferenceUnitPrice.textContent = formatMoney(referenceUnitPrice, referenceCurrency);
+  saleTotal.textContent = formatMoney(Number.isFinite(unitPrice) ? unitPrice * quantity : 0, saleCurrency);
   saleAddButton.disabled = !profile || !saleProductInput.value.trim();
   renderSaleCart();
 }
@@ -1764,6 +1809,7 @@ function addSaleCartItem() {
   const product = findSaleProduct();
   const quantity = Number(saleQuantityInput.value);
   const unitPrice = Number(saleUnitPriceInput.value);
+  const currency = saleCurrencyControl.getCurrency();
   if (!enteredName) {
     showMessage(saleMessage, 'Saisissez le nom d’un article.', true);
     saleProductInput.focus();
@@ -1792,6 +1838,14 @@ function addSaleCartItem() {
     saleUnitPriceInput.focus();
     return;
   }
+  if (saleCart.length > 0 && saleCart[0].currency !== currency) {
+    showMessage(
+      saleMessage,
+      `Une facture ne peut contenir qu’une seule devise (${saleCart[0].currency}). Validez la vente en cours ou choisissez ${saleCart[0].currency}.`,
+      true
+    );
+    return;
+  }
 
   const alreadyAdded = saleCart
     .filter((item) => item.inventoryId === product.id)
@@ -1806,13 +1860,15 @@ function addSaleCartItem() {
     name: product.name,
     unit: product.unit,
     quantity,
-    unitPrice
+    unitPrice,
+    currency
   });
   renderSaleCart();
   saleProductInput.value = '';
   saleQuantityInput.value = '1';
   saleUnitPriceInput.value = '';
-  saleReferenceUnitPrice.textContent = formatCdf(0);
+  saleCurrencyControl.setCurrency('CDF');
+  saleReferenceUnitPrice.textContent = formatMoney(0, 'CDF');
   saleInjectStockButton.hidden = true;
   showMessage(saleMessage, `« ${product.name} » ajouté à la vente.`);
   renderSaleEstimate();
@@ -1875,6 +1931,7 @@ async function finishStockEntry(productName, successMessage) {
     saleQuantityInput.value = String(saleRequest.quantity);
     const product = findSaleProduct();
     saleUnitPriceInput.value = product ? String(Number(product.unit_price || 0)) : '';
+    saleCurrencyControl.setCurrency(product?.price_currency || 'CDF');
     saleInjectStockButton.hidden = true;
     renderSaleEstimate();
     showMessage(saleMessage, `« ${saleRequest.name} » est en stock. Cliquez sur « Ajouter un produit » pour poursuivre la vente.`);
@@ -1893,7 +1950,8 @@ function resetSaleForm() {
   saleForm.reset();
   saleQuantityInput.value = '1';
   saleUnitPriceInput.value = '';
-  saleReferenceUnitPrice.textContent = formatCdf(0);
+  saleCurrencyControl.setCurrency('CDF');
+  saleReferenceUnitPrice.textContent = formatMoney(0, 'CDF');
   saleInjectStockButton.hidden = true;
   renderSaleEstimate();
 }
@@ -1912,16 +1970,16 @@ function renderSaleCart() {
     const row = document.createElement('tr');
     addCell(row, item.name);
     addCell(row, `${item.quantity} ${item.unit}`);
-    addCell(row, formatCdf(item.unitPrice));
+    addCell(row, formatMoney(item.unitPrice, item.currency));
     const lineTotal = item.quantity * item.unitPrice;
     total += lineTotal;
-    addCell(row, formatCdf(lineTotal));
+    addCell(row, formatMoney(lineTotal, item.currency));
     const actionCell = document.createElement('td');
     actionCell.append(createActionButton('Retirer', 'remove-sale', String(index), `Retirer ${item.name} de la vente`));
     row.append(actionCell);
     saleCartRows.append(row);
   });
-  saleCartTotal.textContent = formatCdf(total);
+  saleCartTotal.textContent = formatMoney(total, saleCart[0]?.currency || 'CDF');
 }
 
 function clearSaleCart() {
@@ -1959,7 +2017,7 @@ function renderProducts() {
       quantityCell.append(quantityControl);
     }
     row.append(quantityCell);
-    addCell(row, formatCdf(product.unit_price));
+    addCell(row, formatMoney(product.unit_price, product.price_currency));
 
     const statusCell = document.createElement('td');
     const status = document.createElement('span');
@@ -2051,6 +2109,7 @@ function startEditing(product) {
   productForm.elements.quantity.value = product.quantity;
   productForm.elements.unit.value = product.unit;
   productForm.elements.unit_price.value = product.unit_price || 0;
+  productCurrencyControl.setCurrency(product.price_currency || 'CDF');
   productForm.elements.threshold.value = product.threshold;
   productForm.elements.batch.value = product.batch || '';
   productForm.elements.expiry.value = product.expiry || '';
@@ -2072,6 +2131,7 @@ function cancelEdit() {
   productForm.elements.threshold.value = '5';
   productForm.elements.expiry_alert_months.value = '1';
   productForm.elements.unit_price.value = '0';
+  productCurrencyControl.setCurrency('CDF');
   syncProductEntryMode();
   cancelEditButton.hidden = true;
 }
@@ -2106,20 +2166,131 @@ function createActionButton(label, action, id, accessibleName) {
   return button;
 }
 
-function formatCdf(value) {
-  return `${Number(value || 0).toLocaleString('fr-CD', { maximumFractionDigits: 2 })} CDF`;
+function normalizeCurrency(value) {
+  return String(value || '').trim().toUpperCase() === 'USD' ? 'USD' : 'CDF';
 }
 
-function amountInFrench(value) {
+function createCurrencyFieldController({
+  field,
+  input,
+  labelTextElement,
+  baseLabel,
+  badge,
+  picker,
+  onChange
+}) {
+  let currency = 'CDF';
+  let suppressOpenOnFocus = false;
+  const optionButtons = Array.from(picker.querySelectorAll('[data-currency-choice]'));
+
+  function syncUi() {
+    const isUsd = currency === 'USD';
+    field.classList.toggle('is-usd', isUsd);
+    labelTextElement.textContent = `${baseLabel} (${currency})`;
+    badge.hidden = !isUsd;
+    optionButtons.forEach((button) => {
+      const choice = normalizeCurrency(button.dataset.currencyChoice);
+      button.setAttribute('aria-pressed', String(choice === currency));
+    });
+  }
+
+  function openPicker() {
+    if (input.disabled) return;
+    picker.hidden = false;
+  }
+
+  function closePicker() {
+    picker.hidden = true;
+  }
+
+  function setCurrency(nextCurrency, notify = false) {
+    currency = normalizeCurrency(nextCurrency);
+    syncUi();
+    if (notify && typeof onChange === 'function') onChange(currency);
+  }
+
+  input.addEventListener('focusin', () => {
+    if (suppressOpenOnFocus) {
+      suppressOpenOnFocus = false;
+      return;
+    }
+    openPicker();
+  });
+
+  input.addEventListener('click', openPicker);
+
+  field.addEventListener('focusout', (event) => {
+    if (!field.contains(event.relatedTarget)) {
+      closePicker();
+    }
+  });
+
+  document.addEventListener('pointerdown', (event) => {
+    if (!field.contains(event.target)) {
+      closePicker();
+    }
+  });
+
+  picker.addEventListener('pointerdown', (event) => {
+    if (event.target.closest('[data-currency-choice]')) {
+      event.preventDefault();
+    }
+  });
+
+  picker.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-currency-choice]');
+    if (!button) return;
+    setCurrency(button.dataset.currencyChoice, true);
+    closePicker();
+    suppressOpenOnFocus = true;
+    input.focus({ preventScroll: true });
+    suppressOpenOnFocus = false;
+  });
+
+  syncUi();
+
+  return {
+    getCurrency: () => currency,
+    setCurrency: (nextCurrency) => setCurrency(nextCurrency, false),
+    closePicker
+  };
+}
+
+function formatMoney(value, currency = 'CDF') {
+  return `${Number(value || 0).toLocaleString('fr-CD', { maximumFractionDigits: 2 })} ${normalizeCurrency(currency)}`;
+}
+
+function formatCurrencyTotals(items, getAmount, getCurrency) {
+  const totals = { CDF: 0, USD: 0 };
+  const seen = new Set();
+  for (const item of items) {
+    const currency = normalizeCurrency(getCurrency(item));
+    totals[currency] += Number(getAmount(item) || 0);
+    seen.add(currency);
+  }
+  if (seen.size === 0) return formatMoney(0, 'CDF');
+  return ['CDF', 'USD']
+    .filter((currency) => seen.has(currency))
+    .map((currency) => formatMoney(totals[currency], currency))
+    .join(' · ');
+}
+
+function amountInFrench(value, currency = 'CDF') {
   const amount = Math.round((Number(value) + Number.EPSILON) * 100) / 100;
   if (!Number.isFinite(amount) || amount < 0 || amount >= 1000000000000) {
     throw new RangeError('Le montant ne peut pas être écrit en toutes lettres.');
   }
+  const normalizedCurrency = normalizeCurrency(currency);
   const whole = Math.floor(amount);
   const cents = Math.round((amount - whole) * 100);
-  const majorUnit = whole === 1 ? 'franc congolais' : 'francs congolais';
+  const majorUnit = normalizedCurrency === 'USD'
+    ? (whole === 1 ? 'dollar américain' : 'dollars américains')
+    : (whole === 1 ? 'franc congolais' : 'francs congolais');
+  const minorUnit = normalizedCurrency === 'USD'
+    ? (cents === 1 ? 'cent' : 'cents')
+    : (cents === 1 ? 'centime' : 'centimes');
   const centText = cents
-    ? ` et ${integerInFrench(cents)} centime${cents === 1 ? '' : 's'}`
+    ? ` et ${integerInFrench(cents)} ${minorUnit}`
     : '';
   return `${integerInFrench(whole)} ${majorUnit}${centText}`;
 }

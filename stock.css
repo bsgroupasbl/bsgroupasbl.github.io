@@ -141,6 +141,18 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 #sale-form { display: grid; gap: 14px; justify-items: start; }
 .sale-form-grid { align-items: end; display: grid; gap: 14px; grid-template-columns: minmax(0, 1.3fr) minmax(120px, 0.55fr) minmax(150px, 0.8fr) minmax(180px, 0.9fr) minmax(150px, 0.8fr); width: 100%; }
 .sale-form-grid label { color: var(--muted); display: grid; font-size: 0.78rem; gap: 6px; }
+.currency-field { min-width: 0; position: relative; }
+.currency-field > label { color: var(--muted); display: grid; font-size: 0.78rem; gap: 6px; }
+.currency-input-wrap { display: block; position: relative; }
+.currency-field.is-usd .currency-input-wrap input { padding-right: 54px; }
+.currency-active-badge { align-items: center; background: #e6f4ec; border: 1px solid rgba(25, 104, 58, 0.35); border-radius: 3px; color: #19683a; display: inline-flex; font-size: 0.72rem; font-weight: bold; letter-spacing: 0.04em; padding: 2px 7px; pointer-events: none; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
+.currency-picker { background: var(--white); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 24px rgba(23, 49, 58, 0.14); display: flex; gap: 6px; left: 0; padding: 6px; position: absolute; top: calc(100% + 6px); z-index: 20; }
+.currency-option-button { background: #f4f6f2; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); cursor: pointer; font-size: 0.78rem; min-height: 32px; padding: 5px 10px; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; white-space: nowrap; }
+.currency-option-button:hover { border-color: var(--coral); color: var(--coral); }
+.currency-option-button.is-usd { background: #eaf7ef; border-color: rgba(25, 104, 58, 0.35); color: #19683a; }
+.currency-option-button.is-usd:hover { background: #19683a; border-color: #19683a; color: var(--white); }
+.currency-option-button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--white); }
+.currency-option-button.is-usd[aria-pressed="true"] { background: #19683a; border-color: #19683a; color: var(--white); }
 .sale-form-grid input[list] { min-width: 0; }
 .sale-form-grid input[list]:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .sale-form-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; }
