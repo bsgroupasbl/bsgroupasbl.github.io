@@ -280,6 +280,17 @@ deleteReasonDialog.addEventListener('close', () => {
   showMessage(deleteReasonMessage, '');
 });
 
+const refreshButton = document.querySelector('#refresh-button');
+refreshButton?.addEventListener('click', async () => {
+  if (!profile) return;
+  refreshButton.disabled = true;
+  showMessage(inventoryMessage, 'Actualisation en cours…');
+  await Promise.all([loadProducts(), loadSales()]);
+  if (profile.role === 'admin') await loadInvoiceManagement();
+  showMessage(inventoryMessage, 'Données actualisées.');
+  refreshButton.disabled = false;
+});
+
 companySelect.value = companyKey;
 loginCompanySelect.value = companies[requestedCompany] ? requestedCompany : '';
 syncCompanyDisplay();
