@@ -1,4 +1,4 @@
-﻿import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
 import { loadingFetch, withLoading } from './loading.js?v=loading-1';
 
@@ -1794,11 +1794,10 @@ function findSaleProduct() {
 function renderSaleEstimate() {
   const product = findSaleProduct();
   const referenceUnitPrice = Number(product?.unit_price || 0);
-  const referenceCurrency = normalizeCurrency(product?.price_currency || 'CDF');
   const saleCurrency = saleCurrencyControl.getCurrency();
   const unitPrice = Number(saleUnitPriceInput.value);
   const quantity = Math.max(0, Number(saleQuantityInput.value) || 0);
-  saleReferenceUnitPrice.textContent = formatMoney(referenceUnitPrice, referenceCurrency);
+  saleReferenceUnitPrice.textContent = formatMoney(referenceUnitPrice, saleCurrency);
   saleTotal.textContent = formatMoney(Number.isFinite(unitPrice) ? unitPrice * quantity : 0, saleCurrency);
   saleAddButton.disabled = !profile || !saleProductInput.value.trim();
   renderSaleCart();
