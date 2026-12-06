@@ -2274,10 +2274,19 @@ function printRestockSelection() {
     showMessage(restockMessage, 'Cochez au moins un produit à imprimer.', true);
     return;
   }
-  let printContent = '<h2>Bon de ravitaillement</h2>';
-  printContent += `<p>Date : ${formatDateOnly(new Date().toISOString().split('T')[0])}</p>`;
-  printContent += `<p>Entreprise : ${company.name}</p>`;
-  printContent += '<table border="1" cellpadding="5" cellspacing="0" style="border-collapse:collapse;width:100%">';
+  const logoUrl = './logo%20bs%20group%20asbl.png';
+  const userName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Utilisateur';
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('fr-FR', { timeZone: 'Africa/Lubumbashi', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const timeStr = now.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Lubumbashi', hour: '2-digit', minute: '2-digit' });
+  let printContent = '<div style="text-align:center;margin-bottom:20px">';
+  printContent += `<img src="${logoUrl}" alt="BS GROUP" style="max-height:80px;margin-bottom:10px">`;
+  printContent += '<h2 style="margin:5px 0">Bon de ravitaillement</h2>';
+  printContent += '</div>';
+  printContent += `<p><strong>Entreprise :</strong> ${escapeHtml(company.name)}</p>`;
+  printContent += `<p><strong>Date :</strong> ${dateStr} à ${timeStr}</p>`;
+  printContent += `<p><strong>Édité par :</strong> ${escapeHtml(userName)}</p>`;
+  printContent += '<table border="1" cellpadding="5" cellspacing="0" style="border-collapse:collapse;width:100%;margin-top:15px">';
   printContent += '<thead><tr><th>Article</th><th>Référence / Lot</th><th>Stock actuel</th><th>Seuil</th><th>Qté à ravitailler</th></tr></thead><tbody>';
   selectedRows.forEach((checkbox) => {
     const row = checkbox.closest('tr');
@@ -2291,7 +2300,7 @@ function printRestockSelection() {
   });
   printContent += '</tbody></table>';
   const printWindow = window.open('', '_blank');
-  printWindow.document.write(`<!DOCTYPE html><html><head><title>Bon de ravitaillement</title><style>body{font-family:sans-serif;padding:20px}table{width:100%}th,td{border:1px solid #ddd;padding:8px}th{background:#f5f5f5}</style></head><body>${printContent}</body></html>`);
+  printWindow.document.write(`<!DOCTYPE html><html><head><title>Bon de ravitaillement</title><style>body{font-family:sans-serif;padding:20px}table{width:100%}th,td{border:1px solid #ddd;padding:8px}th{background:#f5f5f5}img{max-height:80px}</style></head><body>${printContent}</body></html>`);
   printWindow.document.close();
   printWindow.focus();
   printWindow.print();
