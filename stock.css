@@ -304,3 +304,16 @@ td:first-child { font-weight: bold; }
   .invoice-footer p { margin: 2mm 0; }
   .invoice-table tr { break-inside: avoid; page-break-inside: avoid; }
 }
+
+.restock-panel input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--coral);
+}
+.restock-panel th:first-child,
+.restock-panel td:first-child {
+  width: 36px;
+  text-align: center;
+  padding-left: 8px;
+  padding-right: 8px;
+}
