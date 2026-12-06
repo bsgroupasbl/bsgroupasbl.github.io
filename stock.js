@@ -372,7 +372,7 @@ loginForm.addEventListener('reset', () => {
   passwordInput.type = 'password';
   togglePasswordVisibilityButton.setAttribute('aria-label', 'Afficher le mot de passe');
   togglePasswordVisibilityButton.setAttribute('aria-pressed', 'false');
-  showPasswordResetButton.hidden = true;
+  if (showPasswordResetButton) showPasswordResetButton.hidden = true;
 });
 
 showPasswordResetButton.addEventListener('click', () => {
@@ -1011,12 +1011,12 @@ async function authenticate(form, button, message, pendingMessage) {
   });
   button.disabled = false;
   if (error || !data?.session) {
-    showPasswordResetButton.hidden = false;
+    if (showPasswordResetButton) showPasswordResetButton.hidden = false;
     showMessage(message, data?.error || await loginFunctionErrorMessage(error), true);
     return;
   }
 
-  showPasswordResetButton.hidden = true;
+  if (showPasswordResetButton) showPasswordResetButton.hidden = true;
   if (!sessionLocked) companyKey = selectedCompany;
   const { error: sessionError } = await supabase.auth.setSession(data.session);
   if (sessionError) {
