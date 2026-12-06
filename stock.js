@@ -106,6 +106,7 @@ const stockIntakeAddButton = document.querySelector('#stock-intake-add-button');
 const inventoryDialog = document.querySelector('#inventory-dialog');
 const deleteReasonDialog = document.querySelector('#delete-reason-dialog');
 const invoiceManagementDialog = document.querySelector('#invoice-management-dialog');
+const restockDialog = document.querySelector('#restock-dialog');
 const userAdminDialog = document.querySelector('#user-admin-dialog');
 const managedUsersSearch = document.querySelector('#managed-users-search');
 const managedUsersSearchButton = document.querySelector('#managed-users-search-button');
@@ -132,9 +133,10 @@ const managedNewPassword = document.querySelector('#managed-new-password');
 const managedConfirmPassword = document.querySelector('#managed-confirm-password');
 const openStockEntryButton = document.querySelector('#open-stock-entry-button');
 const openInventoryButton = document.querySelector('#open-inventory-button');
+const openRestockButton = document.querySelector('#open-restock-button');
 const openInvoiceManagementButton = document.querySelector('#open-invoice-management-button');
 const openUserAdminButton = document.querySelector('#open-user-admin-button');
-const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog];
+const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog];
 const inviteUserForm = document.querySelector('#invite-user-form');
 const inviteUserPanel = document.querySelector('#user-admin-panel');
 const inviteMessage = document.querySelector('#invite-message');
@@ -152,6 +154,12 @@ const trashMessage = document.querySelector('#trash-message');
 const invoiceManagementRows = document.querySelector('#invoice-management-rows');
 const invoiceManagementEmptyState = document.querySelector('#invoice-management-empty-state');
 const invoiceManagementMessage = document.querySelector('#invoice-management-message');
+const restockRows = document.querySelector('#restock-rows');
+const restockEmptyState = document.querySelector('#restock-empty-state');
+const restockMessage = document.querySelector('#restock-message');
+const restockAddCustomButton = document.querySelector('#restock-add-custom-button');
+const restockPrintButton = document.querySelector('#restock-print-button');
+const restockSelectAll = document.querySelector('#restock-select-all');
 const deleteReasonForm = document.querySelector('#delete-reason-form');
 const deleteReasonTitle = document.querySelector('#delete-reason-title');
 const deleteReasonItemName = document.querySelector('#delete-reason-item-name');
@@ -226,6 +234,7 @@ for (const [button, dialog] of [
   [openStockEntryButton, stockEntryDialog],
   [openInventoryButton, inventoryDialog],
   [openTrashButton, inventoryDialog],
+  [openRestockButton, restockDialog],
   [openInvoiceManagementButton, invoiceManagementDialog],
   [openUserAdminButton, userAdminDialog]
 ]) {
@@ -268,6 +277,41 @@ backToInventoryButton.addEventListener('click', () => {
   inventoryList.hidden = false;
   showMessage(trashMessage, '');
 });
+
+openRestockButton.addEventListener('click', () => {
+  if (!profile) return;
+  void loadRestockProducts();
+});
+
+restockAddCustomButton.addEventListener('click', () => {
+  addCustomRestockRow();
+});
+
+restockSelectAll.addEventListener('change', () => {
+  const checkboxes = restockRows.querySelectorAll('input[type="checkbox"][data-product-id]');
+  checkboxes.forEach((cb) => { cb.checked = restockSelectAll.checked; });
+});
+
+restockPrintButton.addEventListener('click', () => {
+  printRestockSelection();
+});
+
+restockRows.addEventListener('input', (event) => {
+  if (event.target.matches('input[type="number"][data-restock-qty]')) {
+    const row = event.target.closest('tr');
+    const checkbox = row?.querySelector('input[type="checkbox"][data-product-id]');
+    if (checkbox) checkbox.checked = true;
+  }
+});
+
+restockRows.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-action="remove-restock"]');
+  if (!button) return;
+  const row = button.closest('tr');
+  row.remove();
+  updateRestockEmptyState();
+});
+
 deleteReasonDialog.addEventListener('close', () => {
   pendingRemoval = null;
   deleteReasonForm.reset();
@@ -2090,6 +2134,173 @@ function renderStockAlerts() {
     stockAlertList.append(item);
   }
   stockAlerts.hidden = alerts.length === 0;
+}
+
+async function loadRestockProducts() {
+  restockRows.replaceChildren();
+  restockEmptyState.hidden = true;
+  showMessage(restockMessage, 'Chargement des alertes…');
+  const lowStockProducts = products.filter((p) => Number(p.quantity) <= Number(p.threshold));
+  if (lowStockProducts.length === 0) {
+    restockEmptyState.hidden = false;
+    showMessage(restockMessage, '');
+    return;
+  }
+  for (const product of lowStockProducts) {
+    addRestockRow(product);
+  }
+  restockSelectAll.checked = false;
+  showMessage(restockMessage, `${lowStockProducts.length} produit(s) en alerte.`);
+}
+
+function addRestockRow(product) {
+  const row = document.createElement('tr');
+  row.dataset.productId = product.id;
+
+  const checkboxCell = document.createElement('td');
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.dataset.productId = product.id;
+  checkbox.dataset.restockQty = '';
+  checkboxCell.append(checkbox);
+  row.append(checkboxCell);
+
+  addCell(row, product.name);
+  addCell(row, product.sku || product.batch || '—');
+  addCell(row, `${product.quantity} ${product.unit}`);
+  addCell(row, product.threshold);
+
+  const qtyCell = document.createElement('td');
+  const qtyInput = document.createElement('input');
+  qtyInput.type = 'number';
+  qtyInput.min = '1';
+  qtyInput.step = '1';
+  qtyInput.value = Math.max(1, Number(product.threshold) - Number(product.quantity) + 1);
+  qtyInput.dataset.restockQty = '';
+  qtyInput.style.width = '100px';
+  qtyCell.append(qtyInput);
+  row.append(qtyCell);
+
+  const actionCell = document.createElement('td');
+  const removeBtn = document.createElement('button');
+  removeBtn.type = 'button';
+  removeBtn.textContent = 'Retirer';
+  removeBtn.dataset.action = 'remove-restock';
+  removeBtn.className = 'quiet-button';
+  removeBtn.style.padding = '4px 8px';
+  removeBtn.style.fontSize = '0.75rem';
+  actionCell.append(removeBtn);
+  row.append(actionCell);
+
+  restockRows.append(row);
+}
+
+function addCustomRestockRow() {
+  const row = document.createElement('tr');
+  row.dataset.custom = 'true';
+
+  const checkboxCell = document.createElement('td');
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.dataset.custom = 'true';
+  checkboxCell.append(checkbox);
+  row.append(checkboxCell);
+
+  const nameCell = document.createElement('td');
+  const nameInput = document.createElement('input');
+  nameInput.type = 'text';
+  nameInput.placeholder = 'Nom du produit';
+  nameInput.required = true;
+  nameInput.style.width = '180px';
+  nameCell.append(nameInput);
+  row.append(nameCell);
+
+  const refCell = document.createElement('td');
+  const refInput = document.createElement('input');
+  refInput.type = 'text';
+  refInput.placeholder = 'Référence / Lot';
+  refInput.style.width = '140px';
+  refCell.append(refInput);
+  row.append(refCell);
+
+  const stockCell = document.createElement('td');
+  stockCell.textContent = '—';
+  row.append(stockCell);
+
+  const thresholdCell = document.createElement('td');
+  const thresholdInput = document.createElement('input');
+  thresholdInput.type = 'number';
+  thresholdInput.min = '0';
+  thresholdInput.step = '1';
+  thresholdInput.value = '5';
+  thresholdInput.style.width = '80px';
+  thresholdCell.append(thresholdInput);
+  row.append(thresholdCell);
+
+  const qtyCell = document.createElement('td');
+  const qtyInput = document.createElement('input');
+  qtyInput.type = 'number';
+  qtyInput.min = '1';
+  qtyInput.step = '1';
+  qtyInput.value = '10';
+  qtyInput.dataset.restockQty = '';
+  qtyInput.style.width = '100px';
+  qtyCell.append(qtyInput);
+  row.append(qtyCell);
+
+  const actionCell = document.createElement('td');
+  const removeBtn = document.createElement('button');
+  removeBtn.type = 'button';
+  removeBtn.textContent = 'Retirer';
+  removeBtn.dataset.action = 'remove-restock';
+  removeBtn.className = 'quiet-button';
+  removeBtn.style.padding = '4px 8px';
+  removeBtn.style.fontSize = '0.75rem';
+  actionCell.append(removeBtn);
+  row.append(actionCell);
+
+  restockRows.append(row);
+  restockEmptyState.hidden = true;
+}
+
+function updateRestockEmptyState() {
+  const rows = restockRows.querySelectorAll('tr');
+  restockEmptyState.hidden = rows.length > 0;
+}
+
+function printRestockSelection() {
+  const selectedRows = restockRows.querySelectorAll('tr input[type="checkbox"]:checked');
+  if (selectedRows.length === 0) {
+    showMessage(restockMessage, 'Cochez au moins un produit à imprimer.', true);
+    return;
+  }
+  let printContent = '<h2>Bon de ravitaillement</h2>';
+  printContent += `<p>Date : ${formatDateOnly(new Date().toISOString().split('T')[0])}</p>`;
+  printContent += `<p>Entreprise : ${company.name}</p>`;
+  printContent += '<table border="1" cellpadding="5" cellspacing="0" style="border-collapse:collapse;width:100%">';
+  printContent += '<thead><tr><th>Article</th><th>Référence / Lot</th><th>Stock actuel</th><th>Seuil</th><th>Qté à ravitailler</th></tr></thead><tbody>';
+  selectedRows.forEach((checkbox) => {
+    const row = checkbox.closest('tr');
+    const cells = row.querySelectorAll('td');
+    const name = row.dataset.custom ? row.querySelector('input[type="text"]').value : cells[1].textContent;
+    const ref = row.dataset.custom ? row.querySelectorAll('input[type="text"]')[1].value : cells[2].textContent;
+    const stock = row.dataset.custom ? '—' : cells[3].textContent;
+    const threshold = row.dataset.custom ? row.querySelector('input[type="number"]').value : cells[4].textContent;
+    const qty = row.querySelector('input[data-restock-qty]').value;
+    printContent += `<tr><td>${escapeHtml(name)}</td><td>${escapeHtml(ref)}</td><td>${escapeHtml(stock)}</td><td>${escapeHtml(threshold)}</td><td>${escapeHtml(qty)}</td></tr>`;
+  });
+  printContent += '</tbody></table>';
+  const printWindow = window.open('', '_blank');
+  printWindow.document.write(`<!DOCTYPE html><html><head><title>Bon de ravitaillement</title><style>body{font-family:sans-serif;padding:20px}table{width:100%}th,td{border:1px solid #ddd;padding:8px}th{background:#f5f5f5}</style></head><body>${printContent}</body></html>`);
+  printWindow.document.close();
+  printWindow.focus();
+  printWindow.print();
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
 }
 
 function currentLubumbashiDate() {

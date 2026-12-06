@@ -339,7 +339,7 @@
       </form>
       </dialog>
 
-      <dialog class="workspace-dialog" id="invoice-management-dialog" aria-labelledby="invoice-management-title">
+<dialog class="workspace-dialog" id="invoice-management-dialog" aria-labelledby="invoice-management-title">
       <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer cette fenêtre">Fermer <span aria-hidden="true">×</span></button>
       <section class="invoice-management" aria-labelledby="invoice-management-title">
         <div class="stock-list-heading">
@@ -353,6 +353,27 @@
         </div>
         <p class="empty-state" id="invoice-management-empty-state" hidden>Aucune facture numérotée pour cette période.</p>
         <p class="app-message" id="invoice-management-message" role="status" aria-live="polite"></p>
+      </section>
+      </dialog>
+
+      <dialog class="workspace-dialog" id="restock-dialog" aria-labelledby="restock-title">
+      <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer cette fenêtre">Fermer <span aria-hidden="true">×</span></button>
+      <section class="restock-panel" id="restock-panel" aria-labelledby="restock-title">
+        <div class="stock-list-heading">
+          <div><p class="eyebrow">Ravitaillement</p><h2 id="restock-title">Produits en alerte de stock</h2></div>
+          <div class="stock-list-actions">
+            <button class="primary-button" id="restock-add-custom-button" type="button">Ajouter un produit <span aria-hidden="true">+</span></button>
+            <button class="primary-button" id="restock-print-button" type="button">Imprimer la sélection <span aria-hidden="true">🖨</span></button>
+          </div>
+        </div>
+        <p class="app-message" id="restock-message" role="status" aria-live="polite"></p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th><input type="checkbox" id="restock-select-all" aria-label="Tout sélectionner"></th><th>Article</th><th>Référence / Lot</th><th>Stock actuel</th><th>Seuil</th><th>Quantité à ravitailler</th></tr></thead>
+            <tbody id="restock-rows"></tbody>
+          </table>
+        </div>
+        <p class="empty-state" id="restock-empty-state" hidden>Aucun produit en alerte de stock.</p>
       </section>
       </dialog>
 
@@ -444,6 +465,7 @@
         <button class="quiet-button" id="open-stock-entry-button" type="button" aria-haspopup="dialog" aria-controls="stock-entry-dialog">Entrée en stock</button>
         <button class="quiet-button" id="open-inventory-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog">Articles en stock</button>
         <button class="quiet-button" id="open-trash-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog" hidden>Corbeille</button>
+        <button class="quiet-button" id="open-restock-button" type="button" aria-haspopup="dialog" aria-controls="restock-dialog">Ravitaillement stock</button>
         <button class="quiet-button" id="open-invoice-management-button" type="button" aria-haspopup="dialog" aria-controls="invoice-management-dialog">Gestion des factures</button>
         <button class="quiet-button" id="open-user-admin-button" type="button" aria-haspopup="dialog" aria-controls="user-admin-dialog" hidden>Gestion utilisateur</button>
       </nav>
