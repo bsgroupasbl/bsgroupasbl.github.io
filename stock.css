@@ -22,8 +22,12 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .back-link { color: var(--ink); font-size: 0.85rem; text-decoration: none; }
 .back-link:hover { color: var(--coral); }
 .login-panel { margin: 12vh auto 90px; max-width: 440px; }
-.session-lock-dialog { background: linear-gradient(145deg, #fffdf8, #f0f4ee); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 70px rgba(15, 30, 34, 0.24); color: var(--ink); max-width: 480px; padding: 28px; width: calc(100% - 32px); }
-.session-lock-dialog::backdrop { backdrop-filter: blur(2px); background: rgba(15, 30, 34, 0.72); }
+html.has-open-dialog,
+html.has-open-dialog body,
+html:has(dialog[open]),
+body:has(dialog[open]) { overflow: hidden; overscroll-behavior: none; }
+.session-lock-dialog { background: linear-gradient(145deg, #fffdf8, #f0f4ee); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 70px rgba(15, 30, 34, 0.24); color: var(--ink); max-width: 480px; overscroll-behavior: contain; padding: 28px; width: calc(100% - 32px); }
+.session-lock-dialog::backdrop { backdrop-filter: blur(0.6px); background: rgba(15, 30, 34, 0.54); }
 .eyebrow { color: var(--coral); font-size: 0.7rem; font-weight: bold; letter-spacing: 1.5px; margin: 0 0 12px; text-transform: uppercase; }
 h1, h2 { font-family: var(--serif); font-weight: normal; }
 h1 { font-size: 2.8rem; line-height: 1.05; margin: 0 0 12px; }
@@ -67,8 +71,8 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .workspace-content { min-width: 0; }
 .workspace-actions { align-self: start; background: linear-gradient(145deg, rgba(255, 253, 248, 0.92), rgba(233, 239, 232, 0.82)); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(23, 49, 58, 0.06); display: grid; gap: 8px; padding: 12px; position: sticky; top: 20px; width: 100%; }
 .workspace-actions .quiet-button { background: linear-gradient(145deg, #fffdf8, #eef2eb); text-align: left; width: 100%; }
-.workspace-dialog { background: linear-gradient(145deg, #fffdf8, #f0f4ee); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 70px rgba(15, 30, 34, 0.24); color: var(--ink); max-height: 88vh; max-width: 1480px; overflow: auto; padding: 20px 30px 30px; width: calc(100% - 32px); }
-.workspace-dialog::backdrop { backdrop-filter: blur(2px); background: rgba(15, 30, 34, 0.62); }
+.workspace-dialog { background: linear-gradient(145deg, #fffdf8, #f0f4ee); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 70px rgba(15, 30, 34, 0.24); color: var(--ink); max-height: 88vh; max-width: 1480px; overflow: auto; overscroll-behavior: contain; padding: 20px 30px 30px; width: calc(100% - 32px); }
+.workspace-dialog::backdrop { backdrop-filter: blur(0.6px); background: rgba(15, 30, 34, 0.45); }
 .workspace-dialog .user-admin-panel { padding-top: 0; }
 .workspace-dialog .stock-list { padding-top: 0; }
 .stock-entry-dialog-topbar { align-items: flex-start; display: flex; gap: 14px; justify-content: space-between; margin-bottom: 8px; }

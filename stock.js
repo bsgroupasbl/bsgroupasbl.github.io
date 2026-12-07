@@ -248,12 +248,27 @@ for (const [button, dialog] of [
     }
   });
 }
+const modalDialogs = [...workspaceDialogs, sessionLockDialog];
+
+function syncDialogScrollLock() {
+  const hasOpenDialog = modalDialogs.some((dialog) => dialog.open);
+  document.documentElement.classList.toggle('has-open-dialog', hasOpenDialog);
+}
+
+const dialogOpenObserver = new MutationObserver(syncDialogScrollLock);
+
+for (const dialog of modalDialogs) {
+  dialogOpenObserver.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+  dialog.addEventListener('close', syncDialogScrollLock);
+  dialog.addEventListener('wheel', (event) => {
+    if (event.target === dialog) event.preventDefault();
+  }, { passive: false });
+  dialog.addEventListener('touchmove', (event) => {
+    if (event.target === dialog) event.preventDefault();
+  }, { passive: false });
+}
+
 for (const dialog of workspaceDialogs) {
-  dialog.addEventListener('click', (event) => {
-    if (event.target === dialog && !(dialog === deleteReasonDialog && deleteReasonSubmitButton.disabled)) {
-      dialog.close();
-    }
-  });
   dialog.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       event.preventDefault();
