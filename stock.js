@@ -460,6 +460,30 @@ saleSubmitButton.addEventListener('click', async () => {
   const [, salesRefreshed] = await Promise.all([loadProducts(), loadSales()]);
   if (salesRefreshed) showMessage(saleMessage, 'Vente enregistrée et stock mis à jour.');
 });
+document.querySelector('#refresh-page-button').addEventListener('click', async () => {
+  if (!supabase) {
+    window.location.reload();
+    return;
+  }
+  const { data: { session }, error } = await supabase.auth.getSession();
+  if (error || !session) {
+    window.location.reload();
+    return;
+  }
+  const { data: sessionProfile } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('user_id', session.user.id)
+    .maybeSingle();
+
+  if (sessionProfile && sessionProfile.role !== 'admin') {
+    await showInventory(session.user.id);
+    showMessage(inventoryMessage, 'Page actualisée.');
+  } else {
+    window.location.reload();
+  }
+});
+
 salesDateButton.addEventListener('click', async () => {
   const range = dateSalesRange(salesDateInput.value);
   if (!range) {
