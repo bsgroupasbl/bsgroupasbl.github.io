@@ -427,13 +427,28 @@ saleSubmitButton.addEventListener('click', async () => {
   saleAddButton.disabled = true;
   saleSubmitButton.disabled = true;
   showMessage(saleMessage, 'Enregistrement de la vente…');
-  const { error } = await supabase.rpc('record_sales', {
-    p_items: saleItems
-  });
-  if (error) {
+  try {
+    const { error } = await supabase.rpc('record_sales', {
+      p_items: saleItems
+    });
+    if (error) {
+      saleAddButton.disabled = false;
+      renderSaleCart();
+      showMessage(saleMessage, friendlySaleError(error), true);
+      return;
+    }
+  } catch (err) {
+    // Si fetch échoue (hors-ligne ou coupure réseau non détectée par navigator.onLine)
+    const queue = getOfflineQueue();
+    queue.push({ items: saleItems, createdAt: new Date().toISOString() });
+    saveOfflineQueue(queue);
+
+    clearSaleCart();
+    saleForm.reset();
+    saleQuantityInput.value = '1';
     saleAddButton.disabled = false;
-    renderSaleCart();
-    showMessage(saleMessage, friendlySaleError(error), true);
+    saleSubmitButton.disabled = false;
+    showMessage(saleMessage, 'Réseau injoignable : vente enregistrée en local, en attente d’envoi.');
     return;
   }
 
