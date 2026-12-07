@@ -75,6 +75,73 @@ const inviteMessage = document.querySelector('#invite-message');
 const inviteSubmitButton = document.querySelector('#invite-submit-button');
 const companySelect = document.querySelector('#company-select');
 const companySwitcher = document.querySelector('#company-switcher');
+const offlineSyncBadge = document.querySelector('#offline-sync-badge');
+
+function getOfflineQueue() {
+  try {
+    return JSON.parse(localStorage.getItem('bs_group_offline_sales') || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveOfflineQueue(queue) {
+  localStorage.setItem('bs_group_offline_sales', JSON.stringify(queue));
+  updateOfflineBadge();
+}
+
+function updateOfflineBadge() {
+  if (!offlineSyncBadge) return;
+  const queue = getOfflineQueue();
+  const isOnline = navigator.onLine;
+  if (queue.length > 0) {
+    offlineSyncBadge.textContent = `${queue.length} vente(s) en attente`;
+    offlineSyncBadge.style.background = '#fef3f2';
+    offlineSyncBadge.style.color = '#b42318';
+    offlineSyncBadge.style.borderColor = '#f04438';
+  } else {
+    offlineSyncBadge.textContent = isOnline ? 'Tout synchronisé' : 'Mode hors-ligne (0 en attente)';
+    offlineSyncBadge.style.background = '#eef2ef';
+    offlineSyncBadge.style.color = '#32614f';
+    offlineSyncBadge.style.borderColor = '#32614f';
+  }
+}
+
+window.addEventListener('online', async () => {
+  updateOfflineBadge();
+  await syncOfflineSales();
+});
+
+window.addEventListener('offline', () => {
+  updateOfflineBadge();
+});
+
+async function syncOfflineSales() {
+  const queue = getOfflineQueue();
+  if (queue.length === 0 || !navigator.onLine || !supabase) return;
+
+  showMessage(saleMessage, 'Synchronisation des ventes en attente vers Supabase…');
+  const remainingQueue = [];
+
+  for (const saleBatch of queue) {
+    const { error } = await supabase.rpc('record_sales', {
+      p_items: saleBatch.items
+    });
+    if (error) {
+      remainingQueue.push(saleBatch);
+    }
+  }
+
+  saveOfflineQueue(remainingQueue);
+  if (remainingQueue.length === 0) {
+    showMessage(saleMessage, 'Toutes les ventes hors-ligne ont été synchronisées avec succès !');
+    await Promise.all([loadProducts(), loadSales()]);
+  } else {
+    showMessage(saleMessage, `Échec partiel de synchronisation. Il reste ${remainingQueue.length} lot(s).`, true);
+  }
+  updateOfflineBadge();
+}
+
 const stockRows = document.querySelector('#stock-rows');
 const searchInput = document.querySelector('#search-input');
 const emptyState = document.querySelector('#empty-state');
@@ -336,15 +403,32 @@ saleSubmitButton.addEventListener('click', async () => {
     return;
   }
 
+  const saleItems = saleCart.map((item) => ({
+    inventory_id: item.inventoryId,
+    quantity: item.quantity,
+    unit_price: item.unitPrice
+  }));
+
+  if (!navigator.onLine || !supabase) {
+    // Mode hors-ligne : stocker dans localStorage
+    const queue = getOfflineQueue();
+    queue.push({ items: saleItems, createdAt: new Date().toISOString() });
+    saveOfflineQueue(queue);
+
+    clearSaleCart();
+    saleForm.reset();
+    saleQuantityInput.value = '1';
+    saleAddButton.disabled = false;
+    saleSubmitButton.disabled = false;
+    showMessage(saleMessage, 'Enregistré en local, en attente d’envoi (hors-ligne).');
+    return;
+  }
+
   saleAddButton.disabled = true;
   saleSubmitButton.disabled = true;
   showMessage(saleMessage, 'Enregistrement de la vente…');
   const { error } = await supabase.rpc('record_sales', {
-    p_items: saleCart.map((item) => ({
-      inventory_id: item.inventoryId,
-      quantity: item.quantity,
-      unit_price: item.unitPrice
-    }))
+    p_items: saleItems
   });
   if (error) {
     saleAddButton.disabled = false;
