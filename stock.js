@@ -433,6 +433,7 @@ saleSubmitButton.addEventListener('click', async () => {
     });
     if (error) {
       saleAddButton.disabled = false;
+      saleSubmitButton.disabled = false;
       renderSaleCart();
       showMessage(saleMessage, friendlySaleError(error), true);
       return;
