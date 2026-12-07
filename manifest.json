@@ -1,0 +1,15 @@
+{
+  "name": "BS GROUP Stock",
+  "short_name": "BS GROUP",
+  "start_url": "stock.html",
+  "display": "standalone",
+  "background_color": "#f8f7f4",
+  "theme_color": "#111111",
+  "icons": [
+    {
+      "src": "logo bs group asbl.png",
+      "sizes": "192x192 512x512",
+      "type": "image/png"
+    }
+  ]
+}
