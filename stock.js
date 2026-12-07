@@ -378,6 +378,50 @@ salesMonthButton.addEventListener('click', async () => {
   activeSalesRange = range;
   await loadSales();
 });
+document.querySelector('#export-csv-button').addEventListener('click', () => {
+  exportSalesFile('csv');
+});
+document.querySelector('#export-excel-button').addEventListener('click', () => {
+  exportSalesFile('excel');
+});
+
+function exportSalesFile(format) {
+  if (!currentSales || currentSales.length === 0) {
+    showMessage(saleMessage, 'Aucune vente à exporter pour cette période.', true);
+    return;
+  }
+  const headers = ['Date', 'Article', 'Quantité', 'Prix unitaire (CDF)', 'Prix unitaire (USD)', 'Total (CDF)', 'Total (USD)', 'Validé par'];
+  const rows = currentSales.map((sale) => {
+    const cdf = Number(sale.unit_price || 0);
+    const usd = cdf / usdRate;
+    const totCdf = Number(sale.total_amount || 0);
+    const totUsd = totCdf / usdRate;
+    return [
+      new Date(sale.sold_at).toLocaleString('fr-CD'),
+      `"${String(sale.item_name || '').replace(/"/g, '""')}"`,
+      sale.quantity,
+      cdf.toFixed(2),
+      usd.toFixed(2),
+      totCdf.toFixed(2),
+      totUsd.toFixed(2),
+      `"${String(sale.sold_by_name || '—').replace(/"/g, '""')}"`
+    ];
+  });
+
+  const content = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+  const mime = format === 'excel' ? 'application/vnd.ms-excel;charset=utf-8;' : 'text/csv;charset=utf-8;';
+  const ext = format === 'excel' ? 'xls' : 'csv';
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.setAttribute('href', url);
+  link.setAttribute('download', `ventes_bs_group_${salesPeriodLabel.textContent.replace(/[^a-zA-Z0-9]/g, '_')}.${ext}`);
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  showMessage(saleMessage, `Rapport exporté avec succès en ${ext.toUpperCase()}.`);
+}
+
 salesRows.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-action="print-invoice"]');
   if (button) printInvoice(button.dataset.id);
@@ -703,15 +747,23 @@ function renderSales(sales, salesRange) {
   salesRows.replaceChildren();
   salesEmptyState.hidden = sales.length > 0;
   salesPeriodLabel.textContent = salesRange.label;
-  salesPeriodTotal.textContent = formatCdf(sales.reduce((sum, sale) => sum + Number(sale.total_amount || 0), 0));
+  const totalCdf = sales.reduce((sum, sale) => sum + Number(sale.total_amount || 0), 0);
+  const totalUsd = totalCdf / usdRate;
+  salesPeriodTotal.textContent = `${totalCdf.toLocaleString('fr-CD', { maximumFractionDigits: 2 })} CDF (~${totalUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD)`;
   const printedInvoices = new Set();
   for (const sale of sales) {
     const row = document.createElement('tr');
     addCell(row, new Date(sale.sold_at).toLocaleString('fr-CD'));
     addCell(row, sale.item_name);
     addCell(row, String(sale.quantity));
-    addCell(row, formatCdf(sale.unit_price));
-    addCell(row, formatCdf(sale.total_amount));
+    const unitPriceCdf = Number(sale.unit_price || 0);
+    const unitPriceUsd = unitPriceCdf / usdRate;
+    const totalAmountCdf = Number(sale.total_amount || 0);
+    const totalAmountUsd = totalAmountCdf / usdRate;
+    addCell(row, `${unitPriceCdf.toLocaleString('fr-CD', { maximumFractionDigits: 2 })} CDF`);
+    addCell(row, `${unitPriceUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`);
+    addCell(row, `${totalAmountCdf.toLocaleString('fr-CD', { maximumFractionDigits: 2 })} CDF`);
+    addCell(row, `${totalAmountUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`);
     addCell(row, sale.sold_by_name || '—');
     const invoiceCell = document.createElement('td');
     if (!printedInvoices.has(sale.sale_batch_id)) {
@@ -1058,8 +1110,18 @@ function createActionButton(label, action, id, accessibleName) {
 }
 
 function formatCdf(value) {
-  return `${Number(value || 0).toLocaleString('fr-CD', { maximumFractionDigits: 2 })} CDF`;
+  const cdf = Number(value || 0);
+  const usd = cdf / usdRate;
+  return `${cdf.toLocaleString('fr-CD', { maximumFractionDigits: 2 })} CDF (~${usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD)`;
 }
+const usdRate = 2800; // Taux de change indicatif CDF/USD pour affichage dual
+
+function formatMoney(value) {
+  const cdf = Number(value || 0);
+  const usd = cdf / usdRate;
+  return `${cdf.toLocaleString('fr-CD', { maximumFractionDigits: 2 })} CDF (~${usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD)`;
+}
+
 
 async function loginFunctionErrorMessage(error) {
   const response = error?.context;

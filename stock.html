@@ -176,9 +176,9 @@
           <div class="sale-form-grid">
             <label for="sale-product">Article<select id="sale-product" name="inventory_id" required></select></label>
             <label for="sale-quantity">Quantité vendue<input id="sale-quantity" name="quantity" type="number" min="1" step="1" value="1" required></label>
-            <div class="sale-reference-price"><span>Prix de référence (admin)</span><strong id="sale-reference-unit-price">0 CDF</strong></div>
+            <div class="sale-reference-price"><span>Prix de référence (admin)</span><strong id="sale-reference-unit-price">0 CDF (~0.00 USD)</strong></div>
             <label for="sale-unit-price">Prix unitaire de la vente (CDF)<input id="sale-unit-price" name="unit_price" type="number" min="0" step="0.01" required></label>
-            <div class="sale-total"><span>Total estimé</span><strong id="sale-total">0 CDF</strong></div>
+            <div class="sale-total"><span>Total estimé</span><strong id="sale-total">0 CDF (~0.00 USD)</strong></div>
           </div>
           <button class="primary-button" id="sale-add-button" type="button">Ajouter un produit <span aria-hidden="true">+</span></button>
         </form>
@@ -224,6 +224,11 @@
         <div class="stock-list-heading">
           <div><p class="eyebrow">Journal des ventes</p><h2 id="sales-history-title">Ventes journalières</h2></div>
         </div>
+        <div class="sales-export-bar" style="margin-bottom: 1rem; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+          <button class="primary-button" id="export-csv-button" type="button">Exporter en CSV</button>
+          <button class="primary-button" id="export-excel-button" type="button">Exporter en Excel (XLS)</button>
+        </div>
+
         <div class="sales-period-controls">
           <div class="sales-period-control">
             <label for="sales-date">Choisir une date<input id="sales-date" type="date" required></label>
@@ -237,7 +242,7 @@
         </div>
         <div class="table-scroll">
           <table>
-            <thead><tr><th>Date</th><th>Article</th><th>Quantité</th><th>Prix unitaire</th><th>Total (CDF)</th><th>Validé par</th><th>Facture</th></tr></thead>
+            <thead><tr><th>Date</th><th>Article</th><th>Quantité</th><th>Prix unitaire (CDF)</th><th>Prix unitaire (USD)</th><th>Total (CDF)</th><th>Total (USD)</th><th>Validé par</th><th>Facture</th></tr></thead>
             <tbody id="sales-rows"></tbody>
           </table>
         </div>
