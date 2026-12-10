@@ -2376,9 +2376,6 @@ function printRestockSelection() {
   printWindow.focus();
   printWindow.print();
 
-  const now = new Date();
-  const dateStr = now.toLocaleDateString('fr-FR', { timeZone: 'Africa/Lubumbashi', day: '2-digit', month: '2-digit', year: 'numeric' });
-  const userName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Utilisateur';
   const history = JSON.parse(localStorage.getItem('bs_restock_history') || '[]');
   selectedRows.forEach((checkbox) => {
     const row = checkbox.closest('tr');
