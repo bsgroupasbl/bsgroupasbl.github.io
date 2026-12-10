@@ -160,6 +160,14 @@ const restockMessage = document.querySelector('#restock-message');
 const restockAddCustomButton = document.querySelector('#restock-add-custom-button');
 const restockPrintButton = document.querySelector('#restock-print-button');
 const restockSelectAll = document.querySelector('#restock-select-all');
+const restockHistoryButton = document.querySelector('#restock-history-button');
+const restockHistoryBackButton = document.querySelector('#restock-history-back-button');
+const restockHistoryView = document.querySelector('#restock-history-view');
+const restockPanel = document.querySelector('#restock-panel');
+const restockHistoryDate = document.querySelector('#restock-history-date');
+const restockHistoryRows = document.querySelector('#restock-history-rows');
+const restockHistoryEmpty = document.querySelector('#restock-history-empty');
+const restockHistoryMessage = document.querySelector('#restock-history-message');
 const deleteReasonForm = document.querySelector('#delete-reason-form');
 const deleteReasonTitle = document.querySelector('#delete-reason-title');
 const deleteReasonItemName = document.querySelector('#delete-reason-item-name');
@@ -309,6 +317,51 @@ restockSelectAll.addEventListener('change', () => {
 
 restockPrintButton.addEventListener('click', () => {
   printRestockSelection();
+});
+
+restockHistoryButton.addEventListener('click', () => {
+  restockPanel.hidden = true;
+  restockHistoryView.hidden = false;
+  restockHistoryDate.value = '';
+  restockHistoryRows.replaceChildren();
+  restockHistoryEmpty.hidden = true;
+  showMessage(restockHistoryMessage, '');
+});
+
+restockHistoryBackButton.addEventListener('click', () => {
+  restockHistoryView.hidden = true;
+  restockPanel.hidden = false;
+});
+
+restockHistoryDate.addEventListener('change', () => {
+  const dateValue = restockHistoryDate.value;
+  if (!dateValue) return;
+  const history = JSON.parse(localStorage.getItem('bs_restock_history') || '[]');
+  const filtered = history.filter((item) => item.date === dateValue);
+  restockHistoryRows.replaceChildren();
+  if (filtered.length === 0) {
+    restockHistoryEmpty.hidden = false;
+    showMessage(restockHistoryMessage, '');
+    return;
+  }
+  restockHistoryEmpty.hidden = true;
+  for (const item of filtered) {
+    const row = document.createElement('tr');
+    addCell(row, item.date);
+    addCell(row, item.company);
+    addCell(row, item.article);
+    addCell(row, item.quantity);
+    addCell(row, item.user);
+    restockHistoryRows.append(row);
+  }
+  showMessage(restockHistoryMessage, `${filtered.length} ravitaillement(s) trouvé(s) pour le ${dateValue}.`);
+});
+
+restockDialog.addEventListener('toggle', () => {
+  if (restockDialog.open) {
+    restockHistoryView.hidden = true;
+    restockPanel.hidden = false;
+  }
 });
 
 restockRows.addEventListener('input', (event) => {
@@ -2322,6 +2375,24 @@ function printRestockSelection() {
   printWindow.document.close();
   printWindow.focus();
   printWindow.print();
+
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('fr-FR', { timeZone: 'Africa/Lubumbashi', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const userName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Utilisateur';
+  const history = JSON.parse(localStorage.getItem('bs_restock_history') || '[]');
+  selectedRows.forEach((checkbox) => {
+    const row = checkbox.closest('tr');
+    const qtyInput = row.querySelector('input[data-restock-qty]');
+    const name = row.dataset.custom ? row.querySelector('input[type="text"]').value : row.querySelectorAll('td')[1].textContent;
+    history.push({
+      date: dateStr,
+      company: company.name,
+      article: name,
+      quantity: qtyInput ? qtyInput.value : '',
+      user: userName
+    });
+  });
+  localStorage.setItem('bs_restock_history', JSON.stringify(history));
 }
 
 function escapeHtml(text) {
