@@ -332,3 +332,6 @@ td:first-child { font-weight: bold; }
 .finance-filter-grid input { background: var(--white); border: 1px solid var(--line); border-radius: 0; color: var(--ink); min-height: 42px; padding: 9px 11px; width: 100%; }
 .finance-filter-result { font-weight: bold; margin: 10px 0 6px; color: var(--ink); }
 #finance-filter-total { font-size: 0.85rem; color: var(--muted); margin: 6px 0 0; }
+.restock-panel .stock-list-actions { flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.restock-panel .stock-list-actions .quiet-button { white-space: normal; min-width: auto; }
+.restock-panel .stock-list-actions button { min-width: 130px; }
