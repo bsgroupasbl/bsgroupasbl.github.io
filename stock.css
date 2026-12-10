@@ -321,3 +321,14 @@ td:first-child { font-weight: bold; }
   padding-left: 8px;
   padding-right: 8px;
 }
+
+.finance-periods { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+.finance-totals { display: flex; gap: 24px; margin-bottom: 18px; flex-wrap: wrap; font-size: 0.85rem; }
+.finance-totals p { margin: 0; color: var(--muted); }
+.finance-totals p strong { color: var(--ink); }
+.finance-options { margin: 18px 0; }
+.finance-filter-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
+.finance-filter-grid label { color: var(--muted); display: grid; font-size: 0.78rem; gap: 6px; }
+.finance-filter-grid input { background: var(--white); border: 1px solid var(--line); border-radius: 0; color: var(--ink); min-height: 42px; padding: 9px 11px; width: 100%; }
+.finance-filter-result { font-weight: bold; margin: 10px 0 6px; color: var(--ink); }
+#finance-filter-total { font-size: 0.85rem; color: var(--muted); margin: 6px 0 0; }

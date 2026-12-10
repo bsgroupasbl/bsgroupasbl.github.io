@@ -136,7 +136,8 @@ const openInventoryButton = document.querySelector('#open-inventory-button');
 const openRestockButton = document.querySelector('#open-restock-button');
 const openInvoiceManagementButton = document.querySelector('#open-invoice-management-button');
 const openUserAdminButton = document.querySelector('#open-user-admin-button');
-const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog];
+const openFinanceButton = document.querySelector('#open-finance-button');
+const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, financeDialog];
 const inviteUserForm = document.querySelector('#invite-user-form');
 const inviteUserPanel = document.querySelector('#user-admin-panel');
 const inviteMessage = document.querySelector('#invite-message');
@@ -168,6 +169,28 @@ const restockHistoryDate = document.querySelector('#restock-history-date');
 const restockHistoryRows = document.querySelector('#restock-history-rows');
 const restockHistoryEmpty = document.querySelector('#restock-history-empty');
 const restockHistoryMessage = document.querySelector('#restock-history-message');
+const financeDialog = document.querySelector('#finance-dialog');
+const financePanel = document.querySelector('#finance-panel');
+const financeMessage = document.querySelector('#finance-message');
+const financeRows = document.querySelector('#finance-rows');
+const financeEmptyState = document.querySelector('#finance-empty-state');
+const financeDayButton = document.querySelector('#finance-day-button');
+const financeWeekButton = document.querySelector('#finance-week-button');
+const financeMonthButton = document.querySelector('#finance-month-button');
+const financeYearButton = document.querySelector('#finance-year-button');
+const financeDayTotal = document.querySelector('#finance-day-total');
+const financeWeekTotal = document.querySelector('#finance-week-total');
+const financeMonthTotal = document.querySelector('#finance-month-total');
+const financeYearTotal = document.querySelector('#finance-year-total');
+const financeOptionsButton = document.querySelector('#finance-options-button');
+const financeAdvanced = document.querySelector('#finance-advanced');
+const financeSellerInput = document.querySelector('#finance-seller');
+const financeProductInput = document.querySelector('#finance-product');
+const financeFilterButton = document.querySelector('#finance-filter-button');
+const financeResetButton = document.querySelector('#finance-reset-button');
+const financeFilterResult = document.querySelector('#finance-filter-result');
+const financeFilterRows = document.querySelector('#finance-filter-rows');
+const financeFilterTotal = document.querySelector('#finance-filter-total');
 const deleteReasonForm = document.querySelector('#delete-reason-form');
 const deleteReasonTitle = document.querySelector('#delete-reason-title');
 const deleteReasonItemName = document.querySelector('#delete-reason-item-name');
@@ -304,6 +327,51 @@ backToInventoryButton.addEventListener('click', () => {
 openRestockButton.addEventListener('click', () => {
   if (!profile) return;
   void loadRestockProducts();
+});
+
+openFinanceButton.addEventListener('click', () => {
+  if (!profile || profile.role !== 'admin') return;
+  financeAdvanced.hidden = true;
+  financeSellerInput.value = '';
+  financeProductInput.value = '';
+  financeFilterRows.replaceChildren();
+  financeFilterResult.textContent = '';
+  financeFilterTotal.textContent = '';
+  void loadFinancePeriod('day');
+  financeDialog.showModal();
+});
+
+for (const [button, period] of [
+  [financeDayButton, 'day'],
+  [financeWeekButton, 'week'],
+  [financeMonthButton, 'month'],
+  [financeYearButton, 'year']
+]) {
+  button.addEventListener('click', () => {
+    void loadFinancePeriod(period);
+  });
+}
+
+financeOptionsButton.addEventListener('click', () => {
+  financeAdvanced.hidden = !financeAdvanced.hidden;
+});
+
+financeResetButton.addEventListener('click', () => {
+  financeSellerInput.value = '';
+  financeProductInput.value = '';
+  financeFilterRows.replaceChildren();
+  financeFilterResult.textContent = '';
+  financeFilterTotal.textContent = '';
+});
+
+financeFilterButton.addEventListener('click', () => {
+  const seller = financeSellerInput.value.trim();
+  const product = financeProductInput.value.trim();
+  if (!seller && !product) {
+    showMessage(financeMessage, 'Saisissez un vendeur ou un produit.', true);
+    return;
+  }
+  void runFinanceFilter(seller, product);
 });
 
 restockAddCustomButton.addEventListener('click', () => {
@@ -1137,6 +1205,7 @@ async function showInventory(userId) {
   productForm.hidden = profile.role === 'viewer';
   openStockEntryButton.hidden = profile.role === 'viewer';
   openUserAdminButton.hidden = profile.role !== 'admin';
+  openFinanceButton.hidden = profile.role !== 'admin';
   openTrashButton.hidden = profile.role !== 'admin';
   if (!sessionLocked) {
     inventoryList.hidden = false;
@@ -1171,6 +1240,7 @@ function showLogin() {
   profile = undefined;
   companySwitcher.hidden = true;
   openTrashButton.hidden = true;
+  openFinanceButton.hidden = true;
   inventoryList.hidden = false;
   inventoryTrash.hidden = true;
   inviteUserPanel.hidden = true;
@@ -2390,6 +2460,123 @@ function printRestockSelection() {
     });
   });
   localStorage.setItem('bs_restock_history', JSON.stringify(history));
+}
+
+let currentFinanceSales = [];
+
+function financeDateBounds(period) {
+  const tz = 'Africa/Lubumbashi';
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const fields = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  const y = Number(fields.year);
+  const m = Number(fields.month);
+  const d = Number(fields.day);
+
+  let start, end;
+  if (period === 'day') {
+    start = new Date(Date.UTC(y, m - 1, d, 0, 0, 0));
+    end = new Date(Date.UTC(y, m - 1, d, 23, 59, 59));
+  } else if (period === 'week') {
+    const dayOfWeek = now.getUTCDay();
+    const mondayOffset = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+    start = new Date(Date.UTC(y, m - 1, d - mondayOffset, 0, 0, 0));
+    end = new Date(Date.UTC(y, m - 1, d, 23, 59, 59));
+  } else if (period === 'month') {
+    start = new Date(Date.UTC(y, m - 1, 1, 0, 0, 0));
+    end = new Date(Date.UTC(y, m - 1, d, 23, 59, 59));
+  } else if (period === 'year') {
+    start = new Date(Date.UTC(y, 0, 1, 0, 0, 0));
+    end = new Date(Date.UTC(y, m - 1, d, 23, 59, 59));
+  }
+  return { start: start.toISOString(), end: end.toISOString() };
+}
+
+async function loadFinancePeriod(period) {
+  const todayBounds = financeDateBounds('day');
+  const yearStart = new Date(Date.UTC(new Date(todayBounds.start).getUTCFullYear(), 0, 1, 0, 0, 0)).toISOString();
+  const todayEnd = todayBounds.end;
+  showMessage(financeMessage, 'Chargement des ventes…');
+  const { data, error } = await supabase
+    .from('sales')
+    .select('id, company, item_name, quantity, unit_price, total_amount, currency, sold_at, sold_by_name')
+    .eq('company', companyKey)
+    .is('voided_at', null)
+    .gte('sold_at', yearStart)
+    .lte('sold_at', todayEnd)
+    .order('sold_at', { ascending: false });
+  if (error) {
+    showMessage(financeMessage, salesManagementErrorMessage(error), true);
+    return;
+  }
+  currentFinanceSales = data || [];
+  const bounds = {
+    day: financeDateBounds('day'),
+    week: financeDateBounds('week'),
+    month: financeDateBounds('month'),
+    year: financeDateBounds('year')
+  };
+  const totalFor = (b) => currentFinanceSales.filter((sale) => {
+    const saleDate = new Date(sale.sold_at);
+    return saleDate >= new Date(b.start) && saleDate <= new Date(b.end);
+  }).reduce((sum, sale) => sum + Number(sale.total_amount || 0), 0);
+  financeDayTotal.textContent = formatMoney(totalFor(bounds.day), 'CDF');
+  financeWeekTotal.textContent = formatMoney(totalFor(bounds.week), 'CDF');
+  financeMonthTotal.textContent = formatMoney(totalFor(bounds.month), 'CDF');
+  financeYearTotal.textContent = formatMoney(totalFor(bounds.year), 'CDF');
+  const periodBounds = bounds[period];
+  const periodSales = currentFinanceSales.filter((sale) => {
+    const saleDate = new Date(sale.sold_at);
+    return saleDate >= new Date(periodBounds.start) && saleDate <= new Date(periodBounds.end);
+  });
+  renderFinanceRows(periodSales);
+  showMessage(financeMessage, '');
+}
+
+function renderFinanceRows(sales) {
+  financeRows.replaceChildren();
+  financeEmptyState.hidden = sales.length > 0;
+  for (const sale of sales) {
+    const row = document.createElement('tr');
+    addCell(row, formatSaleDateTime(sale.sold_at));
+    addCell(row, sale.item_name);
+    addCell(row, String(sale.quantity));
+    addCell(row, formatMoney(sale.unit_price, sale.currency));
+    addCell(row, formatMoney(sale.total_amount, sale.currency));
+    addCell(row, sale.sold_by_name || '—');
+    financeRows.append(row);
+  }
+}
+
+async function runFinanceFilter(seller, product) {
+  financeFilterRows.replaceChildren();
+  financeFilterResult.textContent = '';
+  financeFilterTotal.textContent = '';
+  const filtered = currentFinanceSales.filter((sale) => {
+    const matchSeller = !seller || String(sale.sold_by_name || '').toLocaleLowerCase('fr').includes(seller.toLocaleLowerCase('fr'));
+    const matchProduct = !product || String(sale.item_name || '').toLocaleLowerCase('fr').includes(product.toLocaleLowerCase('fr'));
+    return matchSeller && matchProduct;
+  });
+  if (filtered.length === 0) {
+    financeFilterResult.textContent = 'Aucune vente correspondante.';
+    return;
+  }
+  let totalQty = 0;
+  let totalAmount = 0;
+  for (const sale of filtered) {
+    const row = document.createElement('tr');
+    addCell(row, formatSaleDateTime(sale.sold_at));
+    addCell(row, sale.item_name);
+    addCell(row, String(sale.quantity));
+    addCell(row, formatMoney(sale.unit_price, sale.currency));
+    addCell(row, formatMoney(sale.total_amount, sale.currency));
+    addCell(row, sale.sold_by_name || '—');
+    financeFilterRows.append(row);
+    totalQty += Number(sale.quantity) || 0;
+    totalAmount += Number(sale.total_amount || 0);
+  }
+  financeFilterResult.textContent = `${filtered.length} vente(s) trouvée(s).`;
+  financeFilterTotal.textContent = `Quantité totale : ${totalQty} · Montant total : ${formatMoney(totalAmount, 'CDF')}`;
 }
 
 function escapeHtml(text) {
