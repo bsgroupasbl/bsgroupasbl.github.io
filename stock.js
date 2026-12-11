@@ -219,7 +219,6 @@ const financeOptionsButton = document.querySelector('#finance-options-button');
 const financeAdvanced = document.querySelector('#finance-advanced');
 const financeSellerInput = document.querySelector('#finance-seller');
 const financeProductInput = document.querySelector('#finance-product');
-const financeFilterButton = document.querySelector('#finance-filter-button');
 const financeResetButton = document.querySelector('#finance-reset-button');
 const financeFilterResult = document.querySelector('#finance-filter-result');
 const financeFilterRows = document.querySelector('#finance-filter-rows');
