@@ -323,6 +323,7 @@ salesStartInput.value = todayCalendarDate;
 salesEndInput.value = todayCalendarDate;
 salesStartPicker.value = todayValue;
 salesEndPicker.value = todayValue;
+let activeSalesRange = dateSalesRange(todayCalendarDate, todayCalendarDate);
 financeStartInput.value = todayCalendarDate;
 financeEndInput.value = todayCalendarDate;
 financeStartPicker.value = todayValue;
