@@ -77,7 +77,68 @@ const salesEmptyState = document.querySelector('#sales-empty-state');
 const saleProductInput = document.querySelector('#sale-product');
 const saleProductSuggestions = document.querySelector('#sale-product-suggestions');
 const saleQuantityInput = document.querySelector('#sale-quantity');
-const saleReferenceUnitPrice = document.querySelector('#sale-reference-unit-price');
+const pendingSalesBanner = document.querySelector('#pending-sales-banner');
+const PENDING_SALES_STORAGE_KEY = 'bs_pending_sales';
+
+function getPendingSales() {
+  try {
+    const raw = localStorage.getItem(PENDING_SALES_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePendingSales(sales) {
+  localStorage.setItem(PENDING_SALES_STORAGE_KEY, JSON.stringify(sales));
+  updatePendingSalesBanner();
+}
+
+function updatePendingSalesBanner() {
+  const pending = getPendingSales();
+  if (pending.length > 0) {
+    pendingSalesBanner.hidden = false;
+    pendingSalesBanner.textContent = `⚠️ ${pending.length} vente(s) en attente de synchronisation (hors-ligne). Synchronisation automatique dès le retour de la connexion…`;
+  } else {
+    pendingSalesBanner.hidden = true;
+    pendingSalesBanner.textContent = '';
+  }
+}
+
+async function syncPendingSales() {
+  const pending = getPendingSales();
+  if (pending.length === 0 || !navigator.onLine) return;
+
+  updatePendingSalesBanner();
+  let syncedAny = false;
+  const remaining = [];
+
+  for (const batch of pending) {
+    try {
+      const { error } = await supabase.rpc('record_sales', {
+        p_items: batch.items
+      });
+      if (error) {
+        remaining.push(batch);
+      } else {
+        syncedAny = true;
+      }
+    } catch {
+      remaining.push(batch);
+    }
+  }
+
+  savePendingSales(remaining);
+  if (syncedAny) {
+    showMessage(saleMessage, 'Ventes en attente synchronisées avec succès !');
+    await Promise.all([loadProducts(), loadSales()]);
+  }
+}
+
+window.addEventListener('online', () => {
+  void syncPendingSales();
+});
 const salePriceCurrencyField = document.querySelector('#sale-price-currency-field');
 const saleUnitPriceInput = document.querySelector('#sale-unit-price');
 const saleUnitPriceLabel = document.querySelector('#sale-unit-price-label');
@@ -905,18 +966,50 @@ saleSubmitButton.addEventListener('click', async () => {
     return;
   }
 
+  const saleItems = saleCart.map((item) => ({
+    inventory_id: item.inventoryId,
+    quantity: item.quantity,
+    unit_price: item.unitPrice,
+    currency: item.currency
+  }));
+
   saleAddButton.disabled = true;
   saleSubmitButton.disabled = true;
+
+  if (!navigator.onLine) {
+    const pending = getPendingSales();
+    pending.push({
+      items: saleItems,
+      createdAt: new Date().toISOString()
+    });
+    savePendingSales(pending);
+    clearSaleCart();
+    resetSaleForm();
+    await loadProducts();
+    showMessage(saleMessage, '⚠️ Pas de connexion Internet. Vente enregistrée en attente de synchronisation !');
+    return;
+  }
+
   showMessage(saleMessage, 'Enregistrement de la vente…');
   const { error } = await supabase.rpc('record_sales', {
-    p_items: saleCart.map((item) => ({
-      inventory_id: item.inventoryId,
-      quantity: item.quantity,
-      unit_price: item.unitPrice,
-      currency: item.currency
-    }))
+    p_items: saleItems
   });
   if (error) {
+    // If request failed due to connection issue / timeout, fallback to pending queue
+    if (!navigator.onLine || error.message?.includes('Failed to fetch') || error.message?.includes('NetworkError')) {
+      const pending = getPendingSales();
+      pending.push({
+        items: saleItems,
+        createdAt: new Date().toISOString()
+      });
+      savePendingSales(pending);
+      clearSaleCart();
+      resetSaleForm();
+      await loadProducts();
+      showMessage(saleMessage, '⚠️ Problème réseau détecté. Vente enregistrée en attente de validation automatique.');
+      return;
+    }
+
     saleAddButton.disabled = false;
     renderSaleCart();
     showMessage(saleMessage, friendlySaleError(error), true);
@@ -1264,6 +1357,10 @@ async function showInventory(userId) {
     showMessage(sessionRenewalMessage, '');
   }
   resetIdleTimer();
+  updatePendingSalesBanner();
+  if (navigator.onLine) {
+    void syncPendingSales();
+  }
   await Promise.all([loadProducts(), loadSales()]);
 }
 
