@@ -142,10 +142,14 @@ const financePanel = document.querySelector('#finance-panel');
 const financeMessage = document.querySelector('#finance-message');
 const financeRows = document.querySelector('#finance-rows');
 const financeEmptyState = document.querySelector('#finance-empty-state');
-const financeDayButton = document.querySelector('#finance-day-button');
-const financeWeekButton = document.querySelector('#finance-week-button');
-const financeMonthButton = document.querySelector('#finance-month-button');
-const financeYearButton = document.querySelector('#finance-year-button');
+const financeStartInput = document.querySelector('#finance-date-start');
+const financeEndInput = document.querySelector('#finance-date-end');
+const financeStartPicker = document.querySelector('#finance-date-start-picker');
+const financeEndPicker = document.querySelector('#finance-date-end-picker');
+const financeRangeForm = document.querySelector('#finance-range-form');
+const financeFilterButton = document.querySelector('#finance-filter-button');
+const financePeriodLabel = document.querySelector('#finance-period-label');
+const financePeriodTotal = document.querySelector('#finance-period-total');
 const financeDayTotal = document.querySelector('#finance-day-total');
 const financeWeekTotal = document.querySelector('#finance-week-total');
 const financeMonthTotal = document.querySelector('#finance-month-total');
@@ -259,7 +263,11 @@ salesStartInput.value = todayCalendarDate;
 salesEndInput.value = todayCalendarDate;
 salesStartPicker.value = todayValue;
 salesEndPicker.value = todayValue;
-let activeSalesRange = dateSalesRange(todayCalendarDate, todayCalendarDate);
+financeStartInput.value = todayCalendarDate;
+financeEndInput.value = todayCalendarDate;
+financeStartPicker.value = todayValue;
+financeEndPicker.value = todayValue;
+let activeFinanceRange = dateSalesRange(todayCalendarDate, todayCalendarDate);
 
 for (const [button, dialog] of [
   [openStockEntryButton, stockEntryDialog],
@@ -337,20 +345,53 @@ openFinanceButton.addEventListener('click', () => {
   financeFilterRows.replaceChildren();
   financeFilterResult.textContent = '';
   financeFilterTotal.textContent = '';
-  void loadFinancePeriod('day');
+  financeRangeForm.hidden = true;
+  financeFilterButton.setAttribute('aria-expanded', 'false');
+  financeStartInput.value = todayCalendarDate;
+  financeEndInput.value = todayCalendarDate;
+  financeStartPicker.value = todayValue;
+  financeEndPicker.value = todayValue;
+  activeFinanceRange = dateSalesRange(todayCalendarDate, todayCalendarDate);
+  void loadFinance();
   financeDialog.showModal();
 });
 
-for (const [button, period] of [
-  [financeDayButton, 'day'],
-  [financeWeekButton, 'week'],
-  [financeMonthButton, 'month'],
-  [financeYearButton, 'year']
+financeFilterButton.addEventListener('click', () => {
+  const isOpening = financeRangeForm.hidden;
+  financeRangeForm.hidden = !isOpening;
+  financeFilterButton.setAttribute('aria-expanded', String(isOpening));
+  if (isOpening) financeStartInput.focus();
+});
+
+for (const [textInput, datePicker] of [
+  [financeStartInput, financeStartPicker],
+  [financeEndInput, financeEndPicker]
 ]) {
-  button.addEventListener('click', () => {
-    void loadFinancePeriod(period);
+  textInput.addEventListener('input', () => {
+    const date = parseDateInput(textInput.value);
+    datePicker.value = date ? toDateInputValue(date) : '';
+  });
+  datePicker.addEventListener('change', () => {
+    const [year, month, day] = datePicker.value.split('-').map(Number);
+    textInput.value = year && month && day
+      ? formatCalendarDate(new Date(year, month - 1, day))
+      : '';
   });
 }
+
+financeRangeForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const range = dateSalesRange(financeStartInput.value, financeEndInput.value);
+  if (!range) {
+    showMessage(financeMessage, 'Choisissez des dates valides et vérifiez que la date de début ne dépasse pas la date de fin.', true);
+    return;
+  }
+  activeFinanceRange = range;
+  if (await loadFinance(range)) {
+    financeRangeForm.hidden = true;
+    financeFilterButton.setAttribute('aria-expanded', 'false');
+  }
+});
 
 financeOptionsButton.addEventListener('click', () => {
   financeAdvanced.hidden = !financeAdvanced.hidden;
@@ -2492,50 +2533,70 @@ function financeDateBounds(period) {
   return { start: start.toISOString(), end: end.toISOString() };
 }
 
-async function loadFinancePeriod(period) {
-  const todayBounds = financeDateBounds('day');
-  const yearStart = new Date(Date.UTC(new Date(todayBounds.start).getUTCFullYear(), 0, 1, 0, 0, 0)).toISOString();
-  const todayEnd = todayBounds.end;
+let financeLoadRequestId = 0;
+
+async function loadFinance(financeRange = activeFinanceRange) {
+  if (!financeRange) return false;
+  const requestId = ++financeLoadRequestId;
+  const salesRange = financeRange;
+  const salesCompany = companyKey;
+  const pageSize = 1000;
+  const sales = [];
   showMessage(financeMessage, 'Chargement des ventes…');
-  const { data, error } = await supabase
-    .from('sales')
-    .select('id, company, item_name, quantity, unit_price, total_amount, currency, sold_at, sold_by_name')
-    .eq('company', companyKey)
-    .is('voided_at', null)
-    .gte('sold_at', yearStart)
-    .lte('sold_at', todayEnd)
-    .order('sold_at', { ascending: false });
-  if (error) {
-    showMessage(financeMessage, salesManagementErrorMessage(error), true);
-    return;
+
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from('sales')
+      .select('id, company, item_name, quantity, unit_price, total_amount, currency, sold_at, sold_by_name, sale_batch_id, batch_position')
+      .eq('company', salesCompany)
+      .is('voided_at', null)
+      .is('invoice_archived_at', null)
+      .gte('sold_at', salesRange.start)
+      .lt('sold_at', salesRange.end)
+      .order('sold_at', { ascending: false })
+      .order('sale_batch_id', { ascending: false })
+      .order('batch_position', { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (requestId !== financeLoadRequestId) return false;
+    if (error) {
+      showMessage(financeMessage, salesManagementErrorMessage(error), true);
+      return false;
+    }
+
+    sales.push(...(data || []));
+    if (!data || data.length < pageSize) break;
   }
-  currentFinanceSales = data || [];
-  const bounds = {
-    day: financeDateBounds('day'),
-    week: financeDateBounds('week'),
-    month: financeDateBounds('month'),
-    year: financeDateBounds('year')
-  };
-  const totalFor = (b) => currentFinanceSales.filter((sale) => {
+
+  currentFinanceSales = sales;
+  const todayBounds = financeDateBounds('day');
+  const weekBounds = financeDateBounds('week');
+  const monthBounds = financeDateBounds('month');
+  const yearBounds = financeDateBounds('year');
+
+  const totalForBounds = (b) => sales.filter((sale) => {
     const saleDate = new Date(sale.sold_at);
-    return saleDate >= new Date(b.start) && saleDate <= new Date(b.end);
-  }).reduce((sum, sale) => sum + Number(sale.total_amount || 0), 0);
-  financeDayTotal.textContent = formatMoney(totalFor(bounds.day), 'CDF');
-  financeWeekTotal.textContent = formatMoney(totalFor(bounds.week), 'CDF');
-  financeMonthTotal.textContent = formatMoney(totalFor(bounds.month), 'CDF');
-  financeYearTotal.textContent = formatMoney(totalFor(bounds.year), 'CDF');
-  const periodBounds = bounds[period];
-  const periodSales = currentFinanceSales.filter((sale) => {
-    const saleDate = new Date(sale.sold_at);
-    return saleDate >= new Date(periodBounds.start) && saleDate <= new Date(periodBounds.end);
+    return saleDate >= new Date(b.start) && saleDate < new Date(b.end);
   });
-  renderFinanceRows(periodSales);
+
+  financeDayTotal.textContent = formatCurrencyTotals(totalForBounds(todayBounds), s => s.total_amount, s => s.currency);
+  financeWeekTotal.textContent = formatCurrencyTotals(totalForBounds(weekBounds), s => s.total_amount, s => s.currency);
+  financeMonthTotal.textContent = formatCurrencyTotals(totalForBounds(monthBounds), s => s.total_amount, s => s.currency);
+  financeYearTotal.textContent = formatCurrencyTotals(totalForBounds(yearBounds), s => s.total_amount, s => s.currency);
+
+  renderFinanceRows(sales, salesRange);
   showMessage(financeMessage, '');
+  return true;
 }
 
-function renderFinanceRows(sales) {
+function renderFinanceRows(sales, salesRange) {
   financeRows.replaceChildren();
   financeEmptyState.hidden = sales.length > 0;
+  financePeriodLabel.textContent = salesRange.label;
+  financePeriodTotal.textContent = formatCurrencyTotals(
+    sales,
+    (sale) => sale.total_amount,
+    (sale) => sale.currency
+  );
   for (const sale of sales) {
     const row = document.createElement('tr');
     addCell(row, formatSaleDateTime(sale.sold_at));
