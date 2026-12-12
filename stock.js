@@ -2131,6 +2131,7 @@ function renderSaleEstimate() {
   const saleCurrency = saleCurrencyControl.getCurrency();
   const unitPrice = Number(saleUnitPriceInput.value);
   const quantity = Math.max(0, Number(saleQuantityInput.value) || 0);
+  const saleReferenceUnitPrice = Number((document.querySelector('#sale-reference-unit-price')?.textContent || '0').replace(/\s*(CDF|USD)/gi, '').replace(/\s/g, '').replace(',', '.')) || 0;
   saleReferenceUnitPrice.textContent = formatMoney(referenceUnitPrice, saleCurrency);
   saleTotal.textContent = formatMoney(Number.isFinite(unitPrice) ? unitPrice * quantity : 0, saleCurrency);
   saleAddButton.disabled = !profile || !saleProductInput.value.trim();
