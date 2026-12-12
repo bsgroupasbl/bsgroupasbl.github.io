@@ -363,7 +363,7 @@
           <div><p class="eyebrow">Ravitaillement</p><h2 id="restock-title">Produits en alerte de stock</h2></div>
           <div class="stock-list-actions">
             <button class="primary-button" id="restock-add-custom-button" type="button">Ajouter un produit <span aria-hidden="true">+</span></button>
-            <button class="primary-button" id="restock-print-button" type="button">Imprimer la sélection <span aria-hidden="true">🖨</span></button>
+            <button class="primary-button" id="restock-print-button" type="button">Imprimer et valider la sélection <span aria-hidden="true">🖨</span></button>
             <button class="quiet-button" id="restock-history-button" type="button">Historique de ravitaillement <span aria-hidden="true">→</span></button>
           </div>
         </div>
@@ -389,11 +389,24 @@
         <p class="app-message" id="restock-history-message" role="status" aria-live="polite"></p>
         <div class="table-scroll">
           <table>
-            <thead><tr><th>Date</th><th>Entreprise</th><th>Article</th><th>Quantité</th><th>Édité par</th></tr></thead>
+            <thead><tr><th>Date</th><th>Entreprise</th><th>Article</th><th>Quantité</th><th>Validé par</th></tr></thead>
             <tbody id="restock-history-rows"></tbody>
           </table>
         </div>
         <p class="empty-state" id="restock-history-empty" hidden>Aucun ravitaillement enregistré pour cette date.</p>
+      </section>
+      </dialog>
+
+      <dialog class="workspace-dialog" id="restock-print-dialog" aria-labelledby="restock-print-title">
+      <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer cette fenêtre">Fermer <span aria-hidden="true">×</span></button>
+      <section class="restock-print-panel" aria-labelledby="restock-print-title">
+        <div class="stock-list-heading">
+          <div><p class="eyebrow">Ravitaillement</p><h2 id="restock-print-title">Bon de ravitaillement</h2></div>
+        </div>
+        <div id="restock-print-content"></div>
+        <div class="form-actions">
+          <button class="primary-button" id="restock-print-confirm-button" type="button">Imprimer <span aria-hidden="true">🖨</span></button>
+        </div>
       </section>
       </dialog>
 
@@ -429,11 +442,8 @@
           </form>
           <p class="sales-period-summary"><span id="finance-period-label">Ventes du jour</span><strong id="finance-period-total">0 CDF</strong></p>
         </div>
-        <div class="finance-totals">
-          <p><strong>Total du jour :</strong> <span id="finance-day-total">0 CDF</span></p>
-          <p><strong>Total de la semaine :</strong> <span id="finance-week-total">0 CDF</span></p>
-          <p><strong>Total du mois :</strong> <span id="finance-month-total">0 CDF</span></p>
-          <p><strong>Total de l'année :</strong> <span id="finance-year-total">0 CDF</span></p>
+        <div class="finance-options">
+          <button class="primary-button" id="finance-options-button" type="button">Autres options</button>
         </div>
         <div class="table-scroll">
           <table>
@@ -442,11 +452,16 @@
           </table>
         </div>
         <p class="empty-state" id="finance-empty-state">Aucune vente enregistrée pour cette période.</p>
-        <div class="finance-options">
-          <button class="primary-button" id="finance-options-button" type="button">Autres options</button>
+      </section>
+      </dialog>
+
+      <dialog class="workspace-dialog" id="finance-advanced-dialog" aria-labelledby="finance-advanced-title">
+      <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer cette fenêtre">Fermer <span aria-hidden="true">×</span></button>
+      <section class="finance-advanced-panel" aria-labelledby="finance-advanced-title">
+        <div class="stock-list-heading">
+          <div><p class="eyebrow">Autres options</p><h2 id="finance-advanced-title">Filtrer les ventes</h2></div>
         </div>
-        <div id="finance-advanced" hidden>
-          <div class="finance-filter-grid">
+        <div class="finance-filter-grid">
             <label for="finance-seller">Vendeur
               <input id="finance-seller" type="text" placeholder="Nom de la personne qui a vendu">
             </label>
@@ -466,7 +481,6 @@
             </table>
           </div>
           <p id="finance-filter-total"></p>
-        </div>
       </section>
       </dialog>
 

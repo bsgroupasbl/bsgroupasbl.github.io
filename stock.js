@@ -215,12 +215,8 @@ const financeRangeForm = document.querySelector('#finance-range-form');
 const financeFilterButton = document.querySelector('#finance-filter-button');
 const financePeriodLabel = document.querySelector('#finance-period-label');
 const financePeriodTotal = document.querySelector('#finance-period-total');
-const financeDayTotal = document.querySelector('#finance-day-total');
-const financeWeekTotal = document.querySelector('#finance-week-total');
-const financeMonthTotal = document.querySelector('#finance-month-total');
-const financeYearTotal = document.querySelector('#finance-year-total');
 const financeOptionsButton = document.querySelector('#finance-options-button');
-const financeAdvanced = document.querySelector('#finance-advanced');
+const financeAdvancedDialog = document.querySelector('#finance-advanced-dialog');
 const financeSellerInput = document.querySelector('#finance-seller');
 const financeProductInput = document.querySelector('#finance-product');
 const financeResetButton = document.querySelector('#finance-reset-button');
@@ -259,6 +255,9 @@ const restockHistoryDate = document.querySelector('#restock-history-date');
 const restockHistoryRows = document.querySelector('#restock-history-rows');
 const restockHistoryEmpty = document.querySelector('#restock-history-empty');
 const restockHistoryMessage = document.querySelector('#restock-history-message');
+const restockPrintDialog = document.querySelector('#restock-print-dialog');
+const restockPrintContent = document.querySelector('#restock-print-content');
+const restockPrintConfirmButton = document.querySelector('#restock-print-confirm-button');
 const deleteReasonForm = document.querySelector('#delete-reason-form');
 const deleteReasonTitle = document.querySelector('#delete-reason-title');
 const deleteReasonItemName = document.querySelector('#delete-reason-item-name');
@@ -404,7 +403,6 @@ openRestockButton.addEventListener('click', () => {
 
 openFinanceButton.addEventListener('click', () => {
   if (!profile || profile.role !== 'admin') return;
-  financeAdvanced.hidden = true;
   financeSellerInput.value = '';
   financeProductInput.value = '';
   financeFilterRows.replaceChildren();
@@ -459,7 +457,7 @@ financeRangeForm.addEventListener('submit', async (event) => {
 });
 
 financeOptionsButton.addEventListener('click', () => {
-  financeAdvanced.hidden = !financeAdvanced.hidden;
+  financeAdvancedDialog.showModal();
 });
 
 financeResetButton.addEventListener('click', () => {
@@ -521,7 +519,8 @@ restockHistoryDate.addEventListener('change', () => {
   restockHistoryEmpty.hidden = true;
   for (const item of filtered) {
     const row = document.createElement('tr');
-    addCell(row, item.date);
+    const displayDate = /^\d{4}-\d{2}-\d{2}$/.test(item.date) ? formatDateOnly(item.date) : item.date;
+    addCell(row, item.time ? `${displayDate} à ${item.time}` : displayDate);
     addCell(row, item.company);
     addCell(row, item.article);
     addCell(row, item.quantity);
@@ -2599,13 +2598,14 @@ function printRestockSelection() {
   const now = new Date();
   const dateStr = now.toLocaleDateString('fr-FR', { timeZone: 'Africa/Lubumbashi', day: '2-digit', month: '2-digit', year: 'numeric' });
   const timeStr = now.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Lubumbashi', hour: '2-digit', minute: '2-digit' });
+  const dateISO = now.toLocaleDateString('en-CA', { timeZone: 'Africa/Lubumbashi' });
   let printContent = '<div style="text-align:center;margin-bottom:20px">';
   printContent += `<img src="${logoUrl}" alt="BS GROUP" style="max-height:80px;margin-bottom:10px">`;
   printContent += '<h2 style="margin:5px 0">Bon de ravitaillement</h2>';
   printContent += '</div>';
   printContent += `<p><strong>Entreprise :</strong> ${escapeHtml(company.name)}</p>`;
   printContent += `<p><strong>Date :</strong> ${dateStr} à ${timeStr}</p>`;
-  printContent += `<p><strong>Édité par :</strong> ${escapeHtml(userName)}</p>`;
+  printContent += `<p><strong>Validé par :</strong> ${escapeHtml(userName)}</p>`;
   printContent += '<table border="1" cellpadding="5" cellspacing="0" style="border-collapse:collapse;width:100%;margin-top:15px">';
   printContent += '<thead><tr><th>Article</th><th>Référence / Lot</th><th>Stock actuel</th><th>Seuil</th><th>Qté à ravitailler</th></tr></thead><tbody>';
   selectedRows.forEach((checkbox) => {
@@ -2619,11 +2619,6 @@ function printRestockSelection() {
     printContent += `<tr><td>${escapeHtml(name)}</td><td>${escapeHtml(ref)}</td><td>${escapeHtml(stock)}</td><td>${escapeHtml(threshold)}</td><td>${escapeHtml(qty)}</td></tr>`;
   });
   printContent += '</tbody></table>';
-  const printWindow = window.open('', '_blank');
-  printWindow.document.write(`<!DOCTYPE html><html><head><title>Bon de ravitaillement</title><style>body{font-family:sans-serif;padding:20px}table{width:100%}th,td{border:1px solid #ddd;padding:8px}th{background:#f5f5f5}img{max-height:80px}</style></head><body>${printContent}</body></html>`);
-  printWindow.document.close();
-  printWindow.focus();
-  printWindow.print();
 
   const history = JSON.parse(localStorage.getItem('bs_restock_history') || '[]');
   selectedRows.forEach((checkbox) => {
@@ -2631,7 +2626,8 @@ function printRestockSelection() {
     const qtyInput = row.querySelector('input[data-restock-qty]');
     const name = row.dataset.custom ? row.querySelector('input[type="text"]').value : row.querySelectorAll('td')[1].textContent;
     history.push({
-      date: dateStr,
+      date: dateISO,
+      time: timeStr,
       company: company.name,
       article: name,
       quantity: qtyInput ? qtyInput.value : '',
@@ -2639,7 +2635,18 @@ function printRestockSelection() {
     });
   });
   localStorage.setItem('bs_restock_history', JSON.stringify(history));
+
+  restockPrintContent.innerHTML = printContent;
+  restockPrintDialog.showModal();
 }
+
+restockPrintConfirmButton.addEventListener('click', () => {
+  const closePrintDialog = () => {
+    if (restockPrintDialog.open) restockPrintDialog.close();
+  };
+  window.addEventListener('afterprint', closePrintDialog, { once: true });
+  window.print();
+});
 
 let currentFinanceSales = [];
 
@@ -2706,21 +2713,6 @@ async function loadFinance(financeRange = activeFinanceRange) {
   }
 
   currentFinanceSales = sales;
-  const todayBounds = financeDateBounds('day');
-  const weekBounds = financeDateBounds('week');
-  const monthBounds = financeDateBounds('month');
-  const yearBounds = financeDateBounds('year');
-
-  const totalForBounds = (b) => sales.filter((sale) => {
-    const saleDate = new Date(sale.sold_at);
-    return saleDate >= new Date(b.start) && saleDate < new Date(b.end);
-  });
-
-  financeDayTotal.textContent = formatCurrencyTotals(totalForBounds(todayBounds), s => s.total_amount, s => s.currency);
-  financeWeekTotal.textContent = formatCurrencyTotals(totalForBounds(weekBounds), s => s.total_amount, s => s.currency);
-  financeMonthTotal.textContent = formatCurrencyTotals(totalForBounds(monthBounds), s => s.total_amount, s => s.currency);
-  financeYearTotal.textContent = formatCurrencyTotals(totalForBounds(yearBounds), s => s.total_amount, s => s.currency);
-
   renderFinanceRows(sales, salesRange);
   showMessage(financeMessage, '');
   return true;
@@ -2774,8 +2766,10 @@ async function runFinanceFilter(seller, product) {
     totalQty += Number(sale.quantity) || 0;
     totalAmount += Number(sale.total_amount || 0);
   }
-  financeFilterResult.textContent = `${filtered.length} vente(s) trouvée(s).`;
-  financeFilterTotal.textContent = `Quantité totale : ${totalQty} · Montant total : ${formatMoney(totalAmount, 'CDF')}`;
+  financeFilterResult.textContent = product
+    ? `« ${product} » vendu ${filtered.length} fois.`
+    : `${filtered.length} vente(s) trouvée(s).`;
+  financeFilterTotal.textContent = `Quantité totale : ${totalQty} · Nombre de ventes : ${filtered.length} · Montant total : ${formatMoney(totalAmount, 'CDF')}`;
 }
 
 function escapeHtml(text) {

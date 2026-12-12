@@ -335,3 +335,13 @@ td:first-child { font-weight: bold; }
 .restock-panel .stock-list-actions { flex-wrap: wrap; gap: 10px; align-items: flex-start; }
 .restock-panel .stock-list-actions .quiet-button { white-space: normal; min-width: auto; }
 .restock-panel .stock-list-actions button { min-width: 130px; }
+
+@media print {
+  body * { visibility: hidden; }
+  #restock-print-content, #restock-print-content * { visibility: visible; }
+  #restock-print-content { font-family: sans-serif; left: 0; padding: 20px; position: absolute; top: 0; width: 100%; }
+  #restock-print-content table { border-collapse: collapse; width: 100%; }
+  #restock-print-content th, #restock-print-content td { border: 1px solid #ddd; padding: 8px; }
+  #restock-print-content th { background: #f5f5f5; }
+  #restock-print-content img { max-height: 80px; }
+}
