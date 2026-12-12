@@ -258,6 +258,18 @@ const restockHistoryMessage = document.querySelector('#restock-history-message')
 const restockPrintDialog = document.querySelector('#restock-print-dialog');
 const restockPrintContent = document.querySelector('#restock-print-content');
 const restockPrintConfirmButton = document.querySelector('#restock-print-confirm-button');
+const openCreditSalesButton = document.querySelector('#open-credit-sales-button');
+const creditSalesDialog = document.querySelector('#credit-sales-dialog');
+const creditSalesRows = document.querySelector('#credit-sales-rows');
+const creditSalesEmpty = document.querySelector('#credit-sales-empty');
+const creditSalesTotal = document.querySelector('#credit-sales-total');
+const creditSalesMessage = document.querySelector('#credit-sales-message');
+const creditSaleDialog = document.querySelector('#credit-sale-dialog');
+const creditSaleForm = document.querySelector('#credit-sale-form');
+const creditSaleMessage = document.querySelector('#credit-sale-message');
+const creditSaleProductSummary = document.querySelector('#credit-sale-product-summary');
+const creditClientNameInput = document.querySelector('#credit-client-name');
+const creditClientPhoneInput = document.querySelector('#credit-client-phone');
 const deleteReasonForm = document.querySelector('#delete-reason-form');
 const deleteReasonTitle = document.querySelector('#delete-reason-title');
 const deleteReasonItemName = document.querySelector('#delete-reason-item-name');
@@ -292,6 +304,23 @@ let lastActivityAt = 0;
 let lastIdleTimerResetAt = 0;
 let editingProductId = null;
 let saleCart = [];
+let editingCartIndex = null;
+let creditCartIndex = null;
+const CREDIT_SALES_STORAGE_KEY = 'bs_credit_sales';
+
+function loadCreditSales() {
+  try {
+    return JSON.parse(localStorage.getItem(CREDIT_SALES_STORAGE_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveCreditSales() {
+  localStorage.setItem(CREDIT_SALES_STORAGE_KEY, JSON.stringify(creditSales));
+}
+
+let creditSales = loadCreditSales();
 let currentSales = [];
 let currentInvoices = [];
 let pendingRemoval = null;
@@ -958,24 +987,108 @@ saleForm.addEventListener('submit', (event) => {
 saleAddButton.addEventListener('click', addSaleCartItem);
 saleInjectStockButton.addEventListener('click', injectSaleProductToStock);
 saleCartRows.addEventListener('click', (event) => {
-  const button = event.target.closest('button[data-action="remove-sale"]');
+  const button = event.target.closest('button[data-action]');
   if (!button) return;
-  saleCart.splice(Number(button.dataset.id), 1);
-  renderSaleCart();
-  showMessage(saleMessage, '');
+  const index = Number(button.dataset.id);
+  const action = button.dataset.action;
+  if (action === 'remove-sale') {
+    saleCart.splice(index, 1);
+    if (editingCartIndex === index) editingCartIndex = null;
+    renderSaleCart();
+    showMessage(saleMessage, '');
+  } else if (action === 'edit-sale-cart') {
+    editingCartIndex = index;
+    renderSaleCart();
+    saleCartRows.querySelector(`input[data-cart-qty="${index}"]`)?.focus();
+  } else if (action === 'cancel-sale-cart') {
+    editingCartIndex = null;
+    renderSaleCart();
+  } else if (action === 'save-sale-cart') {
+    const qtyInput = saleCartRows.querySelector(`input[data-cart-qty="${index}"]`);
+    const priceInput = saleCartRows.querySelector(`input[data-cart-price="${index}"]`);
+    const quantity = Number(qtyInput?.value);
+    const unitPrice = Number(priceInput?.value);
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      showMessage(saleMessage, 'La quantité doit être un nombre entier supérieur à zéro.', true);
+      qtyInput?.focus();
+      return;
+    }
+    if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+      showMessage(saleMessage, 'Le prix unitaire doit être un nombre positif ou zéro.', true);
+      priceInput?.focus();
+      return;
+    }
+    saleCart[index].quantity = quantity;
+    saleCart[index].unitPrice = unitPrice;
+    editingCartIndex = null;
+    renderSaleCart();
+    showMessage(saleMessage, `« ${saleCart[index].name} » mis à jour.`);
+  } else if (action === 'credit-sale-cart') {
+    creditCartIndex = index;
+    const item = saleCart[index];
+    creditSaleProductSummary.textContent = `${item.name} · ${item.quantity} ${item.unit} · ${formatMoney(item.unitPrice * item.quantity, item.currency)}`;
+    creditSaleForm.reset();
+    showMessage(creditSaleMessage, '');
+    creditSaleDialog.showModal();
+    creditClientNameInput.focus();
+  }
 });
-saleSubmitButton.addEventListener('click', async () => {
-  if (saleCart.length === 0) {
-    showMessage(saleMessage, 'Ajoutez au moins un produit à la vente.', true);
+
+creditSaleForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const item = saleCart[creditCartIndex];
+  if (!item) return;
+  const clientName = creditClientNameInput.value.trim();
+  if (!clientName) {
+    showMessage(creditSaleMessage, 'Le nom du client est obligatoire.', true);
+    creditClientNameInput.focus();
     return;
   }
-
-  const saleItems = saleCart.map((item) => ({
-    inventory_id: item.inventoryId,
+  const clientPhone = creditClientPhoneInput.value.trim();
+  const now = new Date();
+  const userName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Utilisateur';
+  creditSales.push({
+    date: now.toLocaleDateString('en-CA', { timeZone: 'Africa/Lubumbashi' }),
+    time: now.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Lubumbashi', hour: '2-digit', minute: '2-digit' }),
+    client: clientName,
+    phone: clientPhone,
+    article: item.name,
     quantity: item.quantity,
-    unit_price: item.unitPrice,
-    currency: item.currency
-  }));
+    unitPrice: item.unitPrice,
+    total: item.quantity * item.unitPrice,
+    currency: item.currency,
+    user: userName
+  });
+  saveCreditSales();
+  item.credit = true;
+  item.clientName = clientName;
+  item.clientPhone = clientPhone;
+  if (editingCartIndex === creditCartIndex) editingCartIndex = null;
+  creditCartIndex = null;
+  creditSaleDialog.close();
+  renderSaleCart();
+  showMessage(saleMessage, `« ${item.name} » validé à crédit pour ${clientName}.`);
+});
+
+openCreditSalesButton.addEventListener('click', () => {
+  if (!profile) return;
+  renderCreditSales();
+  showMessage(creditSalesMessage, '');
+  creditSalesDialog.showModal();
+});
+saleSubmitButton.addEventListener('click', async () => {
+  const saleItems = saleCart
+    .filter((item) => !item.credit)
+    .map((item) => ({
+      inventory_id: item.inventoryId,
+      quantity: item.quantity,
+      unit_price: item.unitPrice,
+      currency: item.currency
+    }));
+  if (saleItems.length === 0) {
+    showMessage(saleMessage, 'Ajoutez au moins un produit à valider en vente normale (les produits validés à crédit sont déjà enregistrés).', true);
+    return;
+  }
 
   saleAddButton.disabled = true;
   saleSubmitButton.disabled = true;
@@ -2331,27 +2444,107 @@ function normalizeProductName(value) {
 function renderSaleCart() {
   saleCartSection.hidden = saleCart.length === 0;
   saleCartRows.replaceChildren();
-  saleSubmitButton.disabled = saleCart.length === 0 || !profile;
+  const normalItems = saleCart.filter((item) => !item.credit);
+  saleSubmitButton.disabled = normalItems.length === 0 || !profile;
   let total = 0;
 
   saleCart.forEach((item, index) => {
     const row = document.createElement('tr');
-    addCell(row, item.name);
-    addCell(row, `${item.quantity} ${item.unit}`);
-    addCell(row, formatMoney(item.unitPrice, item.currency));
+    const isEditing = editingCartIndex === index;
     const lineTotal = item.quantity * item.unitPrice;
-    total += lineTotal;
+    if (!item.credit) total += lineTotal;
+
+    addCell(row, item.name);
+
+    const quantityCell = document.createElement('td');
+    if (isEditing) {
+      const qtyInput = document.createElement('input');
+      qtyInput.type = 'number';
+      qtyInput.min = '1';
+      qtyInput.step = '1';
+      qtyInput.value = item.quantity;
+      qtyInput.dataset.cartQty = String(index);
+      qtyInput.style.width = '80px';
+      quantityCell.append(qtyInput, ` ${item.unit}`);
+    } else {
+      quantityCell.textContent = `${item.quantity} ${item.unit}`;
+    }
+    row.append(quantityCell);
+
+    const priceCell = document.createElement('td');
+    if (isEditing) {
+      const priceInput = document.createElement('input');
+      priceInput.type = 'number';
+      priceInput.min = '0';
+      priceInput.step = 'any';
+      priceInput.value = item.unitPrice;
+      priceInput.dataset.cartPrice = String(index);
+      priceInput.style.width = '110px';
+      priceCell.append(priceInput, ` ${item.currency}`);
+    } else {
+      priceCell.textContent = formatMoney(item.unitPrice, item.currency);
+    }
+    row.append(priceCell);
+
     addCell(row, formatMoney(lineTotal, item.currency));
+
     const actionCell = document.createElement('td');
-    actionCell.append(createActionButton('Retirer', 'remove-sale', String(index), `Retirer ${item.name} de la vente`));
+    if (item.credit) {
+      const badge = document.createElement('span');
+      badge.className = 'credit-sale-badge';
+      badge.textContent = `✓ Validé à crédit${item.clientName ? ` — ${item.clientName}` : ''}`;
+      actionCell.append(badge);
+    } else if (isEditing) {
+      const actions = document.createElement('div');
+      actions.className = 'row-actions';
+      actions.append(
+        createActionButton('Enregistrer', 'save-sale-cart', String(index), `Enregistrer les modifications de ${item.name}`),
+        createActionButton('Annuler', 'cancel-sale-cart', String(index), `Annuler les modifications de ${item.name}`)
+      );
+      actionCell.append(actions);
+    } else {
+      const actions = document.createElement('div');
+      actions.className = 'row-actions';
+      const editButton = createActionButton('Modifier', 'edit-sale-cart', String(index), `Modifier ${item.name}`);
+      editButton.classList.add('cart-hover-button');
+      const creditButton = createActionButton('Valider à crédit', 'credit-sale-cart', String(index), `Valider ${item.name} à crédit`);
+      creditButton.classList.add('cart-hover-button');
+      const removeButton = createActionButton('Retirer', 'remove-sale', String(index), `Retirer ${item.name} de la vente`);
+      removeButton.classList.add('cart-hover-button');
+      actions.append(editButton, creditButton, removeButton);
+      actionCell.append(actions);
+    }
     row.append(actionCell);
     saleCartRows.append(row);
   });
-  saleCartTotal.textContent = formatMoney(total, saleCart[0]?.currency || 'CDF');
+  saleCartTotal.textContent = formatMoney(total, saleCart.find((item) => !item.credit)?.currency || saleCart[0]?.currency || 'CDF');
+}
+
+function renderCreditSales() {
+  creditSalesRows.replaceChildren();
+  creditSalesEmpty.hidden = creditSales.length > 0;
+  for (const sale of creditSales) {
+    const row = document.createElement('tr');
+    const displayDate = /^\d{4}-\d{2}-\d{2}$/.test(sale.date) ? formatDateOnly(sale.date) : sale.date;
+    addCell(row, sale.time ? `${displayDate} à ${sale.time}` : displayDate);
+    addCell(row, sale.client || '—');
+    addCell(row, sale.phone || '—');
+    addCell(row, sale.article);
+    addCell(row, String(sale.quantity));
+    addCell(row, formatMoney(sale.unitPrice, sale.currency));
+    addCell(row, formatMoney(sale.total, sale.currency));
+    addCell(row, sale.user || '—');
+    creditSalesRows.append(row);
+  }
+  creditSalesTotal.textContent = creditSales.length
+    ? `Total des ventes à crédit : ${formatCurrencyTotals(creditSales, (s) => s.total, (s) => s.currency)}`
+    : '';
 }
 
 function clearSaleCart() {
   saleCart = [];
+  editingCartIndex = null;
+  creditCartIndex = null;
   renderSaleCart();
 }
 

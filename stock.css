@@ -336,6 +336,14 @@ td:first-child { font-weight: bold; }
 .restock-panel .stock-list-actions .quiet-button { white-space: normal; min-width: auto; }
 .restock-panel .stock-list-actions button { min-width: 130px; }
 
+.sale-cart .cart-hover-button { opacity: 0; transition: opacity 140ms ease; }
+.sale-cart tbody tr:hover .cart-hover-button,
+.sale-cart .cart-hover-button:focus-visible { opacity: 1; }
+@media (hover: none) {
+  .sale-cart .cart-hover-button { opacity: 1; }
+}
+.credit-sale-badge { color: #1a7f4b; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+
 @media print {
   body * { visibility: hidden; }
   #restock-print-content, #restock-print-content * { visibility: visible; }
