@@ -76,6 +76,10 @@ const salesRows = document.querySelector('#sales-rows');
 const salesEmptyState = document.querySelector('#sales-empty-state');
 const saleProductInput = document.querySelector('#sale-product');
 const saleProductSuggestions = document.querySelector('#sale-product-suggestions');
+const productNameSuggestions = document.querySelector('#product-name-suggestions');
+const stockSearchSuggestions = document.querySelector('#stock-search-suggestions');
+const financeProductSuggestions = document.querySelector('#finance-product-suggestions');
+const restockProductSuggestions = document.querySelector('#restock-product-suggestions');
 const saleQuantityInput = document.querySelector('#sale-quantity');
 const pendingSalesBanner = document.querySelector('#pending-sales-banner');
 const PENDING_SALES_STORAGE_KEY = 'bs_pending_sales';
@@ -932,6 +936,7 @@ productForm.addEventListener('submit', async (event) => {
 });
 
 saleProductInput.addEventListener('input', () => {
+  refreshProductSuggestions(saleProductInput, saleProductSuggestions, { inStockOnly: true });
   saleInjectStockButton.hidden = true;
   if (pendingSaleStockIntake && normalizeProductName(saleProductInput.value) !== normalizeProductName(pendingSaleStockIntake.name)) {
     clearPendingSaleStockIntake();
@@ -1090,6 +1095,18 @@ invoiceManagementRows.addEventListener('click', (event) => {
 });
 
 searchInput.addEventListener('input', renderProducts);
+
+searchInput.addEventListener('input', () => {
+  refreshProductSuggestions(searchInput, stockSearchSuggestions);
+});
+
+productNameInput.addEventListener('input', () => {
+  refreshProductSuggestions(productNameInput, productNameSuggestions);
+});
+
+financeProductInput.addEventListener('input', () => {
+  refreshProductSuggestions(financeProductInput, financeProductSuggestions);
+});
 
 stockRows.addEventListener('click', async (event) => {
   if (profile.role === 'viewer') return;
@@ -2102,14 +2119,32 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
   window.setTimeout(removeInvoice, 60000);
 }
 
-function populateSaleProducts() {
-  saleProductSuggestions.replaceChildren();
-  for (const product of products.filter((item) => Number(item.quantity) > 0)) {
+function refreshProductSuggestions(inputEl, datalistEl, { inStockOnly = false } = {}) {
+  if (!inputEl || !datalistEl) return;
+  const query = normalizeProductName(inputEl.value);
+  datalistEl.replaceChildren();
+  if (!query) return;
+  const startsWith = [];
+  const contains = [];
+  for (const product of products) {
+    if (inStockOnly && Number(product.quantity) <= 0) continue;
+    const name = normalizeProductName(product.name);
+    if (name.startsWith(query)) startsWith.push(product);
+    else if (name.includes(query)) contains.push(product);
+  }
+  const byName = (a, b) => String(a.name).localeCompare(String(b.name), 'fr');
+  startsWith.sort(byName);
+  contains.sort(byName);
+  for (const product of [...startsWith, ...contains]) {
     const option = document.createElement('option');
     option.value = product.name;
-    option.label = `${product.quantity} ${product.unit}${product.sku ? ` · ${product.sku}` : ''}`;
-    saleProductSuggestions.append(option);
+    option.label = product.sku ? `${product.sku} · ${product.quantity} ${product.unit}` : `${product.quantity} ${product.unit}`;
+    datalistEl.append(option);
   }
+}
+
+function populateSaleProducts() {
+  refreshProductSuggestions(saleProductInput, saleProductSuggestions, { inStockOnly: true });
   const selectedProduct = findSaleProduct();
   if (selectedProduct && saleUnitPriceInput.value.trim() === '') {
     saleUnitPriceInput.value = String(Number(selectedProduct.unit_price || 0));
@@ -2490,8 +2525,13 @@ function addCustomRestockRow() {
   const nameInput = document.createElement('input');
   nameInput.type = 'text';
   nameInput.placeholder = 'Nom du produit';
+  nameInput.setAttribute('list', 'restock-product-suggestions');
+  nameInput.setAttribute('autocomplete', 'off');
   nameInput.required = true;
   nameInput.style.width = '180px';
+  nameInput.addEventListener('input', () => {
+    refreshProductSuggestions(nameInput, restockProductSuggestions);
+  });
   nameCell.append(nameInput);
   row.append(nameCell);
 

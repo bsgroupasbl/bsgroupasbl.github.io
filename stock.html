@@ -250,7 +250,7 @@
       <form class="product-form" id="product-form">
         <h2 id="product-form-title">Entrée en stock</h2>
         <div class="form-grid">
-          <label>Nom de l’article<input name="name" maxlength="80" required></label>
+          <label>Nom de l’article<input name="name" maxlength="80" list="product-name-suggestions" autocomplete="off" required></label>
           <label>Référence<input name="sku" maxlength="40"></label>
           <label>Quantité entrée<input name="quantity" type="number" min="1" step="1" required></label>
         </div>
@@ -295,7 +295,7 @@
         <div class="stock-list-heading">
           <div><p class="eyebrow">Inventaire</p><h2 id="stock-list-title">Articles en stock</h2></div>
           <div class="stock-list-actions">
-            <label class="search-label">Rechercher<input id="search-input" type="search" placeholder="Nom ou référence"></label>
+            <label class="search-label">Rechercher<input id="search-input" type="search" list="stock-search-suggestions" autocomplete="off" placeholder="Nom ou référence"></label>
           </div>
         </div>
         <div class="table-scroll">
@@ -451,7 +451,7 @@
               <input id="finance-seller" type="text" placeholder="Nom de la personne qui a vendu">
             </label>
             <label for="finance-product">Produit
-              <input id="finance-product" type="text" placeholder="Nom du produit">
+              <input id="finance-product" type="text" list="finance-product-suggestions" autocomplete="off" placeholder="Nom du produit">
             </label>
           </div>
           <div class="form-actions">
@@ -496,6 +496,10 @@
             <div class="sale-total"><span>Total estimé</span><strong id="sale-total">0 CDF</strong></div>
           </div>
           <datalist id="sale-product-suggestions"></datalist>
+          <datalist id="product-name-suggestions"></datalist>
+          <datalist id="stock-search-suggestions"></datalist>
+          <datalist id="finance-product-suggestions"></datalist>
+          <datalist id="restock-product-suggestions"></datalist>
           <div class="sale-form-actions">
             <button class="primary-button" id="sale-add-button" type="button">Ajouter un produit <span aria-hidden="true">+</span></button>
             <button class="quiet-button" id="sale-inject-stock-button" type="button" hidden>Injecter au stock</button>
