@@ -70,9 +70,10 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .workspace-layout { display: grid; grid-template-columns: minmax(0, 1fr); }
 .workspace-content { min-width: 0; }
 .workspace-menu { flex: 0 0 auto; position: relative; }
-.workspace-menu-toggle { align-items: center; background: linear-gradient(145deg, rgba(255, 253, 248, 0.96), rgba(237, 241, 234, 0.86)); border: 1px solid var(--line); border-radius: 5px; color: var(--ink); cursor: pointer; display: flex; font-size: 1.4rem; height: 44px; justify-content: center; line-height: 1; padding: 0; transition: background 160ms ease, border-color 160ms ease, color 160ms ease; width: 44px; }
+.workspace-menu-toggle { align-items: center; background: linear-gradient(145deg, rgba(255, 253, 248, 0.96), rgba(237, 241, 234, 0.86)); border: 1px solid var(--line); border-radius: 5px; color: var(--ink); cursor: pointer; display: flex; font-size: 1.4rem; height: 44px; justify-content: center; line-height: 1; padding: 0; position: relative; transition: background 160ms ease, border-color 160ms ease, color 160ms ease; width: 44px; z-index: 70; }
 .workspace-menu-toggle:hover { background: linear-gradient(145deg, #fffdf8, #f6e8df); border-color: var(--coral); color: var(--coral); }
-.workspace-actions { background: linear-gradient(145deg, rgba(255, 253, 248, 0.98), rgba(233, 239, 232, 0.98)); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 24px 70px rgba(15, 30, 34, 0.24); display: grid; gap: 8px; left: 0; max-width: calc(100vw - 48px); padding: 12px; position: absolute; top: calc(100% + 8px); width: 260px; z-index: 60; }
+.workspace-actions { animation: workspace-actions-in 160ms ease; background: linear-gradient(145deg, rgba(255, 253, 248, 0.98), rgba(233, 239, 232, 0.98)); border-right: 1px solid var(--line); box-shadow: 24px 0 70px rgba(15, 30, 34, 0.24); display: grid; gap: 8px; height: 100dvh; left: 0; overflow-y: auto; padding: 76px 12px 12px; position: fixed; top: 0; width: min(300px, 85vw); z-index: 60; }
+@keyframes workspace-actions-in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
 .workspace-actions .quiet-button { background: linear-gradient(145deg, #fffdf8, #eef2eb); text-align: left; width: 100%; }
 .workspace-dialog { background: linear-gradient(145deg, #fffdf8, #f0f4ee); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 70px rgba(15, 30, 34, 0.24); color: var(--ink); max-height: 88vh; max-width: 1480px; overflow: auto; overscroll-behavior: contain; padding: 20px 30px 30px; width: calc(100% - 32px); }
 .workspace-dialog::backdrop { backdrop-filter: blur(0.6px); background: rgba(15, 30, 34, 0.45); }
@@ -173,7 +174,7 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .sales-range-form label { color: var(--muted); display: grid; font-size: 0.75rem; gap: 5px; width: 180px; }
 .sales-date-field { position: relative; }
 .sales-date-field > input[type="text"] { padding-right: 48px; }
-.sales-date-picker { cursor: pointer; min-height: 42px; opacity: 0; padding: 0; position: absolute; right: 0; top: 0; width: 42px; z-index: 1; }
+.sales-date-picker { cursor: pointer; min-height: 42px; opacity: 0; padding: 0; position: absolute; right: 0; top: 0; width: 56px; z-index: 1; }
 .sales-date-picker-icon { align-items: center; border-left: 1px solid var(--line); color: var(--ink); display: flex; height: 42px; justify-content: center; pointer-events: none; position: absolute; right: 0; top: 0; width: 42px; }
 .sales-date-picker-icon svg { fill: none; height: 17px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 17px; }
 .sales-date-picker:focus-visible + .sales-date-picker-icon { outline: 2px solid var(--coral); outline-offset: 2px; }
@@ -233,7 +234,7 @@ td:first-child { font-weight: bold; }
   .login-panel { margin-top: 8vh; }
   .inventory-panel { padding-top: 30px; }
   .workspace-layout { grid-template-columns: minmax(0, 1fr); }
-  .workspace-actions { width: min(260px, calc(100vw - 80px)); }
+  .workspace-actions { width: min(300px, 85vw); }
   .inventory-heading { align-items: flex-start; flex-direction: column; gap: 18px; }
   .inventory-session-actions { align-items: flex-start; }
   .inventory-heading h1 { font-size: 2.25rem; }

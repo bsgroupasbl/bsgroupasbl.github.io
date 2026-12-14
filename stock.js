@@ -557,6 +557,18 @@ financeFilterButton.addEventListener('click', () => {
   if (isOpening) financeStartInput.focus();
 });
 
+async function applyFinanceRange() {
+  const range = dateSalesRange(financeStartInput.value, financeEndInput.value);
+  if (!range) return false;
+  activeFinanceRange = range;
+  if (await loadFinance(range)) {
+    financeRangeForm.hidden = true;
+    financeFilterButton.setAttribute('aria-expanded', 'false');
+    return true;
+  }
+  return false;
+}
+
 for (const [textInput, datePicker] of [
   [financeStartInput, financeStartPicker],
   [financeEndInput, financeEndPicker]
@@ -564,27 +576,33 @@ for (const [textInput, datePicker] of [
   textInput.addEventListener('input', () => {
     const date = parseDateInput(textInput.value);
     datePicker.value = date ? toDateInputValue(date) : '';
+    void applyFinanceRange();
   });
   datePicker.addEventListener('change', () => {
     const [year, month, day] = datePicker.value.split('-').map(Number);
     textInput.value = year && month && day
       ? formatCalendarDate(new Date(year, month - 1, day))
       : '';
+    void applyFinanceRange();
+  });
+}
+
+for (const field of document.querySelectorAll('.sales-date-field')) {
+  const picker = field.querySelector('.sales-date-picker');
+  field.addEventListener('click', (event) => {
+    const rect = field.getBoundingClientRect();
+    if (event.clientX < rect.right - 56) return;
+    try { picker.showPicker(); } catch { }
   });
 }
 
 financeRangeForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const range = dateSalesRange(financeStartInput.value, financeEndInput.value);
-  if (!range) {
+  if (!dateSalesRange(financeStartInput.value, financeEndInput.value)) {
     showMessage(financeMessage, 'Choisissez des dates valides et vérifiez que la date de début ne dépasse pas la date de fin.', true);
     return;
   }
-  activeFinanceRange = range;
-  if (await loadFinance(range)) {
-    financeRangeForm.hidden = true;
-    financeFilterButton.setAttribute('aria-expanded', 'false');
-  }
+  await applyFinanceRange();
 });
 
 financeOptionsButton.addEventListener('click', () => {
@@ -1233,6 +1251,17 @@ salesFilterButton.addEventListener('click', () => {
   salesFilterButton.setAttribute('aria-expanded', String(isOpening));
   if (isOpening) salesStartInput.focus();
 });
+async function applySalesRange() {
+  const range = dateSalesRange(salesStartInput.value, salesEndInput.value);
+  if (!range) return false;
+  activeSalesRange = range;
+  if (await loadSales()) {
+    salesRangeForm.hidden = true;
+    salesFilterButton.setAttribute('aria-expanded', 'false');
+    return true;
+  }
+  return false;
+}
 for (const [textInput, datePicker] of [
   [salesStartInput, salesStartPicker],
   [salesEndInput, salesEndPicker]
@@ -1240,26 +1269,23 @@ for (const [textInput, datePicker] of [
   textInput.addEventListener('input', () => {
     const date = parseDateInput(textInput.value);
     datePicker.value = date ? toDateInputValue(date) : '';
+    void applySalesRange();
   });
   datePicker.addEventListener('change', () => {
     const [year, month, day] = datePicker.value.split('-').map(Number);
     textInput.value = year && month && day
       ? formatCalendarDate(new Date(year, month - 1, day))
       : '';
+    void applySalesRange();
   });
 }
 salesRangeForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const range = dateSalesRange(salesStartInput.value, salesEndInput.value);
-  if (!range) {
+  if (!dateSalesRange(salesStartInput.value, salesEndInput.value)) {
     showMessage(saleMessage, 'Choisissez des dates valides et vérifiez que la date de début ne dépasse pas la date de fin.', true);
     return;
   }
-  activeSalesRange = range;
-  if (await loadSales()) {
-    salesRangeForm.hidden = true;
-    salesFilterButton.setAttribute('aria-expanded', 'false');
-  }
+  await applySalesRange();
 });
 let previewSummary = null;
 let previewFollowing = false;
