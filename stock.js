@@ -2349,7 +2349,8 @@ function addSaleCartItem() {
   saleQuantityInput.value = '1';
   saleUnitPriceInput.value = '';
   saleCurrencyControl.setCurrency('CDF');
-  saleReferenceUnitPrice.textContent = formatMoney(0, 'CDF');
+  const saleReferenceUnitPriceEl = document.querySelector('#sale-reference-unit-price');
+  if (saleReferenceUnitPriceEl) saleReferenceUnitPriceEl.textContent = formatMoney(0, 'CDF');
   saleInjectStockButton.hidden = true;
   showMessage(saleMessage, `« ${product.name} » ajouté à la vente.`);
   renderSaleEstimate();
@@ -2432,7 +2433,8 @@ function resetSaleForm() {
   saleQuantityInput.value = '1';
   saleUnitPriceInput.value = '';
   saleCurrencyControl.setCurrency('CDF');
-  saleReferenceUnitPrice.textContent = formatMoney(0, 'CDF');
+  const saleReferenceUnitPriceEl = document.querySelector('#sale-reference-unit-price');
+  if (saleReferenceUnitPriceEl) saleReferenceUnitPriceEl.textContent = formatMoney(0, 'CDF');
   saleInjectStockButton.hidden = true;
   renderSaleEstimate();
 }
