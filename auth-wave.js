@@ -16,14 +16,33 @@
     [45, 130, 181]   // ocean blue
   ];
 
+  // Anchor points covering corners, edges, and center
+  const anchors = [
+    [0.12, 0.14], // top-left
+    [0.88, 0.14], // top-right
+    [0.12, 0.86], // bottom-left
+    [0.88, 0.86], // bottom-right
+    [0.50, 0.50], // center
+    [0.50, 0.12], // top-center
+    [0.50, 0.88], // bottom-center
+    [0.10, 0.50], // left-center
+    [0.90, 0.50]  // right-center
+  ];
+
   let width = 0;
   let height = 0;
   let dpr = 1;
   let rafId = 0;
-  let time = 0;
+  let globalTime = 0;
+  let lastTimestamp = 0;
 
   function lerp(a, b, t) {
     return a + (b - a) * t;
+  }
+
+  function smoothstep(t) {
+    const c = Math.max(0, Math.min(1, t));
+    return c * c * (3 - 2 * c);
   }
 
   function samplePalette(t) {
@@ -41,6 +60,43 @@
     ];
   }
 
+  function pickDistinctAnchors() {
+    const startIdx = Math.floor(Math.random() * anchors.length);
+    let endIdx = Math.floor(Math.random() * anchors.length);
+    if (endIdx === startIdx) {
+      endIdx = (startIdx + 1 + Math.floor(Math.random() * (anchors.length - 1))) % anchors.length;
+    }
+    return [anchors[startIdx], anchors[endIdx]];
+  }
+
+  function createRibbon(initialProgress = 0) {
+    const [start, end] = pickDistinctAnchors();
+    const duration = 9 + Math.random() * 6; // seconds before fading out & respawning
+    return {
+      startX: start[0] + (Math.random() - 0.5) * 0.14,
+      startY: start[1] + (Math.random() - 0.5) * 0.14,
+      endX: end[0] + (Math.random() - 0.5) * 0.14,
+      endY: end[1] + (Math.random() - 0.5) * 0.14,
+      age: initialProgress * duration,
+      duration,
+      orbitRadius: 0.08 + Math.random() * 0.12,
+      orbitSpeed: (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.9),
+      orbitPhase: Math.random() * Math.PI * 2,
+      lineAngle: Math.random() * Math.PI * 2,
+      lineSpin: (Math.random() < 0.5 ? -1 : 1) * (0.18 + Math.random() * 0.28),
+      waveFreq: 3.2 + Math.random() * 2.4,
+      colorOffset: Math.random(),
+      colorSpeed: 0.06 + Math.random() * 0.08,
+      cols: 18,
+      rows: 7
+    };
+  }
+
+  const ribbonCount = 6;
+  const ribbons = Array.from({ length: ribbonCount }, (_, i) =>
+    createRibbon(i / ribbonCount)
+  );
+
   function resize() {
     const rect = canvas.parentElement.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -52,49 +108,86 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function drawFrame(t) {
+  function resetRibbon(ribbon) {
+    const fresh = createRibbon(0);
+    Object.assign(ribbon, fresh);
+  }
+
+  function drawFrame(dt) {
     if (!width || !height) return;
     ctx.clearRect(0, 0, width, height);
 
-    const cols = 38;
-    const rows = 26;
-    const startX = width * 0.08;
-    const spanX = width * 0.98;
-    const startY = -height * 0.06;
-    const spanY = height * 1.12;
+    const minDim = Math.min(width, height);
 
-    for (let r = 0; r < rows; r++) {
-      const v = r / (rows - 1);
-      for (let c = 0; c < cols; c++) {
-        const u = c / (cols - 1);
+    for (let i = 0; i < ribbons.length; i++) {
+      const rb = ribbons[i];
+      rb.age += dt;
+      if (rb.age >= rb.duration) {
+        resetRibbon(rb);
+      }
 
-        // Undulating 3D-like ribbon displacement matching halftone wave motion
-        const waveA = Math.sin(u * 4.8 + v * 2.6 + t * 0.9);
-        const waveB = Math.cos(v * 5.2 - u * 3.1 + t * 0.65);
-        const waveC = Math.sin((u + v) * 6.0 - t * 0.5);
+      const life = rb.age / rb.duration;
 
-        const swayX = waveA * 22 + waveB * 14;
-        const swayY = waveB * 18 + waveC * 12;
+      // Smooth fade-in then gradual fade-out before disappearing
+      const fadeIn = smoothstep(life / 0.22);
+      const fadeOut = 1 - smoothstep((life - 0.72) / 0.28);
+      const lifeAlpha = fadeIn * fadeOut;
+      if (lifeAlpha <= 0.01) continue;
 
-        // Curve the mesh horizontally like a flowing ribbon along the panel
-        const ribbonCurve = Math.sin(v * Math.PI * 1.45 + t * 0.35) * (width * 0.14);
-        const x = startX + u * spanX + ribbonCurve + swayX;
-        const y = startY + v * spanY + swayY;
+      // Base travel across corners / edges / center + circular orbital sweep
+      const travel = smoothstep(life);
+      const orbitTheta = rb.orbitPhase + rb.age * rb.orbitSpeed;
+      const orbitScale = Math.sin(life * Math.PI);
+      const centerX =
+        lerp(rb.startX, rb.endX, travel) * width +
+        Math.cos(orbitTheta) * rb.orbitRadius * minDim * orbitScale;
+      const centerY =
+        lerp(rb.startY, rb.endY, travel) * height +
+        Math.sin(orbitTheta) * rb.orbitRadius * minDim * orbitScale;
 
-        // Depth factor controls dot size and fade
-        const depth = (waveA + waveB) * 0.25 + 0.5;
-        const edgeFade = Math.sin(u * Math.PI) * 0.65 + 0.35;
-        const radius = Math.max(0.8, (1.1 + depth * 2.6) * edgeFade);
-        const alpha = Math.min(0.68, Math.max(0.1, (0.16 + depth * 0.5) * edgeFade));
+      const rot = rb.lineAngle + rb.age * rb.lineSpin;
+      const cosR = Math.cos(rot);
+      const sinR = Math.sin(rot);
 
-        // Shifting color across space and time
-        const colorPos = u * 0.55 + v * 0.35 + t * 0.08 + waveC * 0.08;
-        const [cr, cg, cb] = samplePalette(colorPos);
+      const spanU = minDim * 0.56;
+      const spanV = minDim * 0.22;
 
-        ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${alpha.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.ellipse(x, y, radius * 1.15, radius * 0.85, waveA * 0.4, 0, Math.PI * 2);
-        ctx.fill();
+      for (let r = 0; r < rb.rows; r++) {
+        const v = rb.rows > 1 ? r / (rb.rows - 1) - 0.5 : 0;
+        for (let c = 0; c < rb.cols; c++) {
+          const u = rb.cols > 1 ? c / (rb.cols - 1) - 0.5 : 0;
+
+          // Circular/arc curving along the lined ribbon
+          const arcAngle = u * Math.PI * 1.15 + globalTime * 0.8 + rb.orbitPhase;
+          const localX = u * spanU + Math.cos(arcAngle) * 14;
+          const localY =
+            v * spanV +
+            Math.sin(u * rb.waveFreq + v * 3.1 + globalTime * 1.4) * 20 +
+            Math.sin(arcAngle) * 12;
+
+          const x = centerX + localX * cosR - localY * sinR;
+          const y = centerY + localX * sinR + localY * cosR;
+
+          const edgeU = 1 - Math.abs(u) * 1.7;
+          const edgeV = 1 - Math.abs(v) * 1.5;
+          const taper = Math.max(0.15, Math.min(1, (edgeU + edgeV) * 0.55));
+
+          const pulse = (Math.sin(arcAngle + v * 2.5) + 1) * 0.5;
+          const radius = (1.2 + pulse * 2.4) * taper;
+          const alpha = lifeAlpha * (0.16 + pulse * 0.56) * taper;
+
+          const colorPos =
+            rb.colorOffset +
+            (u + 0.5) * 0.45 +
+            (v + 0.5) * 0.25 +
+            globalTime * rb.colorSpeed;
+          const [cr, cg, cb] = samplePalette(colorPos);
+
+          ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(x, y, radius * 1.2, radius * 0.85, rot + arcAngle * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
   }
@@ -104,11 +197,13 @@
     return getComputedStyle(authScreen).display !== 'none';
   }
 
-  function loop() {
+  function loop(timestamp) {
     rafId = 0;
     if (!isVisible()) return;
-    time += 0.016;
-    drawFrame(time);
+    const dt = lastTimestamp ? Math.min(0.05, (timestamp - lastTimestamp) / 1000) : 0.016;
+    lastTimestamp = timestamp;
+    globalTime += dt;
+    drawFrame(dt);
     if (!reducedMotionQuery.matches) {
       rafId = window.requestAnimationFrame(loop);
     }
@@ -116,7 +211,8 @@
 
   function start() {
     resize();
-    drawFrame(time);
+    lastTimestamp = 0;
+    drawFrame(0);
     if (!rafId && !reducedMotionQuery.matches && isVisible()) {
       rafId = window.requestAnimationFrame(loop);
     }
