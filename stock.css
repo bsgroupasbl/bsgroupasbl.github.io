@@ -275,12 +275,13 @@ td:first-child { font-weight: bold; }
   .sales-range-form button { width: 100%; }
 }
 
-#invoice-print { display: none; }
+#invoice-print, #document-print { display: none; }
 @media print {
   @page { margin: 14mm; size: A4; }
   body { background: #fff !important; }
   body > * { display: none !important; }
-  body > #invoice-print { background: #fff; color: #111; display: block !important; font: 10pt/1.35 Arial, sans-serif; margin: 0 auto; max-width: 182mm; padding: 0; width: 100%; }
+  body.printing-invoice > #invoice-print { background: #fff; color: #111; display: block !important; font: 10pt/1.35 Arial, sans-serif; margin: 0 auto; max-width: 182mm; padding: 0; width: 100%; }
+  body.printing-document > #document-print { background: #fff; color: #111; display: block !important; font-family: sans-serif; margin: 0 auto; max-width: 182mm; padding: 20px; width: 100%; }
   .invoice-header { align-items: center; border: 1px solid #718caf; border-radius: 12px; display: flex; gap: 4mm; min-height: 31mm; padding: 3mm 4mm; }
   .invoice-logo { flex: 0 0 45%; max-height: 25mm; object-fit: contain; width: 45%; }
   .invoice-company { border-left: 1px solid #31545a; flex: 1; min-width: 0; padding-left: 4mm; }
@@ -346,26 +347,20 @@ td:first-child { font-weight: bold; }
 }
 .credit-sale-badge { color: #1a7f4b; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
 .credit-zone { border: 1px solid var(--line); margin-bottom: 18px; padding: 14px; }
-.credit-zone-header { align-items: center; display: flex; gap: 12px; justify-content: space-between; margin-bottom: 10px; }
 .credit-zone-footer { font-size: 0.85rem; font-weight: 700; margin-top: 10px; }
 .sale-zone { border: 1px solid var(--line); margin-bottom: 18px; padding: 14px; }
-.sale-zone-summary { align-items: center; background: transparent; border: 0; color: var(--ink); cursor: pointer; display: flex; font-weight: 700; gap: 12px; justify-content: space-between; padding: 4px 2px; text-align: left; width: 100%; }
-.sale-zone-summary:hover { color: var(--coral); }
-.sale-zone-summary::after { content: '▸'; flex: 0 0 auto; }
-.sale-zone-summary[aria-expanded="true"]::after { content: '▾'; }
-.sale-zone-detail { margin-top: 10px; }
-.sale-zone-detail-header { display: flex; justify-content: flex-end; margin-bottom: 10px; }
-.sale-zone-preview { background: var(--white); border: 1px solid var(--line); box-shadow: 0 24px 70px rgba(15, 30, 34, 0.24); left: 0; max-height: 88vh; overflow: auto; padding: 14px; position: fixed; top: 0; width: min(900px, calc(100vw - 32px)); z-index: 50; }
-.sale-zone-preview:not([hidden]) { display: block; }
+.sale-zone-summary, .credit-zone-summary { align-items: center; background: transparent; border: 0; color: var(--ink); cursor: pointer; display: flex; font-weight: 700; gap: 12px; justify-content: space-between; padding: 4px 2px; text-align: left; width: 100%; }
+.sale-zone-summary:hover, .credit-zone-summary:hover { color: var(--coral); }
+.sale-zone-summary::after, .credit-zone-summary::after { content: '▸'; flex: 0 0 auto; }
+.sale-zone-summary[aria-expanded="true"]::after, .credit-zone-summary[aria-expanded="true"]::after { content: '▾'; }
+.sale-zone-detail, .credit-zone-detail { margin-top: 10px; }
+.sale-zone-detail-header, .credit-zone-detail-header { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.sale-zone-preview, .credit-zone-preview { background: var(--white); border: 1px solid var(--line); box-shadow: 0 24px 70px rgba(15, 30, 34, 0.24); left: 0; max-height: 88vh; overflow: auto; padding: 14px; position: fixed; top: 0; width: min(900px, calc(100vw - 32px)); z-index: 50; }
+.sale-zone-preview:not([hidden]), .credit-zone-preview:not([hidden]) { display: block; }
 
 @media print {
-  body * { visibility: hidden; }
-  #restock-print-content, #restock-print-content *,
-  #credit-zone-print-content, #credit-zone-print-content * { visibility: visible; }
-  #restock-print-content, #credit-zone-print-content { font-family: sans-serif; left: 0; padding: 20px; position: absolute; top: 0; width: 100%; }
-  #restock-print-content table, #credit-zone-print-content table { border-collapse: collapse; width: 100%; }
-  #restock-print-content th, #restock-print-content td,
-  #credit-zone-print-content th, #credit-zone-print-content td { border: 1px solid #ddd; padding: 8px; }
-  #restock-print-content th, #credit-zone-print-content th { background: #f5f5f5; }
-  #restock-print-content img, #credit-zone-print-content img { max-height: 80px; }
+  #document-print table { border-collapse: collapse; width: 100%; }
+  #document-print th, #document-print td { border: 1px solid #ddd; padding: 8px; }
+  #document-print th { background: #f5f5f5; }
+  #document-print img { max-height: 80px; }
 }

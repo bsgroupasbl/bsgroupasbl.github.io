@@ -34,7 +34,8 @@ const hashParams = new URLSearchParams(window.location.hash.slice(1));
 const requestedCompany = searchParams.get('company');
 let inviteFlow = searchParams.get('invite') === '1'
   || ['invite', 'recovery'].includes(hashParams.get('type') || '');
-let companyKey = companies[requestedCompany] ? requestedCompany : 'print';
+const storedCompany = localStorage.getItem('bs_company');
+let companyKey = companies[requestedCompany] ? requestedCompany : companies[storedCompany] ? storedCompany : 'print';
 let company = companies[companyKey];
 
 const loginPanel = document.querySelector('#login-panel');
@@ -42,7 +43,6 @@ const sessionLockDialog = document.querySelector('#session-lock-dialog');
 const sessionRenewalForm = document.querySelector('#session-renewal-form');
 const sessionRenewalButton = document.querySelector('#session-renewal-button');
 const sessionRenewalMessage = document.querySelector('#session-renewal-message');
-const sessionRenewalCompanySelect = document.querySelector('#renewal-company');
 const passwordResetPanel = document.querySelector('#password-reset-panel');
 const passwordSetupPanel = document.querySelector('#password-setup-panel');
 const inventoryPanel = document.querySelector('#inventory-panel');
@@ -76,6 +76,9 @@ const salesZonesList = document.querySelector('#sales-zones-list');
 const saleZonePreview = document.createElement('div');
 saleZonePreview.className = 'sale-zone-preview';
 saleZonePreview.hidden = true;
+const documentPrintArea = document.createElement('div');
+documentPrintArea.id = 'document-print';
+document.body.append(documentPrintArea);
 const salesEmptyState = document.querySelector('#sales-empty-state');
 const saleProductInput = document.querySelector('#sale-product');
 const saleProductSuggestions = document.querySelector('#sale-product-suggestions');
@@ -266,6 +269,9 @@ const restockPrintConfirmButton = document.querySelector('#restock-print-confirm
 const openCreditSalesButton = document.querySelector('#open-credit-sales-button');
 const creditSalesDialog = document.querySelector('#credit-sales-dialog');
 const creditZonesList = document.querySelector('#credit-zones-list');
+const creditZonePreview = document.createElement('div');
+creditZonePreview.className = 'credit-zone-preview';
+creditZonePreview.hidden = true;
 const creditSalesEmpty = document.querySelector('#credit-sales-empty');
 const creditSalesTotal = document.querySelector('#credit-sales-total');
 const creditSalesMessage = document.querySelector('#credit-sales-message');
@@ -306,6 +312,8 @@ let managedUsers = [];
 let selectedManagedUser;
 let activeUserId;
 let lockedUserId;
+let lockedUserName;
+let lockedCompany;
 let sessionLocked = false;
 let idleTimeoutId;
 let lastActivityAt = 0;
@@ -711,7 +719,8 @@ if (SUPABASE_URL.includes('YOUR_PROJECT_ID') || SUPABASE_ANON_KEY.includes('YOUR
   loginSubmitButton.disabled = true;
 } else {
   supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    global: { fetch: loadingFetch }
+    global: { fetch: loadingFetch },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
   initialize();
 }
@@ -1532,13 +1541,6 @@ async function initialize() {
           ? friendlyError(profileError)
           : 'Aucun rôle n’est attribué à ce compte.';
         showMessage(loginMessage, signOutError ? `${message} ${friendlyError(signOutError)}` : message, true);
-      } else if (sessionProfile.role === 'admin') {
-        const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
-        if (signOutError) {
-          showMessage(loginMessage, friendlyError(signOutError), true);
-        } else {
-          showMessage(loginMessage, 'Pour votre sécurité, saisissez vos identifiants pour ouvrir la session administrateur.');
-        }
       } else {
         await showInventory(session.user.id);
       }
@@ -1562,11 +1564,14 @@ async function authenticate(form, button, message, pendingMessage) {
   showMessage(message, pendingMessage);
   const formData = new FormData(form);
   const selectedCompany = sessionLocked
-    ? companyKey
+    ? (lockedCompany || companyKey)
     : String(formData.get('company'));
+  const fullName = sessionLocked
+    ? (lockedUserName || '')
+    : String(formData.get('full_name')).trim();
   const { data, error } = await supabase.functions.invoke('login-by-name', {
     body: {
-      full_name: String(formData.get('full_name')).trim(),
+      full_name: fullName,
       company: selectedCompany,
       password: String(formData.get('password'))
     }
@@ -1644,7 +1649,8 @@ async function showInventory(userId) {
   if (sessionLocked) {
     sessionLocked = false;
     lockedUserId = undefined;
-    sessionRenewalCompanySelect.disabled = false;
+    lockedUserName = undefined;
+    lockedCompany = undefined;
     sessionLockDialog.close();
     showMessage(sessionRenewalMessage, '');
   }
@@ -1662,8 +1668,9 @@ function showLogin() {
   sessionLocked = false;
   activeUserId = undefined;
   lockedUserId = undefined;
+  lockedUserName = undefined;
+  lockedCompany = undefined;
   lastActivityAt = 0;
-  sessionRenewalCompanySelect.disabled = false;
   if (sessionLockDialog.open) sessionLockDialog.close();
   closeWorkspaceDialogs();
   cancelEdit();
@@ -1857,12 +1864,12 @@ async function lockSession() {
   if (!profile || sessionLocked) return;
   sessionLocked = true;
   lockedUserId = activeUserId;
+  lockedUserName = `${profile.first_name || ''} ${profile.last_name || ''}`.trim();
+  lockedCompany = companyKey;
   window.clearTimeout(idleTimeoutId);
   idleTimeoutId = undefined;
   sessionRenewalForm.reset();
-  sessionRenewalCompanySelect.value = companyKey;
-  sessionRenewalCompanySelect.disabled = true;
-  showMessage(sessionRenewalMessage, 'Session fermée après 30 minutes sans activité. Saisissez vos identifiants pour reprendre.');
+  showMessage(sessionRenewalMessage, 'Session fermée après 30 minutes sans activité. Saisissez votre mot de passe pour reprendre.');
   if (!sessionLockDialog.open) sessionLockDialog.showModal();
 
   const { error } = await supabase.auth.signOut({ scope: 'local' });
@@ -1880,6 +1887,7 @@ function closeWorkspaceDialogs() {
 function syncCompanyDisplay() {
   company = companies[companyKey] || companies.print;
   companyKey = companies[companyKey] ? companyKey : 'print';
+  localStorage.setItem('bs_company', companyKey);
   document.querySelector('#inventory-company').textContent = company.name;
   document.querySelector('#batch-field').hidden = !company.pharma;
   document.querySelector('#expiry-field').hidden = !company.pharma;
@@ -2257,6 +2265,18 @@ function formatSaleDateTime(value) {
   return formatFrenchDate(new Date(value), true);
 }
 
+function printDocumentContent(sourceEl) {
+  documentPrintArea.replaceChildren(...Array.from(sourceEl.childNodes).map((node) => node.cloneNode(true)));
+  document.body.classList.add('printing-document');
+  const cleanup = () => {
+    document.body.classList.remove('printing-document');
+    documentPrintArea.replaceChildren();
+  };
+  window.addEventListener('afterprint', cleanup, { once: true });
+  window.print();
+  window.setTimeout(cleanup, 60000);
+}
+
 async function printInvoice(batchId, expectedCompany = null, messageTarget = saleMessage) {
   const { data: sales, error: salesError } = await supabase
     .from('sales')
@@ -2438,7 +2458,11 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
     return;
   }
 
-  const removeInvoice = () => invoice.remove();
+  const removeInvoice = () => {
+    document.body.classList.remove('printing-invoice');
+    invoice.remove();
+  };
+  document.body.classList.add('printing-invoice');
   window.addEventListener('afterprint', removeInvoice, { once: true });
   window.print();
   window.setTimeout(removeInvoice, 60000);
@@ -2737,19 +2761,32 @@ function renderSaleCart() {
 
 function renderCreditZones() {
   creditZonesList.replaceChildren();
+  creditZonePreview.replaceChildren();
+  creditZonePreview.hidden = true;
   creditSalesEmpty.hidden = creditZones.length > 0;
   creditZones.forEach((zone, zoneIndex) => {
     const zoneEl = document.createElement('article');
     zoneEl.className = 'credit-zone';
 
-    const header = document.createElement('div');
-    header.className = 'credit-zone-header';
     const displayDate = /^\d{4}-\d{2}-\d{2}$/.test(zone.date) ? formatDateOnly(zone.date) : zone.date;
-    const title = document.createElement('strong');
-    title.textContent = `${displayDate}${zone.time ? ` à ${zone.time}` : ''} · Client : ${zone.client || '—'}${zone.phone ? ` · Tél. : ${zone.phone}` : ''}`;
+    const summary = document.createElement('button');
+    summary.type = 'button';
+    summary.className = 'credit-zone-summary';
+    summary.dataset.action = 'toggle-credit-zone';
+    summary.dataset.id = String(zoneIndex);
+    summary.setAttribute('aria-expanded', 'false');
+    summary.textContent = `${displayDate}${zone.time ? ` à ${zone.time}` : ''} · Client : ${zone.client || '—'}${zone.phone ? ` · Tél. : ${zone.phone}` : ''}`;
+    zoneEl.append(summary);
+
+    const detail = document.createElement('div');
+    detail.className = 'credit-zone-detail';
+    detail.hidden = true;
+
+    const detailHeader = document.createElement('div');
+    detailHeader.className = 'credit-zone-detail-header';
     const printButton = createActionButton('Imprimer', 'print-credit-zone', String(zoneIndex), `Imprimer la zone du ${displayDate}`);
-    header.append(title, printButton);
-    zoneEl.append(header);
+    detailHeader.append(printButton);
+    detail.append(detailHeader);
 
     const tableScroll = document.createElement('div');
     tableScroll.className = 'table-scroll';
@@ -2775,23 +2812,73 @@ function renderCreditZones() {
     }
     table.append(thead, tbody);
     tableScroll.append(table);
-    zoneEl.append(tableScroll);
+    detail.append(tableScroll);
 
     const footer = document.createElement('div');
     footer.className = 'credit-zone-footer';
     footer.textContent = `Total à payer : ${formatMoney(zone.totalDue, zone.currency)} · Payé : ${formatMoney(zone.paid, zone.currency)} · Reste à payer : ${formatMoney(zone.remaining, zone.currency)}`;
-    zoneEl.append(footer);
+    detail.append(footer);
+    zoneEl.append(detail);
 
     creditZonesList.append(zoneEl);
   });
+  creditZonesList.append(creditZonePreview);
   creditSalesTotal.textContent = creditZones.length
     ? `Total des zones à crédit — Reste à payer : ${formatCurrencyTotals(creditZones, (z) => z.remaining, (z) => z.currency)}`
     : '';
 }
 
+let creditPreviewSummary = null;
+let creditPreviewFollowing = false;
+
+function hideCreditZonePreview() {
+  creditZonePreview.hidden = true;
+  creditZonePreview.replaceChildren();
+  creditPreviewSummary = null;
+  creditPreviewFollowing = false;
+}
+
+function moveCreditZonePreview(clientX, clientY) {
+  const gap = 16;
+  const previewWidth = creditZonePreview.offsetWidth;
+  const previewHeight = creditZonePreview.offsetHeight;
+  let left = clientX + gap;
+  let top = clientY + gap;
+  if (left + previewWidth > window.innerWidth - 8) left = clientX - previewWidth - gap;
+  if (top + previewHeight > window.innerHeight - 8) top = clientY - previewHeight - gap;
+  creditZonePreview.style.left = `${Math.max(8, left)}px`;
+  creditZonePreview.style.top = `${Math.max(8, top)}px`;
+}
+
+function showCreditZonePreview(detail, summary, event) {
+  const clone = detail.cloneNode(true);
+  clone.hidden = false;
+  creditZonePreview.replaceChildren(clone);
+  creditZonePreview.hidden = false;
+  creditPreviewSummary = summary;
+  creditPreviewFollowing = true;
+  if (event) moveCreditZonePreview(event.clientX, event.clientY);
+}
+
 creditZonesList.addEventListener('click', (event) => {
-  const button = event.target.closest('button[data-action="print-credit-zone"]');
+  const button = event.target.closest('button[data-action]');
   if (!button) return;
+  if (button.dataset.action === 'toggle-credit-zone') {
+    const zoneEl = button.closest('.credit-zone');
+    const detail = zoneEl?.querySelector('.credit-zone-detail');
+    if (!detail) return;
+    const willOpen = detail.hidden;
+    if (willOpen) {
+      creditZonesList.querySelectorAll('.credit-zone > .credit-zone-detail').forEach((item) => { item.hidden = true; });
+      creditZonesList.querySelectorAll('.credit-zone > .credit-zone-summary').forEach((item) => { item.setAttribute('aria-expanded', 'false'); });
+      hideCreditZonePreview();
+    }
+    detail.hidden = !willOpen;
+    button.setAttribute('aria-expanded', String(willOpen));
+    if (!willOpen && creditPreviewSummary === button) hideCreditZonePreview();
+    return;
+  }
+  if (button.dataset.action !== 'print-credit-zone') return;
   const zone = creditZones[Number(button.dataset.id)];
   if (!zone) return;
   const logoUrl = './logo%20bs%20group%20asbl.png';
@@ -2864,12 +2951,50 @@ creditZonesList.addEventListener('click', (event) => {
   creditZonePrintDialog.showModal();
 });
 
+creditZonesList.addEventListener('mouseover', (event) => {
+  const summary = event.target.closest('.credit-zone-summary');
+  if (!summary || summary.getAttribute('aria-expanded') === 'true') return;
+  const detail = summary.closest('.credit-zone')?.querySelector('.credit-zone-detail');
+  if (detail) showCreditZonePreview(detail, summary, event);
+});
+creditZonesList.addEventListener('mousemove', (event) => {
+  if (creditZonePreview.hidden) return;
+  if (event.target.closest?.('.credit-zone-preview')) {
+    creditPreviewFollowing = false;
+    return;
+  }
+  if (creditPreviewFollowing && creditPreviewSummary?.contains(event.target)) {
+    moveCreditZonePreview(event.clientX, event.clientY);
+  }
+});
+creditZonesList.addEventListener('mouseout', (event) => {
+  const summary = event.target.closest('.credit-zone-summary');
+  const inPreview = event.target.closest('.credit-zone-preview');
+  if (inPreview) {
+    if (event.relatedTarget && creditPreviewSummary?.contains(event.relatedTarget)) return;
+    hideCreditZonePreview();
+    return;
+  }
+  if (summary && summary === creditPreviewSummary) creditPreviewFollowing = false;
+});
+document.addEventListener('mousemove', (event) => {
+  if (creditZonePreview.hidden || creditPreviewFollowing) return;
+  if (event.target.closest?.('.credit-zone-preview')) return;
+  if (creditPreviewSummary?.contains(event.target)) return;
+  const grace = 32;
+  const rect = creditZonePreview.getBoundingClientRect();
+  if (event.clientX >= rect.left - grace && event.clientX <= rect.right + grace && event.clientY >= rect.top - grace && event.clientY <= rect.bottom + grace) return;
+  const summaryRect = creditPreviewSummary?.getBoundingClientRect();
+  if (summaryRect && event.clientX >= summaryRect.left - grace && event.clientX <= summaryRect.right + grace && event.clientY >= summaryRect.top - grace && event.clientY <= summaryRect.bottom + grace) return;
+  hideCreditZonePreview();
+});
+
 creditZonePrintConfirmButton.addEventListener('click', () => {
   const closePrintDialog = () => {
     if (creditZonePrintDialog.open) creditZonePrintDialog.close();
   };
   window.addEventListener('afterprint', closePrintDialog, { once: true });
-  window.print();
+  printDocumentContent(creditZonePrintContent);
 });
 
 function clearSaleCart() {
@@ -3169,7 +3294,7 @@ restockPrintConfirmButton.addEventListener('click', () => {
     if (restockPrintDialog.open) restockPrintDialog.close();
   };
   window.addEventListener('afterprint', closePrintDialog, { once: true });
-  window.print();
+  printDocumentContent(restockPrintContent);
 });
 
 let currentFinanceSales = [];

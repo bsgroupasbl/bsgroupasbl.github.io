@@ -55,17 +55,8 @@
     <dialog class="session-lock-dialog" id="session-lock-dialog" aria-labelledby="session-lock-title">
       <p class="eyebrow">Session verrouillée</p>
       <h1 id="session-lock-title">Votre session est fermée</h1>
-      <p class="login-company">Après 30 minutes sans activité, reconnectez-vous avec le même compte pour reprendre là où vous étiez.</p>
+      <p class="login-company">Après 30 minutes sans activité, saisissez uniquement votre mot de passe pour reprendre.</p>
       <form id="session-renewal-form">
-        <label for="renewal-full-name">Prénom &amp; Nom</label>
-        <input id="renewal-full-name" name="full_name" autocomplete="name" maxlength="121" required>
-        <label for="renewal-company">Emplacement</label>
-        <select id="renewal-company" name="company" required>
-          <option value="print">BS PRINT</option>
-          <option value="cafe">BS CAFÉ</option>
-          <option value="pharma">BS PHARMA</option>
-          <option value="tech">BS TECH</option>
-        </select>
         <label for="renewal-password">Mot de passe</label>
         <input id="renewal-password" name="password" type="password" autocomplete="current-password" required>
         <button class="primary-button" id="session-renewal-button" type="submit">Renouveler la session <span aria-hidden="true">→</span></button>
