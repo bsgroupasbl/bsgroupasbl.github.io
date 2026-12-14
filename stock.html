@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Gestion de stock | BS GROUP</title>
-  <link rel="stylesheet" href="stock.css?v=dialog-lock-1">
+  <link rel="stylesheet" href="stock.css?v=login-split-1">
   <link rel="stylesheet" href="loading.css?v=loading-1">
   <script type="module" src="stock.js?v=session-lock-1"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
@@ -21,35 +21,79 @@
       <a class="back-link" href="index.html#activites">Retour au site <span aria-hidden="true">↗</span></a>
     </header>
 
-    <section class="login-panel" id="login-panel" aria-labelledby="login-title">
-      <p class="eyebrow">Espace entreprise</p>
-      <h1 id="login-title">Connexion</h1>
-      <form id="login-form">
-        <label for="full-name">Prénom &amp; Nom</label>
-<input id="full-name" name="full_name" autocomplete="name" maxlength="121" placeholder="Ex. Jean Clovis" required>
-        <label for="login-company">Emplacement</label>
-        <select id="login-company" name="company" required>
-          <option value="">Choisir une entreprise</option>
-          <option value="print">BS PRINT</option>
-          <option value="cafe">BS CAFÉ</option>
-          <option value="pharma">BS PHARMA</option>
-          <option value="tech">BS TECH</option>
-        </select>
-        <label for="password">Mot de passe</label>
-        <div class="password-input">
-          <input id="password" name="password" type="password" autocomplete="current-password" required>
-          <button class="password-toggle" id="toggle-password-visibility" type="button" aria-label="Afficher le mot de passe" aria-pressed="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
-              <circle cx="12" cy="12" r="3"></circle>
-              <path class="password-eye-slash" d="m3 3 18 18"></path>
-            </svg>
-          </button>
+    <section class="auth-screen" aria-label="Authentification">
+      <div class="auth-form-side">
+        <a class="auth-back-link" href="index.html#activites"><span aria-hidden="true">←</span> Retour au site</a>
+        <div class="auth-brand">
+          <img class="auth-logo" src="./logo%20bs%20group%20asbl.png" alt="BS GROUP a.s.b.l.">
         </div>
-        <button class="primary-button" id="login-submit-button" type="submit">Ouvrir l’espace entreprise <span aria-hidden="true">→</span></button>
-      </form>
-      <button class="quiet-button" id="show-password-reset-button" type="button" hidden>Mot de passe oublié ? Contactez l'Administrateur </button>
-      <p class="app-message" id="login-message" role="status" aria-live="polite"></p>
+
+        <section class="login-panel" id="login-panel" aria-labelledby="login-title">
+          <h1 id="login-title">Connexion</h1>
+          <form id="login-form">
+            <label class="visually-hidden" for="full-name">Prénom &amp; Nom</label>
+            <input id="full-name" name="full_name" autocomplete="name" maxlength="121" placeholder="Entrez votre prénom et nom" required>
+            <label class="visually-hidden" for="password">Mot de passe</label>
+            <div class="password-input">
+              <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Entrez votre mot de passe" required>
+              <button class="password-toggle" id="toggle-password-visibility" type="button" aria-label="Afficher le mot de passe" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <path class="password-eye-slash" d="m3 3 18 18"></path>
+                </svg>
+              </button>
+            </div>
+            <label class="visually-hidden" for="login-company">Emplacement</label>
+            <select id="login-company" name="company" required>
+              <option value="">Sélectionnez l'emplacement</option>
+              <option value="print">BS PRINT</option>
+              <option value="cafe">BS CAFÉ</option>
+              <option value="pharma">BS PHARMA</option>
+              <option value="tech">BS TECH</option>
+            </select>
+            <button class="primary-button" id="login-submit-button" type="submit">Se connecter</button>
+          </form>
+          <button class="quiet-button" id="show-password-reset-button" type="button" hidden>Mot de passe oublié ? Contactez l'Administrateur </button>
+          <p class="app-message" id="login-message" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="login-panel" id="password-reset-panel" hidden aria-labelledby="password-reset-title">
+          <p class="eyebrow">Récupération du compte</p>
+          <h1 id="password-reset-title">Réinitialiser le mot de passe</h1>
+          <p class="login-company">Une demande de réinitialisation sera envoyée à l’administrateur.</p>
+          <form id="password-reset-form">
+            <label for="reset-email">Adresse e-mail</label>
+            <input id="reset-email" name="email" type="email" autocomplete="email" required>
+            <button class="primary-button" id="password-reset-submit-button" type="submit">Envoyer un mail</button>
+            <button class="quiet-button" id="back-to-login-button" type="button">Retour à la connexion</button>
+          </form>
+          <p class="app-message" id="password-reset-message" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="login-panel" id="password-setup-panel" hidden aria-labelledby="password-setup-title">
+          <p class="eyebrow">Invitation acceptée</p>
+          <h1 id="password-setup-title">Choisir un mot de passe</h1>
+          <p class="login-company">Crée un mot de passe pour accéder à ton espace entreprise.</p>
+          <form id="password-setup-form">
+            <label for="new-password">Nouveau mot de passe</label>
+            <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+            <label for="confirm-password">Confirmer le mot de passe</label>
+            <input id="confirm-password" name="password_confirmation" type="password" autocomplete="new-password" minlength="8" required>
+            <button class="primary-button" id="password-setup-submit-button" type="submit">Enregistrer le mot de passe</button>
+          </form>
+          <p class="app-message" id="password-setup-message" role="status" aria-live="polite"></p>
+        </section>
+
+        <p class="app-message setup-message" id="setup-message" role="alert" hidden></p>
+      </div>
+
+      <aside class="auth-welcome-side" aria-hidden="true">
+        <div class="auth-welcome-content">
+          <h2>Bienvenue !</h2>
+          <p>Accédez à votre compte et gérez vos tâches avec facilité.</p>
+        </div>
+      </aside>
     </section>
 
     <dialog class="session-lock-dialog" id="session-lock-dialog" aria-labelledby="session-lock-title">
@@ -75,33 +119,6 @@
       <button class="quiet-button" id="show-renewal-password-reset-button" type="button" hidden>Mot de passe oublié ? Contactez l'Administrateur </button>
       <p class="app-message" id="session-renewal-message" role="status" aria-live="polite"></p>
     </dialog>
-
-    <section class="login-panel" id="password-reset-panel" hidden aria-labelledby="password-reset-title">
-      <p class="eyebrow">Récupération du compte</p>
-      <h1 id="password-reset-title">Réinitialiser le mot de passe</h1>
-      <p class="login-company">Une demande de réinitialisation sera envoyée à l’administrateur.</p>
-      <form id="password-reset-form">
-        <label for="reset-email">Adresse e-mail</label>
-        <input id="reset-email" name="email" type="email" autocomplete="email" required>
-        <button class="primary-button" id="password-reset-submit-button" type="submit">Envoyer un mail <span aria-hidden="true">→</span></button>
-        <button class="quiet-button" id="back-to-login-button" type="button">Retour à la connexion</button>
-      </form>
-      <p class="app-message" id="password-reset-message" role="status" aria-live="polite"></p>
-    </section>
-
-    <section class="login-panel" id="password-setup-panel" hidden aria-labelledby="password-setup-title">
-      <p class="eyebrow">Invitation acceptée</p>
-      <h1 id="password-setup-title">Choisir un mot de passe</h1>
-      <p class="login-company">Crée un mot de passe pour accéder à ton espace entreprise.</p>
-      <form id="password-setup-form">
-        <label for="new-password">Nouveau mot de passe</label>
-        <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
-        <label for="confirm-password">Confirmer le mot de passe</label>
-        <input id="confirm-password" name="password_confirmation" type="password" autocomplete="new-password" minlength="8" required>
-        <button class="primary-button" id="password-setup-submit-button" type="submit">Enregistrer le mot de passe <span aria-hidden="true">→</span></button>
-      </form>
-      <p class="app-message" id="password-setup-message" role="status" aria-live="polite"></p>
-    </section>
     <section class="inventory-panel" id="inventory-panel" hidden aria-labelledby="inventory-title">
       <nav class="workspace-actions" id="workspace-actions" aria-label="Ouvrir une section de gestion" hidden>
         <div class="workspace-sidebar-header">
@@ -640,7 +657,6 @@
       </div>
       </div>
     </section>
-    <p class="app-message setup-message" id="setup-message" role="alert" hidden></p>
     <footer class="app-footer">BS GROUP a.s.b.l. · Goma, Nord-Kivu</footer>
   </main>
   <script>
