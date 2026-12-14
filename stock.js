@@ -73,6 +73,9 @@ const productMatchMessage = document.querySelector('#product-match-message');
 const saleForm = document.querySelector('#sale-form');
 const salesPanel = document.querySelector('#sales-panel');
 const salesZonesList = document.querySelector('#sales-zones-list');
+const saleZonePreview = document.createElement('div');
+saleZonePreview.className = 'sale-zone-preview';
+saleZonePreview.hidden = true;
 const salesEmptyState = document.querySelector('#sales-empty-state');
 const saleProductInput = document.querySelector('#sale-product');
 const saleProductSuggestions = document.querySelector('#sale-product-suggestions');
@@ -1226,9 +1229,30 @@ salesRangeForm.addEventListener('submit', async (event) => {
     salesFilterButton.setAttribute('aria-expanded', 'false');
   }
 });
+function hideSaleZonePreview() {
+  saleZonePreview.hidden = true;
+  saleZonePreview.replaceChildren();
+}
+
+function showSaleZonePreview(detail) {
+  const clone = detail.cloneNode(true);
+  clone.hidden = false;
+  saleZonePreview.replaceChildren(clone);
+  saleZonePreview.hidden = false;
+}
 salesZonesList.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-action]');
   if (!button) return;
+  if (button.dataset.action === 'toggle-sale-zone') {
+    const zone = button.closest('.sale-zone');
+    const detail = zone?.querySelector('.sale-zone-detail');
+    if (!detail) return;
+    const willOpen = detail.hidden;
+    detail.hidden = !willOpen;
+    button.setAttribute('aria-expanded', String(willOpen));
+    if (willOpen) hideSaleZonePreview();
+    return;
+  }
   if (button.dataset.action === 'print-invoice') {
     void printInvoice(button.dataset.id);
     return;
@@ -1241,6 +1265,19 @@ salesZonesList.addEventListener('click', (event) => {
       name: `${sale.item_name} (${sale.quantity})`
     });
   }
+});
+salesZonesList.addEventListener('mouseover', (event) => {
+  const summary = event.target.closest('.sale-zone-summary');
+  if (!summary || summary.getAttribute('aria-expanded') === 'true') return;
+  const detail = summary.closest('.sale-zone')?.querySelector('.sale-zone-detail');
+  if (detail) showSaleZonePreview(detail);
+});
+salesZonesList.addEventListener('mouseout', (event) => {
+  const summary = event.target.closest('.sale-zone-summary');
+  const inPreview = event.target.closest('.sale-zone-preview');
+  if (!summary && !inPreview) return;
+  if (event.relatedTarget && (summary?.contains(event.relatedTarget) || saleZonePreview.contains(event.relatedTarget))) return;
+  hideSaleZonePreview();
 });
 invoiceManagementRows.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-action]');
@@ -1593,6 +1630,9 @@ function showLogin() {
   stockAlertList.replaceChildren();
   stockAlerts.hidden = true;
   salesZonesList.replaceChildren();
+  saleZonePreview.replaceChildren();
+  saleZonePreview.hidden = true;
+  salesZonesList.append(saleZonePreview);
   invoiceManagementRows.replaceChildren();
   currentInvoices = [];
   showMessage(inventoryMessage, '');
@@ -1948,6 +1988,8 @@ function renderInvoiceManagement() {
 function renderSales(sales, salesRange) {
   currentSales = sales;
   salesZonesList.replaceChildren();
+  saleZonePreview.replaceChildren();
+  saleZonePreview.hidden = true;
   salesEmptyState.hidden = sales.length > 0;
   salesPeriodLabel.textContent = salesRange.label;
   salesPeriodTotal.textContent = formatCurrencyTotals(
@@ -1967,13 +2009,24 @@ function renderSales(sales, salesRange) {
     const zoneEl = document.createElement('article');
     zoneEl.className = 'sale-zone';
 
-    const header = document.createElement('div');
-    header.className = 'sale-zone-header';
-    const title = document.createElement('strong');
-    title.textContent = `${formatSaleDateTime(firstSale.sold_at)} · Validé par : ${firstSale.sold_by_name || '—'} · Total : ${formatCurrencyTotals(zoneSales, (s) => s.total_amount, (s) => s.currency)}`;
+    const summary = document.createElement('button');
+    summary.type = 'button';
+    summary.className = 'sale-zone-summary';
+    summary.dataset.action = 'toggle-sale-zone';
+    summary.dataset.id = batchId;
+    summary.setAttribute('aria-expanded', 'false');
+    summary.textContent = `${formatSaleDateTime(firstSale.sold_at)} · Validé par : ${firstSale.sold_by_name || '—'} · Total : ${formatCurrencyTotals(zoneSales, (s) => s.total_amount, (s) => s.currency)}`;
+    zoneEl.append(summary);
+
+    const detail = document.createElement('div');
+    detail.className = 'sale-zone-detail';
+    detail.hidden = true;
+
+    const detailHeader = document.createElement('div');
+    detailHeader.className = 'sale-zone-detail-header';
     const printButton = createActionButton('Imprimer', 'print-invoice', batchId, `Imprimer la zone du ${formatSaleDateTime(firstSale.sold_at)}`);
-    header.append(title, printButton);
-    zoneEl.append(header);
+    detailHeader.append(printButton);
+    detail.append(detailHeader);
 
     const tableScroll = document.createElement('div');
     tableScroll.className = 'table-scroll';
@@ -2005,9 +2058,11 @@ function renderSales(sales, salesRange) {
     }
     table.append(thead, tbody);
     tableScroll.append(table);
-    zoneEl.append(tableScroll);
+    detail.append(tableScroll);
+    zoneEl.append(detail);
     salesZonesList.append(zoneEl);
   }
+  salesZonesList.append(saleZonePreview);
 }
 
 function syncProductEntryMode() {
