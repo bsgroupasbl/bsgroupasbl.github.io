@@ -8,12 +8,12 @@
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const palette = [
-    [245, 196, 120], // warm gold
+    [139, 92, 246],  // violet
+    [192, 72, 164],  // magenta-rose
     [229, 104, 75],  // coral
-    [214, 134, 188], // rose-violet
-    [168, 184, 160], // sage
-    [130, 198, 224], // soft cyan
-    [242, 222, 188]  // light cream
+    [217, 146, 38],  // warm gold
+    [61, 145, 118],  // emerald-sage
+    [45, 130, 181]   // ocean blue
   ];
 
   let width = 0;
@@ -85,7 +85,7 @@
         const depth = (waveA + waveB) * 0.25 + 0.5;
         const edgeFade = Math.sin(u * Math.PI) * 0.65 + 0.35;
         const radius = Math.max(0.8, (1.1 + depth * 2.6) * edgeFade);
-        const alpha = Math.min(0.62, Math.max(0.08, (0.14 + depth * 0.45) * edgeFade));
+        const alpha = Math.min(0.68, Math.max(0.1, (0.16 + depth * 0.5) * edgeFade));
 
         // Shifting color across space and time
         const colorPos = u * 0.55 + v * 0.35 + t * 0.08 + waveC * 0.08;
