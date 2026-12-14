@@ -52,7 +52,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .auth-screen .quiet-button:hover { background: rgba(52, 132, 183, 0.08); color: #24618a; }
 .auth-screen .app-message { color: #3681b5; margin: 12px 0 0; text-align: center; }
 .auth-screen .app-message.is-error { color: #a63e2a; }
-.auth-welcome-side { align-items: center; background: linear-gradient(120deg, #fff5e8 0%, #fff9ef 50%, #fffcf6 100%); border: 1px solid rgba(52, 132, 183, 0.16); border-radius: 26px; box-shadow: none; color: #3484b7; display: flex; justify-content: center; margin: 14px 14px 14px 0; min-height: calc(100vh - 28px); overflow: hidden; padding: 40px 24px; position: relative; text-align: center; }
+.auth-welcome-side { align-items: center; background: linear-gradient(135deg, #fff4e6 0%, #f1f8f3 38%, #eaf4fb 72%, #f5effa 100%); border: 1px solid rgba(52, 132, 183, 0.18); border-radius: 26px; box-shadow: none; color: #3484b7; display: flex; justify-content: center; margin: 14px 14px 14px 0; min-height: calc(100vh - 28px); overflow: hidden; padding: 40px 24px; position: relative; text-align: center; }
 .auth-wave-canvas { height: 100%; inset: 0; pointer-events: none; position: absolute; width: 100%; z-index: 0; }
 .auth-welcome-content { align-items: center; display: flex; flex-direction: column; gap: 20px; max-width: 96%; position: relative; width: 100%; z-index: 1; }
 .auth-welcome-logo-wrap { padding: 0; width: min(94%, 680px); }
