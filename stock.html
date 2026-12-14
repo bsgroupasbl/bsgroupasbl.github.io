@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Gestion de stock | BS GROUP</title>
-  <link rel="stylesheet" href="stock.css?v=login-split-1">
+  <link rel="stylesheet" href="stock.css?v=login-beige-1">
   <link rel="stylesheet" href="loading.css?v=loading-1">
   <script type="module" src="stock.js?v=session-lock-1"></script>
+  <script defer src="auth-wave.js?v=1"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script>
     emailjs.init("Nq0YSbj2WGZWCY9Ri");
@@ -24,9 +25,7 @@
     <section class="auth-screen" aria-label="Authentification">
       <div class="auth-form-side">
         <a class="auth-back-link" href="index.html#activites"><span aria-hidden="true">←</span> Retour au site</a>
-        <div class="auth-brand">
-          <img class="auth-logo" src="./logo%20bs%20group%20asbl.png" alt="BS GROUP a.s.b.l.">
-        </div>
+        <p class="auth-brand-eyebrow">BS GROUP · Espace entreprise</p>
 
         <section class="login-panel" id="login-panel" aria-labelledby="login-title">
           <h1 id="login-title">Connexion</h1>
@@ -89,9 +88,12 @@
       </div>
 
       <aside class="auth-welcome-side" aria-hidden="true">
+        <canvas class="auth-wave-canvas" id="auth-wave-canvas"></canvas>
         <div class="auth-welcome-content">
-          <h2>Bienvenue !</h2>
-          <p>Accédez à votre compte et gérez vos tâches avec facilité.</p>
+          <div class="auth-welcome-logo-wrap">
+            <img class="auth-welcome-logo" src="./logo%20bs%20group%20asbl.png" alt="BS GROUP a.s.b.l.">
+          </div>
+          <p class="auth-motto">Christ en nous, l'espérance de la gloire.</p>
         </div>
       </aside>
     </section>
