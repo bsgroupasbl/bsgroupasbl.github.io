@@ -13,20 +13,27 @@
     [229, 104, 75],  // coral
     [217, 146, 38],  // warm gold
     [61, 145, 118],  // emerald-sage
-    [45, 130, 181]   // ocean blue
+    [52, 132, 183]   // logo blue
   ];
 
-  // Anchor points covering corners, edges, and center
-  const anchors = [
-    [0.12, 0.14], // top-left
-    [0.88, 0.14], // top-right
-    [0.12, 0.86], // bottom-left
-    [0.88, 0.86], // bottom-right
-    [0.50, 0.50], // center
-    [0.50, 0.12], // top-center
-    [0.50, 0.88], // bottom-center
-    [0.10, 0.50], // left-center
-    [0.90, 0.50]  // right-center
+  // Two disjoint half-zones so the 2 ribbons never cross each other
+  const zoneAnchors = [
+    [
+      [0.14, 0.14], // top-left
+      [0.86, 0.14], // top-right
+      [0.50, 0.13], // top-center
+      [0.16, 0.30], // upper-left
+      [0.84, 0.30], // upper-right
+      [0.50, 0.28]  // upper-center
+    ],
+    [
+      [0.14, 0.86], // bottom-left
+      [0.86, 0.86], // bottom-right
+      [0.50, 0.87], // bottom-center
+      [0.16, 0.70], // lower-left
+      [0.84, 0.70], // lower-right
+      [0.50, 0.72]  // lower-center
+    ]
   ];
 
   let width = 0;
@@ -60,7 +67,8 @@
     ];
   }
 
-  function pickDistinctAnchors() {
+  function pickDistinctAnchors(zoneIndex) {
+    const anchors = zoneAnchors[zoneIndex];
     const startIdx = Math.floor(Math.random() * anchors.length);
     let endIdx = Math.floor(Math.random() * anchors.length);
     if (endIdx === startIdx) {
@@ -69,33 +77,35 @@
     return [anchors[startIdx], anchors[endIdx]];
   }
 
-  function createRibbon(initialProgress = 0) {
-    const [start, end] = pickDistinctAnchors();
-    const duration = 9 + Math.random() * 6; // seconds before fading out & respawning
+  function createRibbon(zoneIndex, initialProgress = 0) {
+    const [start, end] = pickDistinctAnchors(zoneIndex);
+    const duration = 22 + Math.random() * 8; // slow unfolding lifecycle
     return {
-      startX: start[0] + (Math.random() - 0.5) * 0.14,
-      startY: start[1] + (Math.random() - 0.5) * 0.14,
-      endX: end[0] + (Math.random() - 0.5) * 0.14,
-      endY: end[1] + (Math.random() - 0.5) * 0.14,
+      zoneIndex,
+      startX: start[0] + (Math.random() - 0.5) * 0.08,
+      startY: start[1] + (Math.random() - 0.5) * 0.04,
+      endX: end[0] + (Math.random() - 0.5) * 0.08,
+      endY: end[1] + (Math.random() - 0.5) * 0.04,
       age: initialProgress * duration,
       duration,
-      orbitRadius: 0.08 + Math.random() * 0.12,
-      orbitSpeed: (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.9),
+      orbitRadius: 0.045 + Math.random() * 0.035,
+      orbitSpeed: (Math.random() < 0.5 ? -1 : 1) * (0.22 + Math.random() * 0.2),
       orbitPhase: Math.random() * Math.PI * 2,
-      lineAngle: Math.random() * Math.PI * 2,
-      lineSpin: (Math.random() < 0.5 ? -1 : 1) * (0.18 + Math.random() * 0.28),
-      waveFreq: 3.2 + Math.random() * 2.4,
+      lineAngle: (Math.random() - 0.5) * 0.45,
+      lineSpin: (Math.random() < 0.5 ? -1 : 1) * (0.04 + Math.random() * 0.05),
+      waveFreq: 3.0 + Math.random() * 1.8,
       colorOffset: Math.random(),
-      colorSpeed: 0.06 + Math.random() * 0.08,
-      cols: 18,
+      colorSpeed: 0.025 + Math.random() * 0.03,
+      cols: 20,
       rows: 7
     };
   }
 
-  const ribbonCount = 6;
-  const ribbons = Array.from({ length: ribbonCount }, (_, i) =>
-    createRibbon(i / ribbonCount)
-  );
+  // Strictly 2 ribbons, one in upper half and one in lower half
+  const ribbons = [
+    createRibbon(0, 0.15),
+    createRibbon(1, 0.55)
+  ];
 
   function resize() {
     const rect = canvas.parentElement.getBoundingClientRect();
@@ -109,7 +119,7 @@
   }
 
   function resetRibbon(ribbon) {
-    const fresh = createRibbon(0);
+    const fresh = createRibbon(ribbon.zoneIndex, 0);
     Object.assign(ribbon, fresh);
   }
 
@@ -128,42 +138,46 @@
 
       const life = rb.age / rb.duration;
 
-      // Smooth fade-in then gradual fade-out before disappearing
+      // Smooth fade-in then gradual fade-out before reappearing elsewhere
       const fadeIn = smoothstep(life / 0.22);
       const fadeOut = 1 - smoothstep((life - 0.72) / 0.28);
       const lifeAlpha = fadeIn * fadeOut;
       if (lifeAlpha <= 0.01) continue;
 
-      // Base travel across corners / edges / center + circular orbital sweep
       const travel = smoothstep(life);
       const orbitTheta = rb.orbitPhase + rb.age * rb.orbitSpeed;
       const orbitScale = Math.sin(life * Math.PI);
       const centerX =
         lerp(rb.startX, rb.endX, travel) * width +
         Math.cos(orbitTheta) * rb.orbitRadius * minDim * orbitScale;
-      const centerY =
+      const rawCenterY =
         lerp(rb.startY, rb.endY, travel) * height +
-        Math.sin(orbitTheta) * rb.orbitRadius * minDim * orbitScale;
+        Math.sin(orbitTheta) * rb.orbitRadius * height * 0.5 * orbitScale;
 
-      const rot = rb.lineAngle + rb.age * rb.lineSpin;
+      // Hard clamp inside each ribbon's half so they never cross
+      const centerY =
+        rb.zoneIndex === 0
+          ? Math.min(height * 0.34, Math.max(height * 0.1, rawCenterY))
+          : Math.max(height * 0.66, Math.min(height * 0.9, rawCenterY));
+
+      const rot = rb.lineAngle + Math.sin(rb.age * rb.lineSpin) * 0.25;
       const cosR = Math.cos(rot);
       const sinR = Math.sin(rot);
 
-      const spanU = minDim * 0.56;
-      const spanV = minDim * 0.22;
+      const spanU = minDim * 0.58;
+      const spanV = height * 0.14;
 
       for (let r = 0; r < rb.rows; r++) {
         const v = rb.rows > 1 ? r / (rb.rows - 1) - 0.5 : 0;
         for (let c = 0; c < rb.cols; c++) {
           const u = rb.cols > 1 ? c / (rb.cols - 1) - 0.5 : 0;
 
-          // Circular/arc curving along the lined ribbon
-          const arcAngle = u * Math.PI * 1.15 + globalTime * 0.8 + rb.orbitPhase;
-          const localX = u * spanU + Math.cos(arcAngle) * 14;
+          const arcAngle = u * Math.PI * 1.15 + globalTime * 0.32 + rb.orbitPhase;
+          const localX = u * spanU + Math.cos(arcAngle) * 10;
           const localY =
             v * spanV +
-            Math.sin(u * rb.waveFreq + v * 3.1 + globalTime * 1.4) * 20 +
-            Math.sin(arcAngle) * 12;
+            Math.sin(u * rb.waveFreq + v * 3.1 + globalTime * 0.48) * 13 +
+            Math.sin(arcAngle) * 8;
 
           const x = centerX + localX * cosR - localY * sinR;
           const y = centerY + localX * sinR + localY * cosR;
@@ -173,8 +187,8 @@
           const taper = Math.max(0.15, Math.min(1, (edgeU + edgeV) * 0.55));
 
           const pulse = (Math.sin(arcAngle + v * 2.5) + 1) * 0.5;
-          const radius = (1.2 + pulse * 2.4) * taper;
-          const alpha = lifeAlpha * (0.16 + pulse * 0.56) * taper;
+          const radius = (1.2 + pulse * 2.3) * taper;
+          const alpha = lifeAlpha * (0.16 + pulse * 0.52) * taper;
 
           const colorPos =
             rb.colorOffset +
