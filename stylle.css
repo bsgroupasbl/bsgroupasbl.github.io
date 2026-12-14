@@ -66,8 +66,11 @@ h1 { font-size: clamp(3.1rem, 6vw, 6.3rem); line-height: 0.98; margin-bottom: 28
 .card-meta strong { color: var(--white); font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; }
 .card-meta span { color: #dfe8e5; font-size: 0.8rem; line-height: 1.5; }
 .business-login { align-items: center; border: 1px solid rgba(255, 253, 248, 0.55); color: var(--white); display: inline-flex; font-size: 0.78rem; gap: 12px; margin-top: 24px; padding: 9px 12px; text-decoration: none; }
+.activity-card a.business-login:hover,
 .business-login:hover { background: var(--white); color: var(--ink); }
 .business-login:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.activity-card-logo { border-radius: 10px; display: block; height: auto; margin-top: 18px; max-width: 100%; width: min(100%, 210px); }
+.bs-team-card h3 { margin-top: 18px; }
 .story { display: grid; gap: 70px; grid-template-columns: 0.7fr 1.3fr; }
 .story-label { border-top: 1px solid var(--line); display: flex; flex-direction: column; padding-top: 24px; }
 .story-year { color: var(--gold); font-family: var(--serif); font-size: 50PX; }
