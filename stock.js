@@ -72,7 +72,7 @@ const productDetailsGrid = document.querySelector('#product-details-grid');
 const productMatchMessage = document.querySelector('#product-match-message');
 const saleForm = document.querySelector('#sale-form');
 const salesPanel = document.querySelector('#sales-panel');
-const salesRows = document.querySelector('#sales-rows');
+const salesZonesList = document.querySelector('#sales-zones-list');
 const salesEmptyState = document.querySelector('#sales-empty-state');
 const saleProductInput = document.querySelector('#sale-product');
 const saleProductSuggestions = document.querySelector('#sale-product-suggestions');
@@ -260,7 +260,7 @@ const restockPrintContent = document.querySelector('#restock-print-content');
 const restockPrintConfirmButton = document.querySelector('#restock-print-confirm-button');
 const openCreditSalesButton = document.querySelector('#open-credit-sales-button');
 const creditSalesDialog = document.querySelector('#credit-sales-dialog');
-const creditSalesRows = document.querySelector('#credit-sales-rows');
+const creditZonesList = document.querySelector('#credit-zones-list');
 const creditSalesEmpty = document.querySelector('#credit-sales-empty');
 const creditSalesTotal = document.querySelector('#credit-sales-total');
 const creditSalesMessage = document.querySelector('#credit-sales-message');
@@ -270,6 +270,9 @@ const creditSaleMessage = document.querySelector('#credit-sale-message');
 const creditSaleProductSummary = document.querySelector('#credit-sale-product-summary');
 const creditClientNameInput = document.querySelector('#credit-client-name');
 const creditClientPhoneInput = document.querySelector('#credit-client-phone');
+const creditZonePrintDialog = document.querySelector('#credit-zone-print-dialog');
+const creditZonePrintContent = document.querySelector('#credit-zone-print-content');
+const creditZonePrintConfirmButton = document.querySelector('#credit-zone-print-confirm-button');
 const deleteReasonForm = document.querySelector('#delete-reason-form');
 const deleteReasonTitle = document.querySelector('#delete-reason-title');
 const deleteReasonItemName = document.querySelector('#delete-reason-item-name');
@@ -306,21 +309,86 @@ let editingProductId = null;
 let saleCart = [];
 let editingCartIndex = null;
 let creditCartIndex = null;
-const CREDIT_SALES_STORAGE_KEY = 'bs_credit_sales';
+const CREDIT_ZONES_STORAGE_KEY = 'bs_credit_zones';
 
-function loadCreditSales() {
+function loadCreditZones() {
   try {
-    return JSON.parse(localStorage.getItem(CREDIT_SALES_STORAGE_KEY) || '[]');
+    const zones = JSON.parse(localStorage.getItem(CREDIT_ZONES_STORAGE_KEY) || 'null');
+    if (Array.isArray(zones)) return zones;
+    const legacy = JSON.parse(localStorage.getItem('bs_credit_sales') || '[]');
+    return legacy.map((sale) => ({
+      id: `zone-legacy-${sale.date}-${sale.time || ''}-${sale.article || ''}`,
+      date: sale.date,
+      time: sale.time || '',
+      client: sale.client || '',
+      phone: sale.phone || '',
+      user: sale.user || '',
+      lines: [{
+        article: sale.article,
+        quantity: sale.quantity,
+        unit: '',
+        unitPrice: sale.unitPrice,
+        total: sale.total,
+        currency: sale.currency,
+        credit: true,
+        client: sale.client || '',
+        phone: sale.phone || ''
+      }],
+      totalDue: sale.total,
+      paid: 0,
+      remaining: sale.total,
+      currency: sale.currency
+    }));
   } catch {
     return [];
   }
 }
 
-function saveCreditSales() {
-  localStorage.setItem(CREDIT_SALES_STORAGE_KEY, JSON.stringify(creditSales));
+function saveCreditZones() {
+  localStorage.setItem(CREDIT_ZONES_STORAGE_KEY, JSON.stringify(creditZones));
 }
 
-let creditSales = loadCreditSales();
+let creditZones = loadCreditZones();
+
+function archiveCreditZone(items) {
+  if (!items.some((item) => item.credit)) return;
+  const now = new Date();
+  let totalDue = 0;
+  let paid = 0;
+  let remaining = 0;
+  const lines = items.map((item) => {
+    const total = item.quantity * item.unitPrice;
+    totalDue += total;
+    if (item.credit) remaining += total;
+    else paid += total;
+    return {
+      article: item.name,
+      quantity: item.quantity,
+      unit: item.unit,
+      unitPrice: item.unitPrice,
+      total,
+      currency: item.currency,
+      credit: Boolean(item.credit),
+      client: item.clientName || '',
+      phone: item.clientPhone || ''
+    };
+  });
+  const firstCredit = items.find((item) => item.credit);
+  creditZones.push({
+    id: `zone-${Date.now()}`,
+    date: now.toLocaleDateString('en-CA', { timeZone: 'Africa/Lubumbashi' }),
+    time: now.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Lubumbashi', hour: '2-digit', minute: '2-digit' }),
+    client: firstCredit?.clientName || '',
+    phone: firstCredit?.clientPhone || '',
+    user: profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Utilisateur',
+    lines,
+    totalDue,
+    paid,
+    remaining,
+    currency: items[0]?.currency || 'CDF'
+  });
+  saveCreditZones();
+}
 let currentSales = [];
 let currentInvoices = [];
 let pendingRemoval = null;
@@ -1045,21 +1113,6 @@ creditSaleForm.addEventListener('submit', (event) => {
     return;
   }
   const clientPhone = creditClientPhoneInput.value.trim();
-  const now = new Date();
-  const userName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Utilisateur';
-  creditSales.push({
-    date: now.toLocaleDateString('en-CA', { timeZone: 'Africa/Lubumbashi' }),
-    time: now.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Lubumbashi', hour: '2-digit', minute: '2-digit' }),
-    client: clientName,
-    phone: clientPhone,
-    article: item.name,
-    quantity: item.quantity,
-    unitPrice: item.unitPrice,
-    total: item.quantity * item.unitPrice,
-    currency: item.currency,
-    user: userName
-  });
-  saveCreditSales();
   item.credit = true;
   item.clientName = clientName;
   item.clientPhone = clientPhone;
@@ -1072,21 +1125,19 @@ creditSaleForm.addEventListener('submit', (event) => {
 
 openCreditSalesButton.addEventListener('click', () => {
   if (!profile) return;
-  renderCreditSales();
+  renderCreditZones();
   showMessage(creditSalesMessage, '');
   creditSalesDialog.showModal();
 });
 saleSubmitButton.addEventListener('click', async () => {
-  const saleItems = saleCart
-    .filter((item) => !item.credit)
-    .map((item) => ({
-      inventory_id: item.inventoryId,
-      quantity: item.quantity,
-      unit_price: item.unitPrice,
-      currency: item.currency
-    }));
+  const saleItems = saleCart.map((item) => ({
+    inventory_id: item.inventoryId,
+    quantity: item.quantity,
+    unit_price: item.unitPrice,
+    currency: item.currency
+  }));
   if (saleItems.length === 0) {
-    showMessage(saleMessage, 'Ajoutez au moins un produit à valider en vente normale (les produits validés à crédit sont déjà enregistrés).', true);
+    showMessage(saleMessage, 'Ajoutez au moins un produit à la vente.', true);
     return;
   }
 
@@ -1100,6 +1151,7 @@ saleSubmitButton.addEventListener('click', async () => {
       createdAt: new Date().toISOString()
     });
     savePendingSales(pending);
+    archiveCreditZone(saleCart);
     clearSaleCart();
     resetSaleForm();
     await loadProducts();
@@ -1120,6 +1172,7 @@ saleSubmitButton.addEventListener('click', async () => {
         createdAt: new Date().toISOString()
       });
       savePendingSales(pending);
+      archiveCreditZone(saleCart);
       clearSaleCart();
       resetSaleForm();
       await loadProducts();
@@ -1133,6 +1186,7 @@ saleSubmitButton.addEventListener('click', async () => {
     return;
   }
 
+  archiveCreditZone(saleCart);
   clearSaleCart();
   resetSaleForm();
   const [, salesRefreshed] = await Promise.all([loadProducts(), loadSales()]);
@@ -1172,7 +1226,7 @@ salesRangeForm.addEventListener('submit', async (event) => {
     salesFilterButton.setAttribute('aria-expanded', 'false');
   }
 });
-salesRows.addEventListener('click', (event) => {
+salesZonesList.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-action]');
   if (!button) return;
   if (button.dataset.action === 'print-invoice') {
@@ -1538,7 +1592,7 @@ function showLogin() {
   trashEmptyState.hidden = true;
   stockAlertList.replaceChildren();
   stockAlerts.hidden = true;
-  salesRows.replaceChildren();
+  salesZonesList.replaceChildren();
   invoiceManagementRows.replaceChildren();
   currentInvoices = [];
   showMessage(inventoryMessage, '');
@@ -1893,7 +1947,7 @@ function renderInvoiceManagement() {
 
 function renderSales(sales, salesRange) {
   currentSales = sales;
-  salesRows.replaceChildren();
+  salesZonesList.replaceChildren();
   salesEmptyState.hidden = sales.length > 0;
   salesPeriodLabel.textContent = salesRange.label;
   salesPeriodTotal.textContent = formatCurrencyTotals(
@@ -1901,27 +1955,58 @@ function renderSales(sales, salesRange) {
     (sale) => sale.total_amount,
     (sale) => sale.currency
   );
-  const printedInvoices = new Set();
+
+  const zones = new Map();
   for (const sale of sales) {
-    const row = document.createElement('tr');
-    addCell(row, formatSaleDateTime(sale.sold_at));
-    addCell(row, sale.item_name);
-    addCell(row, String(sale.quantity));
-    addCell(row, formatMoney(sale.unit_price, sale.currency));
-    addCell(row, formatMoney(sale.total_amount, sale.currency));
-    addCell(row, sale.sold_by_name || '—');
-    const invoiceCell = document.createElement('td');
-    if (!printedInvoices.has(sale.sale_batch_id)) {
-      invoiceCell.append(createActionButton('Imprimer', 'print-invoice', sale.sale_batch_id, `Imprimer la facture de ${sale.item_name}`));
-      printedInvoices.add(sale.sale_batch_id);
+    if (!zones.has(sale.sale_batch_id)) zones.set(sale.sale_batch_id, []);
+    zones.get(sale.sale_batch_id).push(sale);
+  }
+
+  for (const [batchId, zoneSales] of zones) {
+    const firstSale = zoneSales[0];
+    const zoneEl = document.createElement('article');
+    zoneEl.className = 'sale-zone';
+
+    const header = document.createElement('div');
+    header.className = 'sale-zone-header';
+    const title = document.createElement('strong');
+    title.textContent = `${formatSaleDateTime(firstSale.sold_at)} · Validé par : ${firstSale.sold_by_name || '—'} · Total : ${formatCurrencyTotals(zoneSales, (s) => s.total_amount, (s) => s.currency)}`;
+    const printButton = createActionButton('Imprimer', 'print-invoice', batchId, `Imprimer la zone du ${formatSaleDateTime(firstSale.sold_at)}`);
+    header.append(title, printButton);
+    zoneEl.append(header);
+
+    const tableScroll = document.createElement('div');
+    tableScroll.className = 'table-scroll';
+    const table = document.createElement('table');
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    for (const label of ['Article', 'Quantité', 'Prix unitaire', 'Total', '']) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = label;
+      headRow.append(th);
     }
-    if (profile?.role === 'admin') {
-      const removeButton = createActionButton('Retirer', 'remove-sale', sale.id, `Retirer ${sale.item_name} de la vente`);
-      removeButton.classList.add('admin-hover-button');
-      invoiceCell.append(removeButton);
+    thead.append(headRow);
+    const tbody = document.createElement('tbody');
+    for (const sale of zoneSales) {
+      const row = document.createElement('tr');
+      addCell(row, sale.item_name);
+      addCell(row, String(sale.quantity));
+      addCell(row, formatMoney(sale.unit_price, sale.currency));
+      addCell(row, formatMoney(sale.total_amount, sale.currency));
+      const actionCell = document.createElement('td');
+      if (profile?.role === 'admin') {
+        const removeButton = createActionButton('Retirer', 'remove-sale', sale.id, `Retirer ${sale.item_name} de la vente`);
+        removeButton.classList.add('admin-hover-button');
+        actionCell.append(removeButton);
+      }
+      row.append(actionCell);
+      tbody.append(row);
     }
-    row.append(invoiceCell);
-    salesRows.append(row);
+    table.append(thead, tbody);
+    tableScroll.append(table);
+    zoneEl.append(tableScroll);
+    salesZonesList.append(zoneEl);
   }
 }
 
@@ -2522,26 +2607,142 @@ function renderSaleCart() {
   saleCartTotal.textContent = formatMoney(total, saleCart.find((item) => !item.credit)?.currency || saleCart[0]?.currency || 'CDF');
 }
 
-function renderCreditSales() {
-  creditSalesRows.replaceChildren();
-  creditSalesEmpty.hidden = creditSales.length > 0;
-  for (const sale of creditSales) {
-    const row = document.createElement('tr');
-    const displayDate = /^\d{4}-\d{2}-\d{2}$/.test(sale.date) ? formatDateOnly(sale.date) : sale.date;
-    addCell(row, sale.time ? `${displayDate} à ${sale.time}` : displayDate);
-    addCell(row, sale.client || '—');
-    addCell(row, sale.phone || '—');
-    addCell(row, sale.article);
-    addCell(row, String(sale.quantity));
-    addCell(row, formatMoney(sale.unitPrice, sale.currency));
-    addCell(row, formatMoney(sale.total, sale.currency));
-    addCell(row, sale.user || '—');
-    creditSalesRows.append(row);
-  }
-  creditSalesTotal.textContent = creditSales.length
-    ? `Total des ventes à crédit : ${formatCurrencyTotals(creditSales, (s) => s.total, (s) => s.currency)}`
+function renderCreditZones() {
+  creditZonesList.replaceChildren();
+  creditSalesEmpty.hidden = creditZones.length > 0;
+  creditZones.forEach((zone, zoneIndex) => {
+    const zoneEl = document.createElement('article');
+    zoneEl.className = 'credit-zone';
+
+    const header = document.createElement('div');
+    header.className = 'credit-zone-header';
+    const displayDate = /^\d{4}-\d{2}-\d{2}$/.test(zone.date) ? formatDateOnly(zone.date) : zone.date;
+    const title = document.createElement('strong');
+    title.textContent = `${displayDate}${zone.time ? ` à ${zone.time}` : ''} · Client : ${zone.client || '—'}${zone.phone ? ` · Tél. : ${zone.phone}` : ''}`;
+    const printButton = createActionButton('Imprimer', 'print-credit-zone', String(zoneIndex), `Imprimer la zone du ${displayDate}`);
+    header.append(title, printButton);
+    zoneEl.append(header);
+
+    const tableScroll = document.createElement('div');
+    tableScroll.className = 'table-scroll';
+    const table = document.createElement('table');
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    for (const label of ['Produit', 'Quantité', 'Prix unitaire', 'Total', 'Statut']) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = label;
+      headRow.append(th);
+    }
+    thead.append(headRow);
+    const tbody = document.createElement('tbody');
+    for (const line of zone.lines) {
+      const row = document.createElement('tr');
+      addCell(row, line.article);
+      addCell(row, line.unit ? `${line.quantity} ${line.unit}` : String(line.quantity));
+      addCell(row, formatMoney(line.unitPrice, line.currency));
+      addCell(row, formatMoney(line.total, line.currency));
+      addCell(row, line.credit ? `Crédit${line.client ? ` — ${line.client}` : ''}` : 'Payé');
+      tbody.append(row);
+    }
+    table.append(thead, tbody);
+    tableScroll.append(table);
+    zoneEl.append(tableScroll);
+
+    const footer = document.createElement('div');
+    footer.className = 'credit-zone-footer';
+    footer.textContent = `Total à payer : ${formatMoney(zone.totalDue, zone.currency)} · Payé : ${formatMoney(zone.paid, zone.currency)} · Reste à payer : ${formatMoney(zone.remaining, zone.currency)}`;
+    zoneEl.append(footer);
+
+    creditZonesList.append(zoneEl);
+  });
+  creditSalesTotal.textContent = creditZones.length
+    ? `Total des zones à crédit — Reste à payer : ${formatCurrencyTotals(creditZones, (z) => z.remaining, (z) => z.currency)}`
     : '';
 }
+
+creditZonesList.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-action="print-credit-zone"]');
+  if (!button) return;
+  const zone = creditZones[Number(button.dataset.id)];
+  if (!zone) return;
+  const logoUrl = './logo%20bs%20group%20asbl.png';
+  const displayDate = /^\d{4}-\d{2}-\d{2}$/.test(zone.date) ? formatDateOnly(zone.date) : zone.date;
+  const table = document.createElement('table');
+  table.setAttribute('border', '1');
+  table.setAttribute('cellpadding', '5');
+  table.setAttribute('cellspacing', '0');
+  const thead = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  for (const label of ['Produit', 'Quantité', 'Prix unitaire', 'Total', 'Statut']) {
+    const th = document.createElement('th');
+    th.textContent = label;
+    headRow.append(th);
+  }
+  thead.append(headRow);
+  table.append(thead);
+  const tbody = document.createElement('tbody');
+  for (const line of zone.lines) {
+    const row = document.createElement('tr');
+    for (const value of [
+      line.article,
+      line.unit ? `${line.quantity} ${line.unit}` : String(line.quantity),
+      formatMoney(line.unitPrice, line.currency),
+      formatMoney(line.total, line.currency),
+      line.credit ? `Crédit${line.client ? ` — ${line.client}` : ''}` : 'Payé'
+    ]) {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.append(cell);
+    }
+    tbody.append(row);
+  }
+  table.append(tbody);
+  const content = document.createElement('div');
+  const heading = document.createElement('div');
+  heading.style.textAlign = 'center';
+  heading.style.marginBottom = '20px';
+  const logo = document.createElement('img');
+  logo.src = logoUrl;
+  logo.alt = 'BS GROUP';
+  logo.style.maxHeight = '80px';
+  logo.style.marginBottom = '10px';
+  const docTitle = document.createElement('h2');
+  docTitle.style.margin = '5px 0';
+  docTitle.textContent = 'Vente à crédit';
+  heading.append(logo, docTitle);
+  content.append(heading);
+  const infos = [
+    ['Entreprise', company.name],
+    ['Date', zone.time ? `${displayDate} à ${zone.time}` : displayDate],
+    ['Client', zone.client || '—'],
+    ['Téléphone', zone.phone || '—'],
+    ['Validé par', zone.user || '—']
+  ];
+  for (const [label, value] of infos) {
+    const p = document.createElement('p');
+    const strong = document.createElement('strong');
+    strong.textContent = `${label} : `;
+    p.append(strong, document.createTextNode(value));
+    content.append(p);
+  }
+  content.append(table);
+  const totals = document.createElement('p');
+  totals.style.marginTop = '15px';
+  totals.style.fontWeight = 'bold';
+  totals.textContent = `Total à payer : ${formatMoney(zone.totalDue, zone.currency)} · Payé : ${formatMoney(zone.paid, zone.currency)} · Reste à payer : ${formatMoney(zone.remaining, zone.currency)}`;
+  content.append(totals);
+  creditZonePrintContent.replaceChildren(content);
+  creditZonePrintDialog.showModal();
+});
+
+creditZonePrintConfirmButton.addEventListener('click', () => {
+  const closePrintDialog = () => {
+    if (creditZonePrintDialog.open) creditZonePrintDialog.close();
+  };
+  window.addEventListener('afterprint', closePrintDialog, { once: true });
+  window.print();
+});
 
 function clearSaleCart() {
   saleCart = [];

@@ -491,12 +491,7 @@
           <div><p class="eyebrow">Ventes à crédit</p><h2 id="credit-sales-title">Ventes à crédit validées</h2></div>
         </div>
         <p class="app-message" id="credit-sales-message" role="status" aria-live="polite"></p>
-        <div class="table-scroll">
-          <table>
-            <thead><tr><th>Date</th><th>Client</th><th>Téléphone</th><th>Produit</th><th>Quantité</th><th>Prix unitaire</th><th>Total</th><th>Validé par</th></tr></thead>
-            <tbody id="credit-sales-rows"></tbody>
-          </table>
-        </div>
+        <div id="credit-zones-list"></div>
         <p class="empty-state" id="credit-sales-empty">Aucune vente à crédit enregistrée.</p>
         <p class="finance-filter-result" id="credit-sales-total"></p>
       </section>
@@ -523,6 +518,19 @@
             <button class="primary-button" type="submit">Valider <span aria-hidden="true">→</span></button>
           </div>
         </form>
+      </section>
+      </dialog>
+
+      <dialog class="workspace-dialog" id="credit-zone-print-dialog" aria-labelledby="credit-zone-print-title">
+      <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer cette fenêtre">Fermer <span aria-hidden="true">×</span></button>
+      <section class="credit-zone-print-panel" aria-labelledby="credit-zone-print-title">
+        <div class="stock-list-heading">
+          <div><p class="eyebrow">Ventes à crédit</p><h2 id="credit-zone-print-title">Zone de vente</h2></div>
+        </div>
+        <div id="credit-zone-print-content"></div>
+        <div class="form-actions">
+          <button class="primary-button" id="credit-zone-print-confirm-button" type="button">Imprimer <span aria-hidden="true">🖨</span></button>
+        </div>
       </section>
       </dialog>
 
@@ -606,12 +614,7 @@
           </form>
           <p class="sales-period-summary"><span id="sales-period-label">Ventes du jour</span><strong id="sales-period-total">0 CDF</strong></p>
         </div>
-        <div class="table-scroll">
-          <table>
-            <thead><tr><th>Date</th><th>Article</th><th>Quantité</th><th>Prix unitaire</th><th>Total</th><th>Validé par</th><th>Facture</th></tr></thead>
-            <tbody id="sales-rows"></tbody>
-          </table>
-        </div>
+        <div id="sales-zones-list"></div>
         <p class="empty-state" id="sales-empty-state">Aucune vente enregistrée pour cette période.</p>
       </section>
       </div>
