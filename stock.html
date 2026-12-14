@@ -126,6 +126,19 @@
       </section>
 
       <div class="workspace-layout">
+      <div class="workspace-menu">
+        <button class="workspace-menu-toggle" id="workspace-menu-toggle" type="button" aria-label="Afficher le menu" aria-expanded="false" aria-controls="workspace-actions"><span aria-hidden="true">⋮</span></button>
+        <nav class="workspace-actions" id="workspace-actions" aria-label="Ouvrir une section de gestion" hidden>
+          <button class="quiet-button" id="open-stock-entry-button" type="button" aria-haspopup="dialog" aria-controls="stock-entry-dialog">Entrée en stock</button>
+          <button class="quiet-button" id="open-inventory-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog">Articles en stock</button>
+          <button class="quiet-button" id="open-trash-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog" hidden>Corbeille</button>
+          <button class="quiet-button" id="open-restock-button" type="button" aria-haspopup="dialog" aria-controls="restock-dialog">Ravitaillement stock</button>
+          <button class="quiet-button" id="open-finance-button" type="button" aria-haspopup="dialog" aria-controls="finance-dialog">Finance</button>
+          <button class="quiet-button" id="open-credit-sales-button" type="button" aria-haspopup="dialog" aria-controls="credit-sales-dialog">Vente à crédit</button>
+          <button class="quiet-button" id="open-invoice-management-button" type="button" aria-haspopup="dialog" aria-controls="invoice-management-dialog">Gestion des factures</button>
+          <button class="quiet-button" id="open-user-admin-button" type="button" aria-haspopup="dialog" aria-controls="user-admin-dialog" hidden>Gestion utilisateur</button>
+        </nav>
+      </div>
       <div class="workspace-content">
       <p class="app-message" id="inventory-message" role="status" aria-live="polite"></p>
 
@@ -618,16 +631,6 @@
         <p class="empty-state" id="sales-empty-state">Aucune vente enregistrée pour cette période.</p>
       </section>
       </div>
-      <nav class="workspace-actions" aria-label="Ouvrir une section de gestion">
-        <button class="quiet-button" id="open-stock-entry-button" type="button" aria-haspopup="dialog" aria-controls="stock-entry-dialog">Entrée en stock</button>
-        <button class="quiet-button" id="open-inventory-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog">Articles en stock</button>
-        <button class="quiet-button" id="open-trash-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog" hidden>Corbeille</button>
-        <button class="quiet-button" id="open-restock-button" type="button" aria-haspopup="dialog" aria-controls="restock-dialog">Ravitaillement stock</button>
-        <button class="quiet-button" id="open-finance-button" type="button" aria-haspopup="dialog" aria-controls="finance-dialog">Finance</button>
-        <button class="quiet-button" id="open-credit-sales-button" type="button" aria-haspopup="dialog" aria-controls="credit-sales-dialog">Vente à crédit</button>
-        <button class="quiet-button" id="open-invoice-management-button" type="button" aria-haspopup="dialog" aria-controls="invoice-management-dialog">Gestion des factures</button>
-        <button class="quiet-button" id="open-user-admin-button" type="button" aria-haspopup="dialog" aria-controls="user-admin-dialog" hidden>Gestion utilisateur</button>
-      </nav>
       </div>
     </section>
     <p class="app-message setup-message" id="setup-message" role="alert" hidden></p>

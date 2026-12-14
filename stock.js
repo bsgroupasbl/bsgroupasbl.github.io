@@ -205,6 +205,8 @@ const openRestockButton = document.querySelector('#open-restock-button');
 const openInvoiceManagementButton = document.querySelector('#open-invoice-management-button');
 const openUserAdminButton = document.querySelector('#open-user-admin-button');
 const openFinanceButton = document.querySelector('#open-finance-button');
+const workspaceMenuToggle = document.querySelector('#workspace-menu-toggle');
+const workspaceActions = document.querySelector('#workspace-actions');
 const financeDialog = document.querySelector('#finance-dialog');
 const financePanel = document.querySelector('#finance-panel');
 const financeMessage = document.querySelector('#finance-message');
@@ -494,6 +496,27 @@ backToInventoryButton.addEventListener('click', () => {
   inventoryTrash.hidden = true;
   inventoryList.hidden = false;
   showMessage(trashMessage, '');
+});
+
+function setWorkspaceMenuOpen(isOpen) {
+  workspaceActions.hidden = !isOpen;
+  workspaceMenuToggle.setAttribute('aria-expanded', String(isOpen));
+  workspaceMenuToggle.setAttribute('aria-label', isOpen ? 'Masquer le menu' : 'Afficher le menu');
+}
+workspaceMenuToggle.addEventListener('click', () => {
+  setWorkspaceMenuOpen(workspaceActions.hidden);
+});
+workspaceActions.addEventListener('click', (event) => {
+  if (event.target.closest('button')) setWorkspaceMenuOpen(false);
+});
+document.addEventListener('click', (event) => {
+  if (!workspaceActions.hidden && !event.target.closest('.workspace-menu')) setWorkspaceMenuOpen(false);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !workspaceActions.hidden) {
+    setWorkspaceMenuOpen(false);
+    workspaceMenuToggle.focus();
+  }
 });
 
 openRestockButton.addEventListener('click', () => {
@@ -1229,16 +1252,36 @@ salesRangeForm.addEventListener('submit', async (event) => {
     salesFilterButton.setAttribute('aria-expanded', 'false');
   }
 });
+let previewSummary = null;
+let previewFollowing = false;
+
 function hideSaleZonePreview() {
   saleZonePreview.hidden = true;
   saleZonePreview.replaceChildren();
+  previewSummary = null;
+  previewFollowing = false;
 }
 
-function showSaleZonePreview(detail) {
+function moveSaleZonePreview(clientX, clientY) {
+  const gap = 16;
+  const previewWidth = saleZonePreview.offsetWidth;
+  const previewHeight = saleZonePreview.offsetHeight;
+  let left = clientX + gap;
+  let top = clientY + gap;
+  if (left + previewWidth > window.innerWidth - 8) left = clientX - previewWidth - gap;
+  if (top + previewHeight > window.innerHeight - 8) top = clientY - previewHeight - gap;
+  saleZonePreview.style.left = `${Math.max(8, left)}px`;
+  saleZonePreview.style.top = `${Math.max(8, top)}px`;
+}
+
+function showSaleZonePreview(detail, summary, event) {
   const clone = detail.cloneNode(true);
   clone.hidden = false;
   saleZonePreview.replaceChildren(clone);
   saleZonePreview.hidden = false;
+  previewSummary = summary;
+  previewFollowing = true;
+  if (event) moveSaleZonePreview(event.clientX, event.clientY);
 }
 salesZonesList.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-action]');
@@ -1248,9 +1291,14 @@ salesZonesList.addEventListener('click', (event) => {
     const detail = zone?.querySelector('.sale-zone-detail');
     if (!detail) return;
     const willOpen = detail.hidden;
+    if (willOpen) {
+      salesZonesList.querySelectorAll('.sale-zone > .sale-zone-detail').forEach((item) => { item.hidden = true; });
+      salesZonesList.querySelectorAll('.sale-zone > .sale-zone-summary').forEach((item) => { item.setAttribute('aria-expanded', 'false'); });
+      hideSaleZonePreview();
+    }
     detail.hidden = !willOpen;
     button.setAttribute('aria-expanded', String(willOpen));
-    if (willOpen) hideSaleZonePreview();
+    if (!willOpen && previewSummary === button) hideSaleZonePreview();
     return;
   }
   if (button.dataset.action === 'print-invoice') {
@@ -1270,13 +1318,37 @@ salesZonesList.addEventListener('mouseover', (event) => {
   const summary = event.target.closest('.sale-zone-summary');
   if (!summary || summary.getAttribute('aria-expanded') === 'true') return;
   const detail = summary.closest('.sale-zone')?.querySelector('.sale-zone-detail');
-  if (detail) showSaleZonePreview(detail);
+  if (detail) showSaleZonePreview(detail, summary, event);
+});
+salesZonesList.addEventListener('mousemove', (event) => {
+  if (saleZonePreview.hidden) return;
+  if (event.target.closest?.('.sale-zone-preview')) {
+    previewFollowing = false;
+    return;
+  }
+  if (previewFollowing && previewSummary?.contains(event.target)) {
+    moveSaleZonePreview(event.clientX, event.clientY);
+  }
 });
 salesZonesList.addEventListener('mouseout', (event) => {
   const summary = event.target.closest('.sale-zone-summary');
   const inPreview = event.target.closest('.sale-zone-preview');
-  if (!summary && !inPreview) return;
-  if (event.relatedTarget && (summary?.contains(event.relatedTarget) || saleZonePreview.contains(event.relatedTarget))) return;
+  if (inPreview) {
+    if (event.relatedTarget && previewSummary?.contains(event.relatedTarget)) return;
+    hideSaleZonePreview();
+    return;
+  }
+  if (summary && summary === previewSummary) previewFollowing = false;
+});
+document.addEventListener('mousemove', (event) => {
+  if (saleZonePreview.hidden || previewFollowing) return;
+  if (event.target.closest?.('.sale-zone-preview')) return;
+  if (previewSummary?.contains(event.target)) return;
+  const grace = 32;
+  const rect = saleZonePreview.getBoundingClientRect();
+  if (event.clientX >= rect.left - grace && event.clientX <= rect.right + grace && event.clientY >= rect.top - grace && event.clientY <= rect.bottom + grace) return;
+  const summaryRect = previewSummary?.getBoundingClientRect();
+  if (summaryRect && event.clientX >= summaryRect.left - grace && event.clientX <= summaryRect.right + grace && event.clientY >= summaryRect.top - grace && event.clientY <= summaryRect.bottom + grace) return;
   hideSaleZonePreview();
 });
 invoiceManagementRows.addEventListener('click', (event) => {
@@ -1633,6 +1705,7 @@ function showLogin() {
   saleZonePreview.replaceChildren();
   saleZonePreview.hidden = true;
   salesZonesList.append(saleZonePreview);
+  setWorkspaceMenuOpen(false);
   invoiceManagementRows.replaceChildren();
   currentInvoices = [];
   showMessage(inventoryMessage, '');

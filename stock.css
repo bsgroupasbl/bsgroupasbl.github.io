@@ -67,9 +67,12 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .stock-alert { background: rgba(255, 253, 248, 0.9); border-left: 3px solid var(--gold); border-radius: 3px; font-size: 0.85rem; padding: 10px 12px; }
 .stock-alert-expiry { border-left-color: var(--gold); }
 .stock-alert-expired, .stock-alert-low-stock { border-left-color: var(--coral); }
-.workspace-layout { align-items: start; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr) 260px; }
+.workspace-layout { align-items: start; display: grid; gap: 28px; grid-template-columns: 52px minmax(0, 1fr); }
 .workspace-content { min-width: 0; }
-.workspace-actions { align-self: start; background: linear-gradient(145deg, rgba(255, 253, 248, 0.92), rgba(233, 239, 232, 0.82)); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(23, 49, 58, 0.06); display: grid; gap: 8px; padding: 12px; position: sticky; top: 20px; width: 100%; }
+.workspace-menu { align-self: start; position: sticky; top: 20px; }
+.workspace-menu-toggle { align-items: center; background: linear-gradient(145deg, rgba(255, 253, 248, 0.96), rgba(237, 241, 234, 0.86)); border: 1px solid var(--line); border-radius: 5px; color: var(--ink); cursor: pointer; display: flex; font-size: 1.4rem; height: 44px; justify-content: center; line-height: 1; padding: 0; transition: background 160ms ease, border-color 160ms ease, color 160ms ease; width: 44px; }
+.workspace-menu-toggle:hover { background: linear-gradient(145deg, #fffdf8, #f6e8df); border-color: var(--coral); color: var(--coral); }
+.workspace-actions { background: linear-gradient(145deg, rgba(255, 253, 248, 0.98), rgba(233, 239, 232, 0.98)); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 24px 70px rgba(15, 30, 34, 0.24); display: grid; gap: 8px; left: 0; max-width: calc(100vw - 48px); padding: 12px; position: absolute; top: calc(100% + 8px); width: 260px; z-index: 60; }
 .workspace-actions .quiet-button { background: linear-gradient(145deg, #fffdf8, #eef2eb); text-align: left; width: 100%; }
 .workspace-dialog { background: linear-gradient(145deg, #fffdf8, #f0f4ee); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 70px rgba(15, 30, 34, 0.24); color: var(--ink); max-height: 88vh; max-width: 1480px; overflow: auto; overscroll-behavior: contain; padding: 20px 30px 30px; width: calc(100% - 32px); }
 .workspace-dialog::backdrop { backdrop-filter: blur(0.6px); background: rgba(15, 30, 34, 0.45); }
@@ -229,9 +232,8 @@ td:first-child { font-weight: bold; }
   .back-link { padding-top: 5px; white-space: nowrap; }
   .login-panel { margin-top: 8vh; }
   .inventory-panel { padding-top: 30px; }
-  .workspace-layout { grid-template-columns: minmax(0, 1fr); }
-  .workspace-content { grid-row: 2; }
-  .workspace-actions { grid-row: 1; justify-self: end; max-width: 260px; position: static; }
+  .workspace-layout { gap: 16px; grid-template-columns: 52px minmax(0, 1fr); }
+  .workspace-actions { width: min(260px, calc(100vw - 80px)); }
   .inventory-heading { align-items: flex-start; flex-direction: column; gap: 18px; }
   .inventory-session-actions { align-items: flex-start; }
   .inventory-heading h1 { font-size: 2.25rem; }
@@ -353,7 +355,7 @@ td:first-child { font-weight: bold; }
 .sale-zone-summary[aria-expanded="true"]::after { content: '▾'; }
 .sale-zone-detail { margin-top: 10px; }
 .sale-zone-detail-header { display: flex; justify-content: flex-end; margin-bottom: 10px; }
-.sale-zone-preview { background: var(--white); border: 1px solid var(--line); box-shadow: 0 24px 70px rgba(15, 30, 34, 0.24); left: 50%; max-height: 88vh; overflow: auto; padding: 14px; position: fixed; top: 50%; transform: translate(-50%, -50%); width: min(1100px, calc(100% - 32px)); z-index: 50; }
+.sale-zone-preview { background: var(--white); border: 1px solid var(--line); box-shadow: 0 24px 70px rgba(15, 30, 34, 0.24); left: 0; max-height: 88vh; overflow: auto; padding: 14px; position: fixed; top: 0; width: min(900px, calc(100vw - 32px)); z-index: 50; }
 .sale-zone-preview:not([hidden]) { display: block; }
 
 @media print {
