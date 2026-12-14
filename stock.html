@@ -7,7 +7,7 @@
   <title>Gestion de stock | BS GROUP</title>
   <link rel="stylesheet" href="stock.css?v=dialog-lock-1">
   <link rel="stylesheet" href="loading.css?v=loading-1">
-  <script type="module" src="stock.js?v=dialog-lock-2"></script>
+  <script type="module" src="stock.js?v=session-lock-1"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script>
     emailjs.init("Nq0YSbj2WGZWCY9Ri");
@@ -57,10 +57,22 @@
       <h1 id="session-lock-title">Votre session est fermée</h1>
       <p class="login-company">Après 30 minutes sans activité, saisissez uniquement votre mot de passe pour reprendre.</p>
       <form id="session-renewal-form">
+        <label for="renewal-full-name">Prénom &amp; Nom</label>
+        <input id="renewal-full-name" name="full_name" autocomplete="name" readonly>
         <label for="renewal-password">Mot de passe</label>
-        <input id="renewal-password" name="password" type="password" autocomplete="current-password" required>
+        <div class="password-input">
+          <input id="renewal-password" name="password" type="password" autocomplete="current-password" required>
+          <button class="password-toggle" id="toggle-renewal-password-visibility" type="button" aria-label="Afficher le mot de passe" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+              <path class="password-eye-slash" d="m3 3 18 18"></path>
+            </svg>
+          </button>
+        </div>
         <button class="primary-button" id="session-renewal-button" type="submit">Renouveler la session <span aria-hidden="true">→</span></button>
       </form>
+      <button class="quiet-button" id="show-renewal-password-reset-button" type="button" hidden>Mot de passe oublié ? Contactez l'Administrateur </button>
       <p class="app-message" id="session-renewal-message" role="status" aria-live="polite"></p>
     </dialog>
 
@@ -91,10 +103,11 @@
       <p class="app-message" id="password-setup-message" role="status" aria-live="polite"></p>
     </section>
     <section class="inventory-panel" id="inventory-panel" hidden aria-labelledby="inventory-title">
-      <div class="inventory-heading">
-        <div class="workspace-menu">
-          <button class="workspace-menu-toggle" id="workspace-menu-toggle" type="button" aria-label="Afficher le menu" aria-expanded="false" aria-controls="workspace-actions"><span aria-hidden="true">⋮</span></button>
-          <nav class="workspace-actions" id="workspace-actions" aria-label="Ouvrir une section de gestion" hidden>
+      <nav class="workspace-actions" id="workspace-actions" aria-label="Ouvrir une section de gestion" hidden>
+        <div class="workspace-sidebar-header">
+          <img class="workspace-sidebar-logo" src="./logo%20bs%20group%20asbl.png" alt="BS GROUP">
+          <span id="workspace-sidebar-toggle-slot"></span>
+        </div>
             <button class="quiet-button" id="open-stock-entry-button" type="button" aria-haspopup="dialog" aria-controls="stock-entry-dialog">Entrée en stock</button>
             <button class="quiet-button" id="open-inventory-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog">Articles en stock</button>
             <button class="quiet-button" id="open-trash-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog" hidden>Corbeille</button>
@@ -103,7 +116,11 @@
             <button class="quiet-button" id="open-credit-sales-button" type="button" aria-haspopup="dialog" aria-controls="credit-sales-dialog">Vente à crédit</button>
             <button class="quiet-button" id="open-invoice-management-button" type="button" aria-haspopup="dialog" aria-controls="invoice-management-dialog">Gestion des factures</button>
             <button class="quiet-button" id="open-user-admin-button" type="button" aria-haspopup="dialog" aria-controls="user-admin-dialog" hidden>Gestion utilisateur</button>
-          </nav>
+      </nav>
+      <div class="inventory-main">
+      <div class="inventory-heading">
+        <div class="workspace-menu">
+          <button class="workspace-menu-toggle" id="workspace-menu-toggle" type="button" aria-label="Afficher le menu" aria-expanded="false" aria-controls="workspace-actions"><span aria-hidden="true">⋮</span></button>
         </div>
         <div>
           <p class="eyebrow">Espace entreprise</p>
@@ -619,6 +636,7 @@
         <div id="sales-zones-list"></div>
         <p class="empty-state" id="sales-empty-state">Aucune vente enregistrée pour cette période.</p>
       </section>
+      </div>
       </div>
       </div>
     </section>

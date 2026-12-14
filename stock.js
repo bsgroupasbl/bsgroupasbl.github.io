@@ -43,6 +43,10 @@ const sessionLockDialog = document.querySelector('#session-lock-dialog');
 const sessionRenewalForm = document.querySelector('#session-renewal-form');
 const sessionRenewalButton = document.querySelector('#session-renewal-button');
 const sessionRenewalMessage = document.querySelector('#session-renewal-message');
+const renewalFullNameInput = document.querySelector('#renewal-full-name');
+const renewalPasswordInput = document.querySelector('#renewal-password');
+const toggleRenewalPasswordVisibilityButton = document.querySelector('#toggle-renewal-password-visibility');
+const showRenewalPasswordResetButton = document.querySelector('#show-renewal-password-reset-button');
 const passwordResetPanel = document.querySelector('#password-reset-panel');
 const passwordSetupPanel = document.querySelector('#password-setup-panel');
 const inventoryPanel = document.querySelector('#inventory-panel');
@@ -210,6 +214,8 @@ const openUserAdminButton = document.querySelector('#open-user-admin-button');
 const openFinanceButton = document.querySelector('#open-finance-button');
 const workspaceMenuToggle = document.querySelector('#workspace-menu-toggle');
 const workspaceActions = document.querySelector('#workspace-actions');
+const workspaceMenuHome = workspaceMenuToggle.parentElement;
+const workspaceSidebarToggleSlot = document.querySelector('#workspace-sidebar-toggle-slot');
 const financeDialog = document.querySelector('#finance-dialog');
 const financePanel = document.querySelector('#finance-panel');
 const financeMessage = document.querySelector('#finance-message');
@@ -312,7 +318,8 @@ let managedUsers = [];
 let selectedManagedUser;
 let activeUserId;
 let lockedUserId;
-let lockedUserName;
+let lockedFirstName;
+let lockedLastName;
 let lockedCompany;
 let sessionLocked = false;
 let idleTimeoutId;
@@ -508,6 +515,7 @@ backToInventoryButton.addEventListener('click', () => {
 
 function setWorkspaceMenuOpen(isOpen) {
   workspaceActions.hidden = !isOpen;
+  (isOpen ? workspaceSidebarToggleSlot : workspaceMenuHome).append(workspaceMenuToggle);
   workspaceMenuToggle.setAttribute('aria-expanded', String(isOpen));
   workspaceMenuToggle.setAttribute('aria-label', isOpen ? 'Masquer le menu' : 'Afficher le menu');
 }
@@ -515,10 +523,11 @@ workspaceMenuToggle.addEventListener('click', () => {
   setWorkspaceMenuOpen(workspaceActions.hidden);
 });
 workspaceActions.addEventListener('click', (event) => {
-  if (event.target.closest('button')) setWorkspaceMenuOpen(false);
+  const button = event.target.closest('button');
+  if (button && button !== workspaceMenuToggle) setWorkspaceMenuOpen(false);
 });
 document.addEventListener('click', (event) => {
-  if (!workspaceActions.hidden && !event.target.closest('.workspace-menu')) setWorkspaceMenuOpen(false);
+  if (!workspaceActions.hidden && !event.target.closest('.workspace-menu, .workspace-actions')) setWorkspaceMenuOpen(false);
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !workspaceActions.hidden) {
@@ -758,6 +767,24 @@ togglePasswordVisibilityButton.addEventListener('click', () => {
   passwordInput.type = showPassword ? 'text' : 'password';
   togglePasswordVisibilityButton.setAttribute('aria-label', showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
   togglePasswordVisibilityButton.setAttribute('aria-pressed', String(showPassword));
+});
+toggleRenewalPasswordVisibilityButton.addEventListener('click', () => {
+  const showPassword = renewalPasswordInput.type === 'password';
+  renewalPasswordInput.type = showPassword ? 'text' : 'password';
+  toggleRenewalPasswordVisibilityButton.setAttribute('aria-label', showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+  toggleRenewalPasswordVisibilityButton.setAttribute('aria-pressed', String(showPassword));
+});
+sessionRenewalForm.addEventListener('reset', () => {
+  renewalPasswordInput.type = 'password';
+  toggleRenewalPasswordVisibilityButton.setAttribute('aria-label', 'Afficher le mot de passe');
+  toggleRenewalPasswordVisibilityButton.setAttribute('aria-pressed', 'false');
+});
+showRenewalPasswordResetButton.addEventListener('click', () => {
+  if (sessionLockDialog.open) sessionLockDialog.close();
+  showLogin();
+  loginPanel.hidden = true;
+  passwordResetPanel.hidden = false;
+  showMessage(passwordResetMessage, '');
 });
 loginForm.addEventListener('reset', () => {
   passwordInput.type = 'password';
@@ -1592,24 +1619,23 @@ async function authenticate(form, button, message, pendingMessage) {
   const selectedCompany = sessionLocked
     ? (lockedCompany || companyKey)
     : String(formData.get('company'));
-  const fullName = sessionLocked
-    ? (lockedUserName || '')
-    : String(formData.get('full_name')).trim();
+  const password = String(formData.get('password'));
+  const payload = sessionLocked
+    ? { first_name: lockedFirstName || '', last_name: lockedLastName || '', company: selectedCompany, password }
+    : { full_name: String(formData.get('full_name')).trim(), company: selectedCompany, password };
   const { data, error } = await supabase.functions.invoke('login-by-name', {
-    body: {
-      full_name: fullName,
-      company: selectedCompany,
-      password: String(formData.get('password'))
-    }
+    body: payload
   });
   button.disabled = false;
   if (error || !data?.session) {
     if (showPasswordResetButton) showPasswordResetButton.hidden = false;
+    if (sessionLocked && showRenewalPasswordResetButton) showRenewalPasswordResetButton.hidden = false;
     showMessage(message, data?.error || await loginFunctionErrorMessage(error), true);
     return;
   }
 
   if (showPasswordResetButton) showPasswordResetButton.hidden = true;
+  if (showRenewalPasswordResetButton) showRenewalPasswordResetButton.hidden = true;
   if (!sessionLocked) companyKey = selectedCompany;
   const { error: sessionError } = await supabase.auth.setSession(data.session);
   if (sessionError) {
@@ -1675,7 +1701,8 @@ async function showInventory(userId) {
   if (sessionLocked) {
     sessionLocked = false;
     lockedUserId = undefined;
-    lockedUserName = undefined;
+    lockedFirstName = undefined;
+  lockedLastName = undefined;
     lockedCompany = undefined;
     sessionLockDialog.close();
     showMessage(sessionRenewalMessage, '');
@@ -1694,7 +1721,8 @@ function showLogin() {
   sessionLocked = false;
   activeUserId = undefined;
   lockedUserId = undefined;
-  lockedUserName = undefined;
+  lockedFirstName = undefined;
+  lockedLastName = undefined;
   lockedCompany = undefined;
   lastActivityAt = 0;
   if (sessionLockDialog.open) sessionLockDialog.close();
@@ -1890,11 +1918,17 @@ async function lockSession() {
   if (!profile || sessionLocked) return;
   sessionLocked = true;
   lockedUserId = activeUserId;
-  lockedUserName = `${profile.first_name || ''} ${profile.last_name || ''}`.trim();
+  lockedFirstName = profile.first_name || '';
+  lockedLastName = profile.last_name || '';
   lockedCompany = companyKey;
   window.clearTimeout(idleTimeoutId);
   idleTimeoutId = undefined;
   sessionRenewalForm.reset();
+  renewalFullNameInput.value = `${lockedFirstName} ${lockedLastName}`.trim();
+  renewalPasswordInput.type = 'password';
+  toggleRenewalPasswordVisibilityButton.setAttribute('aria-label', 'Afficher le mot de passe');
+  toggleRenewalPasswordVisibilityButton.setAttribute('aria-pressed', 'false');
+  showRenewalPasswordResetButton.hidden = true;
   showMessage(sessionRenewalMessage, 'Session fermée après 30 minutes sans activité. Saisissez votre mot de passe pour reprendre.');
   if (!sessionLockDialog.open) sessionLockDialog.showModal();
 
