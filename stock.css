@@ -409,12 +409,15 @@ td:first-child { font-weight: bold; }
 .sale-zone-preview:not([hidden]), .credit-zone-preview:not([hidden]) { display: block; }
 
 /* === Layout : barre latérale à gauche, contenu à droite === */
-.inventory-panel { display: flex; flex-direction: row; min-height: 100vh; overflow: hidden; }
-.workspace-actions { width: 250px; flex-shrink: 0; height: 100vh; overflow-y: auto; position: static; top: auto; left: auto; z-index: auto; }
-.inventory-main { flex: 1; margin-left: 0; width: 100%; min-width: 0; overflow-y: auto; }
+.inventory-panel { display: flex; flex-direction: row; min-height: auto; overflow: hidden; align-items: flex-start; }
+.workspace-actions { width: 250px; flex-shrink: 0; height: auto; overflow-y: auto; position: static; top: auto; left: auto; z-index: auto; }
+.inventory-main { flex: 1; margin-left: 0; width: 100%; min-width: 0; overflow-y: auto; height: auto; }
 /* Quand la barre est affichée, elle pousse le contenu vers la droite */
 .inventory-panel:has(> .workspace-actions:not([hidden])) .inventory-main { margin-left: 250px; width: calc(100% - 250px); }
-.workspace-layout { display: flex; flex-direction: row; }
+.workspace-layout { display: flex; flex-direction: row; height: auto; }
+/* Les dialogues sont cachés par défaut, jamais d'espace réservé */
+.workspace-dialog { display: none !important; }
+.workspace-dialog[open] { display: block !important; }
 
 /* Cacher tout élément invisible qui prend encore de la place */
 [hidden], [visibility="hidden"], [style*="opacity: 0"], [style*="visibility: hidden"] { display: none !important; }
