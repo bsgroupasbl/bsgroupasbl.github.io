@@ -129,3 +129,10 @@ drop policy if exists "Managers can delete company inventory" on public.inventor
 -- values ('UUID_DU_COMPTE', 'pharma', 'manager');
 -- Exemple administrateur: insert into public.profiles (user_id, company, role)
 -- values ('UUID_DU_COMPTE', null, 'admin');
+-- Migration: add sous_compagnie_id to profiles
+alter table public.profiles add column if not exists sous_compagnie_id uuid references public.sous_compagnies (id);
+
+-- Migration: add sous_compagnie_id to inventory
+alter table public.inventory add column if not exists sous_compagnie_id uuid references public.sous_compagnies (id);
+
+alter table public.sales add column if not exists sous_compagnie_id uuid references public.sous_compagnies (id);

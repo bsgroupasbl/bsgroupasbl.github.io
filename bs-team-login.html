@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BS TEAM · Connexion</title>
+  <link rel="stylesheet" href="stock.css">
+</head>
+<body>
+  <main class="auth-shell">
+    <section class="login-panel" id="login-panel" aria-labelledby="login-title">
+      <h1 id="login-title">Connexion BS TEAM</h1>
+      <form id="login-form">
+        <label class="visually-hidden" for="full-name">Prénom et Nom</label>
+        <input id="full-name" name="full_name" autocomplete="name" maxlength="121" placeholder="Prénom et Nom" required>
+        <label class="visually-hidden" for="password">Mot de passe</label>
+        <div class="password-input">
+          <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Mot de passe" required>
+          <button class="password-toggle" id="toggle-password-visibility" type="button" aria-label="Afficher le mot de passe" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+              <path class="password-eye-slash" d="m3 3 18 18"></path>
+            </svg>
+          </button>
+        </div>
+        <label class="visually-hidden" for="company-name">Emplacement</label>
+        <input id="company-name" name="sous_compagnie" autocomplete="organization" placeholder="Emplacement" required>
+        <button class="primary-button" id="login-submit-button" type="submit">Se connecter</button>
+      </form>
+      <p class="app-message" id="login-message" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <script type="module">
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+    import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const form = document.querySelector('#login-form');
+    const btn = document.querySelector('#login-submit-button');
+    const msg = document.querySelector('#login-message');
+    const toggle = document.querySelector('#toggle-password-visibility');
+    const pwd = document.querySelector('#password');
+    toggle.addEventListener('click', () => {
+      const show = pwd.type === 'password';
+      pwd.type = show ? 'text' : 'password';
+      toggle.setAttribute('aria-pressed', String(show));
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      btn.disabled = true;
+      msg.textContent = 'Connexion en cours…';
+      const fd = new FormData(form);
+      const fullName = String(fd.get('full_name')).trim().replace(/\s+/g, ' ');
+      const parts = fullName.split(' ');
+      const firstName = parts[0] || '';
+      const lastName = parts.slice(1).join(' ');
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/login-by-name`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY },
+        body: JSON.stringify({
+          first_name: firstName,
+          last_name: lastName,
+          sous_compagnie: String(fd.get('sous_compagnie')).trim(),
+          password: String(fd.get('password'))
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.session) {
+        msg.textContent = data.error || 'Nom, Mot de passe ou Emplacement incorrect';
+        btn.disabled = false;
+        return;
+      }
+      await supabase.auth.setSession(data.session);
+      localStorage.setItem('bs_sous_compagnie', String(fd.get('sous_compagnie')).trim());
+      window.location.href = 'stock.html';
+    });
+  </script>
+</body>
+</html>

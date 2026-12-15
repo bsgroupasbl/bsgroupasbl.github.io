@@ -113,7 +113,7 @@ function updatePendingSalesBanner() {
   const pending = getPendingSales();
   if (pending.length > 0) {
     pendingSalesBanner.hidden = false;
-    pendingSalesBanner.textContent = `⚠️ ${pending.length} vente(s) en attente de synchronisation (hors-ligne). Synchronisation automatique dès le retour de la connexion…`;
+    pendingSalesBanner.textContent = `⚠︝ ${pending.length} vente(s) en attente de synchronisation (hors-ligne). Synchronisation automatique dès le retour de la connexion…`;
   } else {
     pendingSalesBanner.hidden = true;
     pendingSalesBanner.textContent = '';
@@ -749,6 +749,7 @@ if (SUPABASE_URL.includes('YOUR_PROJECT_ID') || SUPABASE_ANON_KEY.includes('YOUR
     global: { fetch: loadingFetch },
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
+  window.supabase = supabase;
   initialize();
 }
 
@@ -1235,7 +1236,7 @@ saleSubmitButton.addEventListener('click', async () => {
     clearSaleCart();
     resetSaleForm();
     await loadProducts();
-    showMessage(saleMessage, '⚠️ Pas de connexion Internet. Vente enregistrée en attente de synchronisation !');
+    showMessage(saleMessage, '⚠︝ Pas de connexion Internet. Vente enregistrée en attente de synchronisation !');
     return;
   }
 
@@ -1256,7 +1257,7 @@ saleSubmitButton.addEventListener('click', async () => {
       clearSaleCart();
       resetSaleForm();
       await loadProducts();
-      showMessage(saleMessage, '⚠️ Problème réseau détecté. Vente enregistrée en attente de validation automatique.');
+      showMessage(saleMessage, '⚠︝ Problème réseau détecté. Vente enregistrée en attente de validation automatique.');
       return;
     }
 
@@ -1960,12 +1961,22 @@ async function loadProducts() {
   stockAlerts.hidden = true;
   stockAlertList.replaceChildren();
   showMessage(inventoryMessage, 'Chargement du stock…');
-  const { data, error } = await supabase
+  let query = supabase
     .from('inventory')
-    .select('id, name, sku, quantity, unit, unit_price, price_currency, threshold, batch, expiry, expiry_alert_months')
-    .eq('company', companyKey)
+    .select('id, name, sku, quantity, unit, unit_price, price_currency, threshold, batch, expiry, expiry_alert_months, sous_compagnie_id')
     .is('deleted_at', null)
     .order('name');
+  if (profile?.role !== 'admin') {
+    const scName = localStorage.getItem('bs_sous_compagnie');
+    if (scName) {
+      const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
+      if (sc?.id) query = query.eq('sous_compagnie_id', sc.id);
+      else query = query.eq('company', companyKey);
+    } else {
+      query = query.eq('company', companyKey);
+    }
+  }
+  const { data, error } = await query;
   if (error) {
     if (requestId === productsLoadRequestId) {
       const migrationRequired = error.message?.includes('expiry_alert_months');
@@ -2031,13 +2042,12 @@ async function loadSales() {
   const salesCompany = companyKey;
   const pageSize = 1000;
   const sales = [];
-  showMessage(saleMessage, 'Chargement des ventes…');
+  showMessage(saleMessage, 'Chargement des ventes�');
 
   for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await supabase
+    let salesQuery = supabase
       .from('sales')
-      .select('id, company, item_name, quantity, unit_price, total_amount, currency, sold_at, sold_by_name, sale_batch_id, batch_position')
-      .eq('company', salesCompany)
+      .select('id, company, item_name, quantity, unit_price, total_amount, currency, sold_at, sold_by_name, sale_batch_id, batch_position, sous_compagnie_id')
       .is('voided_at', null)
       .is('invoice_archived_at', null)
       .gte('sold_at', salesRange.start)
@@ -2046,6 +2056,17 @@ async function loadSales() {
       .order('sale_batch_id', { ascending: false })
       .order('batch_position', { ascending: true })
       .range(offset, offset + pageSize - 1);
+    if (profile?.role !== 'admin') {
+      const scName = localStorage.getItem('bs_sous_compagnie');
+      if (scName) {
+        const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
+        if (sc?.id) salesQuery = salesQuery.eq('sous_compagnie_id', sc.id);
+        else salesQuery = salesQuery.eq('company', salesCompany);
+      } else {
+        salesQuery = salesQuery.eq('company', salesCompany);
+      }
+    }
+    const { data, error } = await salesQuery;
     if (requestId !== salesLoadRequestId) return false;
     if (error) {
       const schemaColumns = ['sold_by_name', 'sale_batch_id', 'batch_position'];
@@ -3870,3 +3891,131 @@ function salesManagementErrorMessage(error) {
     ? `Mise à jour SQL requise. Exécutez supabase/sales-invoices-management.sql après les migrations précédentes : ${message}`
     : friendlyError(error);
 }
+
+// === Configuration: Gestion Compagnie ===
+(function () {
+  const tabUsers = document.querySelector('#tab-users');
+  const tabCompanies = document.querySelector('#tab-companies');
+  const usersView = document.querySelector('#config-users-view');
+  const companiesView = document.querySelector('#config-companies-view');
+  const companyCards = document.querySelectorAll('.company-card');
+  const detailView = document.querySelector('#company-detail-view');
+  const detailTitle = document.querySelector('#company-detail-title');
+  const subcompaniesList = document.querySelector('#subcompanies-list');
+  const addBtn = document.querySelector('#add-subcompany-button');
+  const formView = document.querySelector('#subcompany-form-view');
+  const form = document.querySelector('#subcompany-form');
+  const cancelBtn = document.querySelector('#cancel-subcompany');
+  const formTitle = document.querySelector('#subcompany-form-title');
+  let currentMother = null;
+  let editingId = null;
+
+  function showTab(name) {
+    if (name === 'users') {
+      tabUsers?.classList.add('active'); tabCompanies?.classList.remove('active');
+      if (usersView) usersView.hidden = false;
+      if (companiesView) companiesView.hidden = true;
+    } else {
+      tabCompanies?.classList.add('active'); tabUsers?.classList.remove('active');
+      if (usersView) usersView.hidden = true;
+      if (companiesView) companiesView.hidden = false;
+      if (detailView) detailView.hidden = true;
+      if (formView) formView.hidden = true;
+    }
+  }
+  tabUsers?.addEventListener('click', () => showTab('users'));
+  tabCompanies?.addEventListener('click', () => showTab('companies'));
+
+  async function loadCounts() {
+    if (!window.supabase) return;
+    for (const m of ['BS GROUP', 'BS TEAM']) {
+      const { count } = await window.supabase.from('sous_compagnies').select('id', { count: 'exact', head: true }).eq('compagnie_mere', m);
+      const el = document.querySelector(m === 'BS GROUP' ? '#count-bs-group' : '#count-bs-team');
+      if (el) el.textContent = `${count || 0} sous-compagnies`;
+    }
+  }
+
+  async function loadSubcompanies(mother) {
+    currentMother = mother;
+    if (detailTitle) detailTitle.textContent = mother;
+    if (detailView) detailView.hidden = false;
+    if (formView) formView.hidden = true;
+    if (!subcompaniesList) return;
+    subcompaniesList.innerHTML = '';
+    const { data } = await window.supabase.from('sous_compagnies').select('*').eq('compagnie_mere', mother).order('nom');
+    (data || []).forEach((sc) => {
+      const row = document.createElement('div');
+      row.className = 'subcompany-row';
+      row.innerHTML = `<strong>${sc.nom}</strong> � ${sc.categorie || ''} � ${sc.sous_categorie || ''} � ${sc.ville || ''} <button data-action="edit" data-id="${sc.id}">Modifier</button> <button data-action="delete" data-id="${sc.id}">Supprimer</button>`;
+      subcompaniesList.appendChild(row);
+    });
+    subcompaniesList.querySelectorAll('button[data-action]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const id = b.dataset.id;
+        if (b.dataset.action === 'delete') {
+          await window.supabase.from('sous_compagnies').delete().eq('id', id);
+          loadSubcompanies(currentMother);
+          loadCounts();
+        } else {
+          const { data } = await window.supabase.from('sous_compagnies').select('*').eq('id', id).single();
+          editingId = id;
+          if (form) {
+            form.nom.value = data.nom || '';
+            form.pays.value = data.pays || '';
+            form.province.value = data.province || '';
+            form.ville.value = data.ville || '';
+            form.commune.value = data.commune || '';
+            form.quartier.value = data.quartier || '';
+            form.avenue.value = data.avenue || '';
+            form.categorie.value = data.categorie || '�ducation';
+            form.sous_categorie.value = data.sous_categorie || '';
+          }
+          if (formTitle) formTitle.textContent = 'Modifier la sous-compagnie';
+          if (formView) formView.hidden = false;
+        }
+      });
+    });
+  }
+
+  companyCards.forEach((card) => {
+    card.addEventListener('click', () => loadSubcompanies(card.dataset.company));
+  });
+
+  addBtn?.addEventListener('click', () => {
+    editingId = null;
+    if (form) form.reset();
+    if (formTitle) formTitle.textContent = 'Ajouter une sous-compagnie';
+    if (formView) formView.hidden = false;
+  });
+  cancelBtn?.addEventListener('click', () => { if (formView) formView.hidden = true; });
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const payload = {
+      nom: String(fd.get('nom')).trim(),
+      pays: String(fd.get('pays')).trim() || null,
+      province: String(fd.get('province')).trim() || null,
+      ville: String(fd.get('ville')).trim() || null,
+      commune: String(fd.get('commune')).trim() || null,
+      quartier: String(fd.get('quartier')).trim() || null,
+      avenue: String(fd.get('avenue')).trim() || null,
+      categorie: String(fd.get('categorie')),
+      sous_categorie: String(fd.get('sous_categorie')).trim() || null,
+      compagnie_mere: currentMother
+    };
+    if (editingId) {
+      await window.supabase.from('sous_compagnies').update(payload).eq('id', editingId);
+    } else {
+      await window.supabase.from('sous_compagnies').insert(payload);
+    }
+    if (formView) formView.hidden = true;
+    loadSubcompanies(currentMother);
+    loadCounts();
+  });
+
+  // expose supabase globally if not already
+  if (!window.supabase && window.supabase === undefined) {
+    // best-effort: stock.js defines supabase locally; rely on existing global if present
+  }
+})();

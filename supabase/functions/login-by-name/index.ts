@@ -34,10 +34,11 @@ Deno.serve(async (request: Request) => {
 
   let payload: {
     full_name?: unknown;
-    first_name?: unknown;
-    last_name?: unknown;
-    company?: unknown;
-    password?: unknown;
+  first_name?: unknown;
+  last_name?: unknown;
+  company?: unknown;
+  sous_compagnie?: unknown;
+  password?: unknown;
   };
   try {
     payload = await request.json();
@@ -51,8 +52,9 @@ Deno.serve(async (request: Request) => {
   const fullName = typeof payload.full_name === 'string' ? payload.full_name.trim().replace(/\s+/g, ' ') : '';
   const firstName = typeof payload.first_name === 'string' ? payload.first_name.trim() : '';
   const lastName = typeof payload.last_name === 'string' ? payload.last_name.trim() : '';
-  const company = typeof payload.company === 'string' ? payload.company : '';
-  const password = typeof payload.password === 'string' ? payload.password : '';
+const company = typeof payload.company === 'string' ? payload.company : '';
+const sousCompagnieName = typeof payload.sous_compagnie === 'string' ? payload.sous_compagnie.trim() : '';
+const password = typeof payload.password === 'string' ? payload.password : '';
   const validName = /^[\p{L}][\p{L} '-]{0,59}$/u;
   const validFullName = /^[\p{L}][\p{L} '-]{1,120}$/u;
   const validCompanies = new Set(['print', 'cafe', 'pharma', 'tech']);
@@ -86,20 +88,35 @@ Deno.serve(async (request: Request) => {
     auth: { autoRefreshToken: false, persistSession: false }
   });
 
+  let sousCompagnieId: string | null = null;
+  if (sousCompagnieName) {
+    const { data: sc } = await adminClient
+      .from('sous_compagnies')
+      .select('id')
+      .ilike('nom', sousCompagnieName)
+      .maybeSingle();
+    sousCompagnieId = sc?.id ?? null;
+    if (!sousCompagnieId) {
+      return jsonResponse(request, { error: 'Entreprise ou nom incorrect.' }, 401);
+    }
+  }
+
   const profileFilter = nameCandidates
     .map(({ firstName, lastName }) => `and(first_name.ilike."${firstName}",last_name.ilike."${lastName}")`)
     .join(',');
   const { data: profiles, error: profileError } = await adminClient
     .from('profiles')
-    .select('user_id, company, role')
+    .select('user_id, company, role, sous_compagnie_id')
     .or(profileFilter);
   if (profileError) {
     return jsonResponse(request, { error: 'Impossible de vérifier le compte pour le moment.' }, 500);
   }
 
-  const matchingProfiles = new Map<string, { user_id: string; company: string | null; role: string }>();
+  const matchingProfiles = new Map<string, { user_id: string; company: string | null; role: string; sous_compagnie_id: string | null }>();
   for (const profile of profiles || []) {
-    if (profile.role === 'admin' || isLegacyPayload || profile.company === company) {
+    if (sousCompagnieId) {
+      if (profile.sous_compagnie_id === sousCompagnieId) matchingProfiles.set(profile.user_id, profile);
+    } else if (profile.role === 'admin' || isLegacyPayload || profile.company === company) {
       matchingProfiles.set(profile.user_id, profile);
     }
   }

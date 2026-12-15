@@ -135,7 +135,7 @@
             <button class="quiet-button" id="open-finance-button" type="button" aria-haspopup="dialog" aria-controls="finance-dialog">Finance</button>
             <button class="quiet-button" id="open-credit-sales-button" type="button" aria-haspopup="dialog" aria-controls="credit-sales-dialog">Vente à crédit</button>
             <button class="quiet-button" id="open-invoice-management-button" type="button" aria-haspopup="dialog" aria-controls="invoice-management-dialog">Gestion des factures</button>
-            <button class="quiet-button" id="open-user-admin-button" type="button" aria-haspopup="dialog" aria-controls="user-admin-dialog" hidden>Gestion utilisateur</button>
+            <button class="quiet-button" id="open-user-admin-button" type="button" aria-haspopup="dialog" aria-controls="user-admin-dialog" hidden>Configuration</button>
       </nav>
       <div class="inventory-main">
       <div class="inventory-heading">
@@ -175,14 +175,15 @@
       <section class="user-admin-panel" id="user-admin-panel" hidden aria-labelledby="user-admin-title">
         <div class="user-admin-heading">
           <div>
-            <p class="eyebrow">Gestion utilisateur</p>
-            <h2 id="user-admin-title">Gérer les utilisateurs</h2>
-          </div>
-          <div class="dialog-heading-actions">
-            <p>Recherchez un compte existant ou invitez un nouvel utilisateur.</p>
+            <p class="eyebrow">Configuration</p>
+            <h2 id="user-admin-title">Configuration</h2>
           </div>
         </div>
-        <section class="managed-users" aria-labelledby="managed-users-title">
+        <div class="config-tabs" role="tablist">
+          <button class="config-tab active" id="tab-users" type="button" role="tab" aria-selected="true" data-tab="users">Gestion Utilisateur</button>
+          <button class="config-tab" id="tab-companies" type="button" role="tab" aria-selected="false" data-tab="companies">Gestion Compagnie</button>
+        </div>
+        <section id="config-users-view" class="config-view">
           <div class="managed-users-controls">
             <label for="managed-users-search">Rechercher un utilisateur
               <input id="managed-users-search" type="search" autocomplete="off" placeholder="Nom, prénom ou e-mail">
@@ -277,6 +278,46 @@
           <button class="primary-button" id="invite-submit-button" type="submit">Envoyer l’invitation <span aria-hidden="true">→</span></button>
         </form>
         <p class="app-message" id="invite-message" role="status" aria-live="polite"></p>
+      </section>
+      </section>
+      <section id="config-companies-view" class="config-view" hidden>
+        <div class="company-cards">
+          <button class="company-card" data-company="BS GROUP" type="button">
+            <span class="company-card-name">BS GROUP</span>
+            <span class="company-card-count" id="count-bs-group">0 sous-compagnies</span>
+          </button>
+          <button class="company-card" data-company="BS TEAM" type="button">
+            <span class="company-card-name">BS TEAM</span>
+            <span class="company-card-count" id="count-bs-team">0 sous-compagnies</span>
+          </button>
+        </div>
+        <section id="company-detail-view" hidden>
+          <div class="stock-list-heading">
+            <h3 id="company-detail-title"></h3>
+            <button class="primary-button" id="add-subcompany-button" type="button">+ Ajouter une sous-compagnie</button>
+          </div>
+          <div id="subcompanies-list"></div>
+        </section>
+        <section id="subcompany-form-view" hidden>
+          <h3 id="subcompany-form-title">Ajouter une sous-compagnie</h3>
+          <form id="subcompany-form">
+            <label>Nom<input name="nom" required></label>
+            <label>Pays<input name="pays"></label>
+            <label>Province<input name="province"></label>
+            <label>Ville<input name="ville"></label>
+            <label>Commune<input name="commune"></label>
+            <label>Quartier<input name="quartier"></label>
+            <label>Avenue<input name="avenue"></label>
+            <label>Catégorie
+              <select name="categorie">
+                <option>Éducation</option><option>Santé</option><option>Commerciale</option><option>Finance</option>
+              </select>
+            </label>
+            <label>Sous-catégorie<input name="sous_categorie" placeholder="Boutique, École, Hôpital…"></label>
+            <button class="primary-button" type="submit">Enregistrer</button>
+            <button class="quiet-button" id="cancel-subcompany" type="button">Annuler</button>
+          </form>
+        </section>
       </section>
       </dialog>
 
