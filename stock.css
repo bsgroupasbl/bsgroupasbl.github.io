@@ -410,9 +410,11 @@ td:first-child { font-weight: bold; }
 
 /* === Layout : barre latérale à gauche, contenu à droite === */
 .inventory-panel { display: flex; flex-direction: row; min-height: 100vh; overflow: hidden; }
-.workspace-actions { width: 250px !important; flex-shrink: 0 !important; height: 100vh !important; position: fixed !important; top: 0 !important; left: 0 !important; z-index: 60 !important; overflow-y: auto !important; }
-.inventory-main { flex: 1 !important; margin-left: 250px !important; width: calc(100% - 250px) !important; min-width: 0 !important; overflow-y: auto !important; }
-.workspace-layout { display: flex !important; flex-direction: row !important; }
+.workspace-actions { width: 250px; flex-shrink: 0; height: 100vh; overflow-y: auto; position: static; top: auto; left: auto; z-index: auto; }
+.inventory-main { flex: 1; margin-left: 0; width: 100%; min-width: 0; overflow-y: auto; }
+/* Quand la barre est affichée, elle pousse le contenu vers la droite */
+.inventory-panel:has(> .workspace-actions:not([hidden])) .inventory-main { margin-left: 250px; width: calc(100% - 250px); }
+.workspace-layout { display: flex; flex-direction: row; }
 
 /* Cacher tout élément invisible qui prend encore de la place */
 [hidden], [visibility="hidden"], [style*="opacity: 0"], [style*="visibility: hidden"] { display: none !important; }
