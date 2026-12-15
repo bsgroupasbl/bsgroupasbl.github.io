@@ -23,10 +23,13 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .back-link:hover { color: var(--coral); }
 .login-panel { margin: 12vh auto 90px; max-width: 440px; }
 .auth-screen { display: none; }
-.app-shell:has(.auth-screen > .auth-form-side > .login-panel:not([hidden])) { max-width: none; padding: 0; }
+.app-shell:has(.auth-screen > .auth-form-side > .login-panel:not([hidden])) { max-width: none; padding: 0; overflow: hidden; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 9998; }
 .app-shell:has(.auth-screen > .auth-form-side > .login-panel:not([hidden])) .app-header,
-.app-shell:has(.auth-screen > .auth-form-side > .login-panel:not([hidden])) .app-footer { display: none; }
-.auth-screen:has(> .auth-form-side > .login-panel:not([hidden])) { background: #ffffff; display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; width: 100%; }
+.app-shell:has(.auth-screen > .auth-form-side > .login-panel:not([hidden])) .app-footer,
+.app-shell:has(.auth-screen > .auth-form-side > .login-panel:not([hidden])) .inventory-panel,
+.app-shell:has(.auth-screen > .auth-form-side > .login-panel:not([hidden])) #sales-panel { display: none !important; }
+html:has(.auth-screen > .auth-form-side > .login-panel:not([hidden])), body:has(.auth-screen > .auth-form-side > .login-panel:not([hidden])) { overflow: hidden; }
+.auth-screen:has(> .auth-form-side > .login-panel:not([hidden])) { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 9999; background: #ffffff; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
 .auth-form-side { align-items: center; background: #ffffff; display: flex; flex-direction: column; justify-content: center; min-height: 100vh; padding: 64px 32px 40px; position: relative; }
 .auth-back-link { color: #3484b7; font-size: 0.82rem; left: 28px; position: absolute; text-decoration: none; top: 24px; transition: color 160ms ease; }
 .auth-back-link:hover { color: #24618a; }
