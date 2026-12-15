@@ -123,7 +123,7 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .workspace-sidebar-logo { height: 40px; max-width: 190px; object-fit: contain; }
 .inventory-heading .workspace-menu { align-self: flex-start; }
 @keyframes workspace-actions-in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
-.workspace-actions .quiet-button { background: linear-gradient(145deg, #fffdf8, #eef2eb); text-align: left; width: 100%; }
+.workspace-actions .quiet-button { background: linear-gradient(145deg, #fffdf8, #eef2eb); text-align: left; width: 100%; padding: 6px 10px !important; gap: 4px !important; font-size: 0.8rem !important; min-height: 34px !important; }
 .workspace-dialog { background: linear-gradient(145deg, #fffdf8, #f0f4ee); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 70px rgba(15, 30, 34, 0.24); color: var(--ink); max-height: 88vh; max-width: 1480px; overflow: auto; overscroll-behavior: contain; padding: 20px 30px 30px; width: calc(100% - 32px); }
 .workspace-dialog::backdrop { backdrop-filter: blur(0.6px); background: rgba(15, 30, 34, 0.45); }
 .workspace-dialog .user-admin-panel { padding-top: 0; }
@@ -410,10 +410,10 @@ td:first-child { font-weight: bold; }
 
 /* === Layout : barre latérale à gauche, contenu à droite === */
 .inventory-panel { display: flex; flex-direction: row; min-height: auto; overflow: hidden; align-items: flex-start; }
-.workspace-actions { width: 250px; flex-shrink: 0; height: auto; overflow-y: auto; position: static; top: auto; left: auto; z-index: auto; }
+.workspace-actions { width: 220px; flex-shrink: 0; height: auto; overflow-y: auto; position: static; top: auto; left: auto; z-index: auto; padding: 8px !important; gap: 8px !important; }
 .inventory-main { flex: 1; margin-left: 0; width: 100%; min-width: 0; overflow-y: auto; height: auto; }
-/* Quand la barre est affichée, elle pousse le contenu vers la droite */
-.inventory-panel:has(> .workspace-actions:not([hidden])) .inventory-main { margin-left: 260px; width: calc(100% - 260px); }
+/* Quand la barre est affichée, elle pousse le contenu vers la droite (220px + 0px d'espacement) */
+.inventory-panel:has(> .workspace-actions:not([hidden])) .inventory-main { margin-left: 220px; width: calc(100% - 220px); }
 .workspace-layout { display: flex; flex-direction: row; height: auto; }
 /* Les dialogues sont cachés par défaut, jamais d'espace réservé */
 .workspace-dialog { display: none !important; }
