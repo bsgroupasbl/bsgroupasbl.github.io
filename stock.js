@@ -1060,6 +1060,14 @@ cancelEditButton.addEventListener('click', cancelEdit);
 
 productForm.addEventListener('input', syncProductEntryMode);
 stockIntakeAddButton.addEventListener('click', prefillProductFormFromSale);
+async function getMySousCompagnieId() {
+  if (profile?.role === 'admin') return null;
+  const scName = localStorage.getItem('bs_sous_compagnie');
+  if (!scName) return null;
+  const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
+  return sc?.id ?? null;
+}
+
 productForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const existingProduct = editingProductId ? null : findMatchingProduct();
@@ -1103,7 +1111,7 @@ productForm.addEventListener('submit', async (event) => {
   };
   const { error } = editingProductId
     ? await supabase.from('inventory').update(productData).eq('id', editingProductId).eq('company', companyKey)
-    : await supabase.from('inventory').insert({ ...productData, company: companyKey });
+    : await supabase.from('inventory').insert({ ...productData, company: companyKey, sous_compagnie_id: await getMySousCompagnieId() });
   if (error) {
     showMessage(inventoryMessage, friendlyError(error), true);
     return;
@@ -1970,7 +1978,7 @@ async function loadProducts() {
     const scName = localStorage.getItem('bs_sous_compagnie');
     if (scName) {
       const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
-      if (sc?.id) query = query.eq('sous_compagnie_id', sc.id);
+      if (sc?.id) query = query.or(`sous_compagnie_id.eq.${sc.id},sous_compagnie_id.is.null`);
       else query = query.eq('company', companyKey);
     } else {
       query = query.eq('company', companyKey);
@@ -2060,7 +2068,7 @@ async function loadSales() {
       const scName = localStorage.getItem('bs_sous_compagnie');
       if (scName) {
         const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
-        if (sc?.id) salesQuery = salesQuery.eq('sous_compagnie_id', sc.id);
+        if (sc?.id) salesQuery = salesQuery.or(`sous_compagnie_id.eq.${sc.id},sous_compagnie_id.is.null`);
         else salesQuery = salesQuery.eq('company', salesCompany);
       } else {
         salesQuery = salesQuery.eq('company', salesCompany);
