@@ -1607,6 +1607,8 @@ async function initialize() {
         await showInventory(session.user.id);
       }
     }
+  } else {
+    showLogin();
   }
 
   supabase.auth.onAuthStateChange((event, sessionUpdate) => {
