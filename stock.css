@@ -413,7 +413,7 @@ td:first-child { font-weight: bold; }
 .workspace-actions { width: 250px; flex-shrink: 0; height: auto; overflow-y: auto; position: static; top: auto; left: auto; z-index: auto; }
 .inventory-main { flex: 1; margin-left: 0; width: 100%; min-width: 0; overflow-y: auto; height: auto; }
 /* Quand la barre est affichée, elle pousse le contenu vers la droite */
-.inventory-panel:has(> .workspace-actions:not([hidden])) .inventory-main { margin-left: 250px; width: calc(100% - 250px); }
+.inventory-panel:has(> .workspace-actions:not([hidden])) .inventory-main { margin-left: 260px; width: calc(100% - 260px); }
 .workspace-layout { display: flex; flex-direction: row; height: auto; }
 /* Les dialogues sont cachés par défaut, jamais d'espace réservé */
 .workspace-dialog { display: none !important; }
