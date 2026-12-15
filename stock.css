@@ -408,6 +408,12 @@ td:first-child { font-weight: bold; }
 .sale-zone-preview, .credit-zone-preview { background: var(--white); border: 1px solid var(--line); box-shadow: 0 24px 70px rgba(15, 30, 34, 0.24); left: 0; max-height: 88vh; overflow: auto; padding: 14px; position: fixed; top: 0; width: min(900px, calc(100vw - 32px)); z-index: 50; }
 .sale-zone-preview:not([hidden]), .credit-zone-preview:not([hidden]) { display: block; }
 
+/* === Layout : barre latérale à gauche, contenu à droite === */
+.inventory-panel { display: flex; flex-direction: row; min-height: 100vh; overflow: hidden; }
+.workspace-actions { width: 250px !important; flex-shrink: 0 !important; height: 100vh !important; position: fixed !important; top: 0 !important; left: 0 !important; z-index: 60 !important; overflow-y: auto !important; }
+.inventory-main { flex: 1 !important; margin-left: 250px !important; width: calc(100% - 250px) !important; min-width: 0 !important; overflow-y: auto !important; }
+.workspace-layout { display: flex !important; flex-direction: row !important; }
+
 @media print {
   #document-print table { border-collapse: collapse; width: 100%; }
   #document-print th, #document-print td { border: 1px solid #ddd; padding: 8px; }
