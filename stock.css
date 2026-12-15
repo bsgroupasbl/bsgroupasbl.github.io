@@ -414,6 +414,9 @@ td:first-child { font-weight: bold; }
 .inventory-main { flex: 1 !important; margin-left: 250px !important; width: calc(100% - 250px) !important; min-width: 0 !important; overflow-y: auto !important; }
 .workspace-layout { display: flex !important; flex-direction: row !important; }
 
+/* Cacher tout élément invisible qui prend encore de la place */
+[hidden], [visibility="hidden"], [style*="opacity: 0"], [style*="visibility: hidden"] { display: none !important; }
+
 @media print {
   #document-print table { border-collapse: collapse; width: 100%; }
   #document-print th, #document-print td { border: 1px solid #ddd; padding: 8px; }
