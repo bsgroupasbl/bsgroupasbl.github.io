@@ -1606,30 +1606,41 @@ trashRows.addEventListener('click', async (event) => {
 });
 
 async function initialize() {
+  const loader = document.createElement('div');
+  loader.id = 'app-loader';
+  loader.innerHTML = `
+    <div class="spinner" aria-hidden="true"></div>
+    <p style="margin:0;color:var(--muted);font-size:0.9rem;">Vérification de votre session…</p>
+  `;
+  document.body.append(loader);
+
   const { data: { session }, error } = await supabase.auth.getSession();
-  if (error) {
-    showMessage(loginMessage, friendlyError(error), true);
-    return;
-  }
-  if (session) {
-    if (inviteFlow) showPasswordSetup();
-    else {
+  loader.remove();
+
+  const authenticated = sessionStorage.getItem('bs_authenticated') === '1';
+  if (session && authenticated) {
+    if (inviteFlow) {
+      showPasswordSetup();
+    } else {
       const { data: sessionProfile, error: profileError } = await supabase
         .from('profiles')
         .select('role')
         .eq('user_id', session.user.id)
         .maybeSingle();
       if (profileError || !sessionProfile) {
-        const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+        await supabase.auth.signOut({ scope: 'local' });
+        sessionStorage.removeItem('bs_authenticated');
         const message = profileError
           ? friendlyError(profileError)
-          : 'Aucun rÃ´le nâ€™est attribuÃ© Ã  ce compte.';
-        showMessage(loginMessage, signOutError ? `${message} ${friendlyError(signOutError)}` : message, true);
+          : 'Aucun rôle n’est attribué à ce compte.';
+        showMessage(loginMessage, message, true);
+        showLogin();
       } else {
         await showInventory(session.user.id);
       }
     }
   } else {
+    sessionStorage.removeItem('bs_authenticated');
     showLogin();
   }
 
@@ -1675,6 +1686,7 @@ async function authenticate(form, button, message, pendingMessage) {
     showMessage(message, friendlyError(sessionError), true);
     return;
   }
+  sessionStorage.setItem('bs_authenticated', '1');
   form.reset();
 }
 
@@ -1752,6 +1764,7 @@ function showLogin() {
   window.clearTimeout(idleTimeoutId);
   idleTimeoutId = undefined;
   sessionLocked = false;
+  sessionStorage.removeItem('bs_authenticated');
   activeUserId = undefined;
   lockedUserId = undefined;
   lockedFirstName = undefined;
