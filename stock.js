@@ -513,25 +513,47 @@ backToInventoryButton.addEventListener('click', () => {
   showMessage(trashMessage, '');
 });
 
-function setWorkspaceMenuOpen(isOpen) {
-  workspaceActions.hidden = !isOpen;
-  (isOpen ? workspaceSidebarToggleSlot : workspaceMenuHome).append(workspaceMenuToggle);
-  workspaceMenuToggle.setAttribute('aria-expanded', String(isOpen));
-  workspaceMenuToggle.setAttribute('aria-label', isOpen ? 'Masquer le menu' : 'Afficher le menu');
+let workspaceState = 'closed';
+
+function setWorkspaceMenuOpen(state) {
+  workspaceState = state;
+  if (state === 'closed') {
+    workspaceActions.hidden = true;
+    workspaceMenuHome.append(workspaceMenuToggle);
+    workspaceMenuToggle.setAttribute('aria-expanded', 'false');
+    workspaceMenuToggle.setAttribute('aria-label', 'Afficher le menu');
+    inventoryPanel.classList.remove('sidebar-collapsed', 'sidebar-expanded');
+  } else if (state === 'expanded') {
+    workspaceActions.hidden = false;
+    workspaceSidebarToggleSlot.append(workspaceMenuToggle);
+    workspaceMenuToggle.setAttribute('aria-expanded', 'true');
+    workspaceMenuToggle.setAttribute('aria-label', 'Réduire le menu');
+    inventoryPanel.classList.remove('sidebar-collapsed');
+    inventoryPanel.classList.add('sidebar-expanded');
+  } else if (state === 'collapsed') {
+    workspaceActions.hidden = false;
+    workspaceSidebarToggleSlot.append(workspaceMenuToggle);
+    workspaceMenuToggle.setAttribute('aria-expanded', 'true');
+    workspaceMenuToggle.setAttribute('aria-label', 'Étendre le menu');
+    inventoryPanel.classList.remove('sidebar-expanded');
+    inventoryPanel.classList.add('sidebar-collapsed');
+  }
 }
 workspaceMenuToggle.addEventListener('click', () => {
-  setWorkspaceMenuOpen(workspaceActions.hidden);
+  if (workspaceState === 'closed') setWorkspaceMenuOpen('expanded');
+  else if (workspaceState === 'expanded') setWorkspaceMenuOpen('collapsed');
+  else setWorkspaceMenuOpen('closed');
 });
 workspaceActions.addEventListener('click', (event) => {
   const button = event.target.closest('button');
-  if (button && button !== workspaceMenuToggle) setWorkspaceMenuOpen(false);
+  if (button && button !== workspaceMenuToggle) setWorkspaceMenuOpen('closed');
 });
 document.addEventListener('click', (event) => {
-  if (!workspaceActions.hidden && !event.target.closest('.workspace-menu, .workspace-actions')) setWorkspaceMenuOpen(false);
+  if (workspaceState !== 'closed' && !event.target.closest('.workspace-menu, .workspace-actions')) setWorkspaceMenuOpen('closed');
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !workspaceActions.hidden) {
-    setWorkspaceMenuOpen(false);
+  if (event.key === 'Escape' && workspaceState !== 'closed') {
+    setWorkspaceMenuOpen('closed');
     workspaceMenuToggle.focus();
   }
 });

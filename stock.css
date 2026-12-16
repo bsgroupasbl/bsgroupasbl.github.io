@@ -410,10 +410,10 @@ td:first-child { font-weight: bold; }
 
 /* === Layout : barre latérale à gauche, contenu à droite === */
 .inventory-panel { display: flex; flex-direction: row; min-height: auto; overflow: hidden; align-items: flex-start; }
-.workspace-actions { width: 220px; flex-shrink: 0; height: auto; overflow-y: auto; position: static; top: auto; left: auto; z-index: auto; padding: 8px !important; gap: 8px !important; }
+.workspace-actions { width: 240px; flex-shrink: 0; height: auto; overflow-y: auto; position: static; top: auto; left: auto; z-index: auto; padding: 8px !important; gap: 8px !important; }
 .inventory-main { flex: 1; margin-left: 0; width: 100%; min-width: 0; overflow-y: auto; height: auto; }
-/* Quand la barre est affichée, elle pousse le contenu vers la droite (220px) */
-.inventory-panel:has(> .workspace-actions:not([hidden])) .inventory-main { margin-left: 220px; width: calc(100% - 220px); }
+/* Quand la barre est affichée, elle pousse le contenu vers la droite (240px) */
+.inventory-panel:has(> .workspace-actions:not([hidden])) .inventory-main { margin-left: 240px; width: calc(100% - 240px); }
 .workspace-layout { display: flex; flex-direction: row; height: auto; }
 /* Les dialogues sont cachés par défaut, jamais d'espace réservé */
 .workspace-dialog { display: none !important; }
@@ -421,6 +421,16 @@ td:first-child { font-weight: bold; }
 
 /* Cacher tout élément invisible qui prend encore de la place */
 [hidden], [visibility="hidden"], [style*="opacity: 0"], [style*="visibility: hidden"] { display: none !important; }
+
+/* === Barre latérale réduite (état compact) === */
+.inventory-panel.sidebar-collapsed .workspace-actions { width: 56px; }
+.inventory-panel.sidebar-collapsed .workspace-sidebar-logo { display: none; }
+.inventory-panel.sidebar-collapsed .workspace-sidebar-header { justify-content: center; gap: 0; padding: 2px 4px; }
+.inventory-panel.sidebar-collapsed .workspace-actions .quiet-button:not(#workspace-menu-toggle) { display: none; }
+.inventory-panel.sidebar-collapsed .inventory-main { margin-left: 56px; width: calc(100% - 56px); }
+
+/* Boutons de la barre latérale : taille selon le contenu, pas étirés */
+.workspace-actions .quiet-button { width: auto; max-width: 100%; text-align: left; }
 
 @media print {
   #document-print table { border-collapse: collapse; width: 100%; }
