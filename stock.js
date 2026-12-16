@@ -184,7 +184,6 @@ const invoiceManagementDialog = document.querySelector('#invoice-management-dial
 const restockDialog = document.querySelector('#restock-dialog');
 const userAdminDialog = document.querySelector('#user-admin-dialog');
 const managedUsersSearch = document.querySelector('#managed-users-search');
-const managedUsersSearchButton = document.querySelector('#managed-users-search-button');
 const managedUsersMessage = document.querySelector('#managed-users-message');
 const managedUsersListPanel = document.querySelector('#managed-users-list-panel');
 const managedUsersRows = document.querySelector('#managed-users-rows');
@@ -935,7 +934,6 @@ inviteUserForm.addEventListener('submit', async (event) => {
   showMessage(inviteMessage, `Invitation envoyée à ${email}.`);
 });
 
-managedUsersSearchButton.addEventListener('click', refreshManagedUsers);
 managedUsersSearch.addEventListener('input', renderManagedUsers);
 managedUsersRows.addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-user-action]');
@@ -1825,12 +1823,10 @@ async function refreshManagedUsers() {
     showMessage(managedUsersMessage, 'Réservé à l’administrateur.', true);
     return;
   }
-  managedUsersSearchButton.disabled = true;
   showMessage(managedUsersMessage, 'Chargement des utilisateurs…');
   const { data, error } = await supabase.functions.invoke('manage-users', {
     body: { action: 'list' }
   });
-  managedUsersSearchButton.disabled = false;
   if (error || data?.error || !Array.isArray(data?.users)) {
     showMessage(managedUsersMessage, await manageUsersErrorMessage(data, error), true);
     return;
@@ -1845,7 +1841,11 @@ function renderManagedUsers() {
   const search = managedUsersSearch.value.trim().toLocaleLowerCase('fr');
   const filteredUsers = managedUsers.filter((user) =>
     `${user.first_name} ${user.last_name} ${user.email}`.toLocaleLowerCase('fr').includes(search)
-  );
+  ).sort((a, b) => {
+    const last = (a.last_name || '').localeCompare(b.last_name || '', 'fr');
+    if (last !== 0) return last;
+    return (a.first_name || '').localeCompare(b.first_name || '', 'fr');
+  });
   managedUsersRows.replaceChildren();
   managedUsersEmpty.hidden = filteredUsers.length > 0;
 
@@ -3960,6 +3960,7 @@ function salesManagementErrorMessage(error) {
       tabUsers?.classList.add('active'); tabCompanies?.classList.remove('active');
       if (usersView) usersView.hidden = false;
       if (companiesView) companiesView.hidden = true;
+      refreshManagedUsers();
     } else {
       tabCompanies?.classList.add('active'); tabUsers?.classList.remove('active');
       if (usersView) usersView.hidden = true;
