@@ -32,6 +32,9 @@ const publicSiteUrl = 'https://bsgroupasbl.github.io/';
 const searchParams = new URLSearchParams(window.location.search);
 const hashParams = new URLSearchParams(window.location.hash.slice(1));
 const requestedCompany = searchParams.get('company');
+const organisationKey = searchParams.get('org') || localStorage.getItem('bs_organisation') || 'bs-group';
+const organisationName = organisationKey === 'bs-team' ? 'BS TEAM' : organisationKey === 'all' ? 'ALL' : 'BS GROUP';
+localStorage.setItem('bs_organisation', organisationKey);
 let inviteFlow = searchParams.get('invite') === '1'
   || ['invite', 'recovery'].includes(hashParams.get('type') || '');
 const storedCompany = localStorage.getItem('bs_company');
@@ -3947,8 +3950,17 @@ function salesManagementErrorMessage(error) {
   const cancelBtn = document.querySelector('#cancel-subcompany');
   const formTitle = document.querySelector('#subcompany-form-title');
   const motherSelect = form?.querySelector('[name="compagnie_mere"]');
+  if (motherSelect && organisationKey !== 'all') {
+    motherSelect.value = organisationName;
+    Array.from(motherSelect.options).forEach((option) => {
+      option.hidden = option.value !== organisationName;
+    });
+  }
   let currentMother = null;
   let editingId = null;
+  companyCards.forEach((card) => {
+    card.hidden = organisationKey !== 'all' && card.dataset.company !== organisationName;
+  });
 
   function showTab(name) {
     if (name === 'users') {
@@ -3961,7 +3973,7 @@ function salesManagementErrorMessage(error) {
       if (usersView) usersView.hidden = true;
       if (companiesView) companiesView.hidden = false;
       if (formView) formView.hidden = true;
-      loadSubcompanies('ALL');
+      loadSubcompanies(organisationKey === 'all' ? 'ALL' : organisationName);
       loadCounts();
     }
   }
@@ -3970,7 +3982,8 @@ function salesManagementErrorMessage(error) {
 
   async function loadCounts() {
     if (!window.supabase) return;
-    for (const m of ['BS GROUP', 'BS TEAM']) {
+    const mothers = organisationKey === 'all' ? ['BS GROUP', 'BS TEAM'] : [organisationName];
+    for (const m of mothers) {
       const { count } = await window.supabase.from('sous_compagnies').select('id', { count: 'exact', head: true }).eq('compagnie_mere', m);
       const el = document.querySelector(m === 'BS GROUP' ? '#count-bs-group' : '#count-bs-team');
       if (el) el.textContent = `${count || 0} entreprises`;

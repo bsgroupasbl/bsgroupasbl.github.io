@@ -27,7 +27,7 @@
           </button>
         </div>
         <label class="visually-hidden" for="company-name">Emplacement</label>
-        <input id="company-name" name="sous_compagnie" autocomplete="organization" placeholder="Emplacement" required>
+        <input id="company-name" name="sous_compagnie" autocomplete="organization" placeholder="Nom de la boutique" required>
         <button class="primary-button" id="login-submit-button" type="submit">Se connecter</button>
       </form>
       <p class="app-message" id="login-message" role="status" aria-live="polite"></p>
@@ -37,6 +37,7 @@
     import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
     import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const org = new URLSearchParams(window.location.search).get('org') || 'bs-team';
     const form = document.querySelector('#login-form');
     const btn = document.querySelector('#login-submit-button');
     const msg = document.querySelector('#login-message');
@@ -73,8 +74,9 @@
         return;
       }
       await supabase.auth.setSession(data.session);
+      localStorage.setItem('bs_organisation', org);
       localStorage.setItem('bs_sous_compagnie', String(fd.get('sous_compagnie')).trim());
-      window.location.href = 'stock.html';
+      window.location.href = 'stock.html?org=' + encodeURIComponent(org);
     });
   </script>
 </body>
