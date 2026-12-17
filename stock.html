@@ -7,7 +7,7 @@
   <title>Gestion de stock | BS GROUP</title>
   <link rel="stylesheet" href="stock.css?v=sidebar-layout-2">
   <link rel="stylesheet" href="loading.css?v=loading-1">
-  <script type="module" src="stock.js?v=session-lock-2"></script>
+  <script type="module" src="stock.js?v=session-lock-3"></script>
   <script defer src="auth-wave.js?v=4"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script>
@@ -181,7 +181,7 @@
         </div>
         <div class="config-tabs" role="tablist">
           <button class="config-tab active" id="tab-users" type="button" role="tab" aria-selected="true" data-tab="users">Gestion Utilisateur</button>
-          <button class="config-tab" id="tab-companies" type="button" role="tab" aria-selected="false" data-tab="companies">Gestion Compagnie</button>
+          <button class="config-tab" id="tab-companies" type="button" role="tab" aria-selected="false" data-tab="companies">Gestion entreprise</button>
         </div>
         <section id="config-users-view" class="config-view">
           <div class="managed-users-controls">
@@ -278,29 +278,36 @@
         </form>
         <p class="app-message" id="invite-message" role="status" aria-live="polite"></p>
       </section>
-      </section>
       <section id="config-companies-view" class="config-view" hidden>
         <div class="company-cards">
+          <button class="company-card" data-company="ALL" type="button">
+            <span class="company-card-name">Toutes les entreprises</span>
+          </button>
           <button class="company-card" data-company="BS GROUP" type="button">
             <span class="company-card-name">BS GROUP</span>
-            <span class="company-card-count" id="count-bs-group">0 sous-compagnies</span>
+            <span class="company-card-count" id="count-bs-group">0 entreprises</span>
           </button>
           <button class="company-card" data-company="BS TEAM" type="button">
             <span class="company-card-name">BS TEAM</span>
-            <span class="company-card-count" id="count-bs-team">0 sous-compagnies</span>
+            <span class="company-card-count" id="count-bs-team">0 entreprises</span>
           </button>
         </div>
         <section id="company-detail-view" hidden>
           <div class="stock-list-heading">
             <h3 id="company-detail-title"></h3>
-            <button class="primary-button" id="add-subcompany-button" type="button">+ Ajouter une sous-compagnie</button>
+            <button class="primary-button" id="add-subcompany-button" type="button">+ Ajouter une entreprise</button>
           </div>
           <div id="subcompanies-list"></div>
         </section>
         <section id="subcompany-form-view" hidden>
-          <h3 id="subcompany-form-title">Ajouter une sous-compagnie</h3>
+          <h3 id="subcompany-form-title">Ajouter une entreprise</h3>
           <form id="subcompany-form">
             <label>Nom<input name="nom" required></label>
+            <label>Compagnie mère
+              <select name="compagnie_mere">
+                <option>BS GROUP</option><option>BS TEAM</option>
+              </select>
+            </label>
             <label>Pays<input name="pays"></label>
             <label>Province<input name="province"></label>
             <label>Ville<input name="ville"></label>

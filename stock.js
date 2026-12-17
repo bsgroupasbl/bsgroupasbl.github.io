@@ -3932,7 +3932,7 @@ function salesManagementErrorMessage(error) {
     : friendlyError(error);
 }
 
-// === Configuration: Gestion Compagnie ===
+// === Configuration: Gestion entreprise ===
 (function () {
   const tabUsers = document.querySelector('#tab-users');
   const tabCompanies = document.querySelector('#tab-companies');
@@ -3947,6 +3947,7 @@ function salesManagementErrorMessage(error) {
   const form = document.querySelector('#subcompany-form');
   const cancelBtn = document.querySelector('#cancel-subcompany');
   const formTitle = document.querySelector('#subcompany-form-title');
+  const motherSelect = form?.querySelector('[name="compagnie_mere"]');
   let currentMother = null;
   let editingId = null;
 
@@ -3960,8 +3961,9 @@ function salesManagementErrorMessage(error) {
       tabCompanies?.classList.add('active'); tabUsers?.classList.remove('active');
       if (usersView) usersView.hidden = true;
       if (companiesView) companiesView.hidden = false;
-      if (detailView) detailView.hidden = true;
       if (formView) formView.hidden = true;
+      loadSubcompanies('ALL');
+      loadCounts();
     }
   }
   tabUsers?.addEventListener('click', () => showTab('users'));
@@ -3972,22 +3974,27 @@ function salesManagementErrorMessage(error) {
     for (const m of ['BS GROUP', 'BS TEAM']) {
       const { count } = await window.supabase.from('sous_compagnies').select('id', { count: 'exact', head: true }).eq('compagnie_mere', m);
       const el = document.querySelector(m === 'BS GROUP' ? '#count-bs-group' : '#count-bs-team');
-      if (el) el.textContent = `${count || 0} sous-compagnies`;
+      if (el) el.textContent = `${count || 0} entreprises`;
     }
   }
 
   async function loadSubcompanies(mother) {
-    currentMother = mother;
-    if (detailTitle) detailTitle.textContent = mother;
+    const isAll = mother === 'ALL';
+    currentMother = isAll ? 'BS GROUP' : mother;
+    if (detailTitle) detailTitle.textContent = isAll ? 'Entreprises enregistrÃ©es' : mother;
     if (detailView) detailView.hidden = false;
     if (formView) formView.hidden = true;
     if (!subcompaniesList) return;
     subcompaniesList.innerHTML = '';
-    const { data } = await window.supabase.from('sous_compagnies').select('*').eq('compagnie_mere', mother).order('nom');
+    let query = window.supabase.from('sous_compagnies').select('*');
+    if (!isAll) query = query.eq('compagnie_mere', mother);
+    if (isAll) query = query.order('compagnie_mere').order('nom');
+    else query = query.order('nom');
+    const { data } = await query;
     (data || []).forEach((sc) => {
       const row = document.createElement('div');
       row.className = 'subcompany-row';
-      row.innerHTML = `<strong>${sc.nom}</strong> · ${sc.categorie || ''} · ${sc.sous_categorie || ''} · ${sc.ville || ''} <button data-action="edit" data-id="${sc.id}">Modifier</button> <button data-action="delete" data-id="${sc.id}">Supprimer</button>`;
+      row.innerHTML = `<strong>${sc.nom}</strong> Â· ${sc.compagnie_mere} Â· ${sc.categorie || ''} Â· ${sc.ville || ''} <button data-action="edit" data-id="${sc.id}">Modifier</button> <button data-action="delete" data-id="${sc.id}">Supprimer</button>`;
       subcompaniesList.appendChild(row);
     });
     subcompaniesList.querySelectorAll('button[data-action]').forEach((b) => {
@@ -4000,6 +4007,7 @@ function salesManagementErrorMessage(error) {
         } else {
           const { data } = await window.supabase.from('sous_compagnies').select('*').eq('id', id).single();
           editingId = id;
+          if (motherSelect) motherSelect.value = data.compagnie_mere || 'BS GROUP';
           if (form) {
             form.nom.value = data.nom || '';
             form.pays.value = data.pays || '';
@@ -4025,7 +4033,8 @@ function salesManagementErrorMessage(error) {
   addBtn?.addEventListener('click', () => {
     editingId = null;
     if (form) form.reset();
-    if (formTitle) formTitle.textContent = 'Ajouter une sous-compagnie';
+    if (motherSelect) motherSelect.value = currentMother || 'BS GROUP';
+    if (formTitle) formTitle.textContent = 'Ajouter une entreprise';
     if (formView) formView.hidden = false;
   });
   cancelBtn?.addEventListener('click', () => { if (formView) formView.hidden = true; });
@@ -4043,7 +4052,7 @@ function salesManagementErrorMessage(error) {
       avenue: String(fd.get('avenue')).trim() || null,
       categorie: String(fd.get('categorie')),
       sous_categorie: String(fd.get('sous_categorie')).trim() || null,
-      compagnie_mere: currentMother
+      compagnie_mere: motherSelect ? motherSelect.value : currentMother
     };
     if (editingId) {
       await window.supabase.from('sous_compagnies').update(payload).eq('id', editingId);
