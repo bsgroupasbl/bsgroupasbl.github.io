@@ -522,7 +522,7 @@ function setWorkspaceMenuOpen(state) {
   } else if (state === 'expanded') {
     workspaceActions.hidden = false;
     workspaceMenuToggle.setAttribute('aria-expanded', 'true');
-    workspaceMenuToggle.setAttribute('aria-label', 'Réduire le menu');
+    workspaceMenuToggle.setAttribute('aria-label', 'Fermer le menu');
     inventoryPanel.classList.remove('sidebar-collapsed');
     inventoryPanel.classList.add('sidebar-expanded');
   } else if (state === 'collapsed') {
@@ -535,7 +535,6 @@ function setWorkspaceMenuOpen(state) {
 }
 workspaceMenuToggle.addEventListener('click', () => {
   if (workspaceState === 'closed') setWorkspaceMenuOpen('expanded');
-  else if (workspaceState === 'expanded') setWorkspaceMenuOpen('collapsed');
   else setWorkspaceMenuOpen('closed');
 });
 workspaceActions.addEventListener('click', (event) => {
