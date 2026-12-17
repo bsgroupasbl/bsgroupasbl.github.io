@@ -96,10 +96,11 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .primary-button { align-items: center; background: linear-gradient(135deg, var(--ink), #31545a); border: 0; border-radius: 5px; box-shadow: 0 4px 12px rgba(23, 49, 58, 0.12); color: var(--white); cursor: pointer; display: inline-flex; font-size: 0.85rem; gap: 18px; justify-content: space-between; margin-top: 12px; min-height: 44px; padding: 10px 15px; transition: box-shadow 160ms ease, filter 160ms ease; width: fit-content; }
 .primary-button:hover { box-shadow: 0 6px 16px rgba(23, 49, 58, 0.18); filter: brightness(1.08); }
 .primary-button:disabled { cursor: not-allowed; opacity: 0.55; }
-.app-message { color: var(--muted); font-size: 0.84rem; min-height: 1.4em; }
+.app-message { color: var(--muted); font-size: 0.84rem; margin: 6px 0; min-height: 1.4em; }
+.app-message:empty { min-height: 0; margin: 0; }
 .app-message.is-error { color: #a63e2a; }
 .setup-message { background: #f6e4d7; border-left: 4px solid var(--coral); margin: 26px auto; max-width: 600px; padding: 12px 16px; }
-.inventory-panel { align-items: flex-start; display: flex; gap: 0; padding: 42px 0 70px; }
+.inventory-panel { align-items: flex-start; display: flex; gap: 20px; padding: 42px 0 70px; }
 .inventory-main { flex: 1 1 auto; min-width: 0; }
 .inventory-heading { align-items: end; border-bottom: 1px solid var(--line); display: flex; gap: 20px; justify-content: flex-start; padding-bottom: 24px; }
 .inventory-heading h1 { margin-bottom: 8px; }
@@ -191,7 +192,7 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .form-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .form-actions .primary-button { margin-top: 0; }
 .form-grid { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.sales-panel { border-bottom: 1px solid var(--line); padding: 28px 0 30px; }
+.sales-panel { border-bottom: 1px solid var(--line); padding: 8px 0 30px; }
 .sales-heading { align-items: end; display: flex; gap: 20px; justify-content: space-between; margin-bottom: 18px; }
 .sales-heading h2 { margin: 0; }
 .sales-heading > p { color: var(--muted); font-size: 0.84rem; margin: 0; }
@@ -429,7 +430,7 @@ td:first-child { font-weight: bold; }
 .workspace-actions .quiet-button { width: auto; max-width: 100%; text-align: left; }
 
 @media (max-width: 760px) {
-  .inventory-panel { gap: 0; }
+  .inventory-panel { gap: 20px; }
   .workspace-actions { width: min(200px, 55vw); }
 }
 
