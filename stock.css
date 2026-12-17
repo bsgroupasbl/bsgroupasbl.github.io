@@ -99,7 +99,7 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .app-message { color: var(--muted); font-size: 0.84rem; min-height: 1.4em; }
 .app-message.is-error { color: #a63e2a; }
 .setup-message { background: #f6e4d7; border-left: 4px solid var(--coral); margin: 26px auto; max-width: 600px; padding: 12px 16px; }
-.inventory-panel { align-items: flex-start; display: flex; gap: 24px; padding: 42px 0 70px; }
+.inventory-panel { align-items: flex-start; display: flex; gap: 10px; padding: 42px 0 70px; }
 .inventory-main { flex: 1 1 auto; min-width: 0; }
 .inventory-heading { align-items: end; border-bottom: 1px solid var(--line); display: flex; gap: 20px; justify-content: flex-start; padding-bottom: 24px; }
 .inventory-heading h1 { margin-bottom: 8px; }
@@ -283,7 +283,6 @@ td:first-child { font-weight: bold; }
   .login-panel { margin-top: 8vh; }
   .inventory-panel { padding-top: 30px; }
   .workspace-layout { grid-template-columns: minmax(0, 1fr); }
-  .workspace-actions { height: 100dvh; position: fixed; top: 0; z-index: 60; }
   .inventory-heading { align-items: flex-start; flex-direction: column; gap: 18px; }
   .inventory-session-actions { align-items: flex-start; }
   .inventory-heading h1 { font-size: 2.25rem; }
@@ -412,8 +411,6 @@ td:first-child { font-weight: bold; }
 .inventory-panel { display: flex; flex-direction: row; min-height: auto; overflow: hidden; align-items: flex-start; }
 .workspace-actions { width: 240px; flex-shrink: 0; height: auto; overflow-y: auto; position: static; top: auto; left: auto; z-index: auto; padding: 8px !important; gap: 8px !important; }
 .inventory-main { flex: 1; margin-left: 0; width: 100%; min-width: 0; overflow-y: auto; height: auto; }
-/* Quand la barre est affichée, elle pousse le contenu vers la droite (240px) */
-.inventory-panel:has(> .workspace-actions:not([hidden])) .inventory-main { margin-left: 240px; width: calc(100% - 240px); }
 .workspace-layout { display: flex; flex-direction: row; height: auto; }
 /* Les dialogues sont cachés par défaut, jamais d'espace réservé */
 .workspace-dialog { display: none !important; }
@@ -427,10 +424,14 @@ td:first-child { font-weight: bold; }
 .inventory-panel.sidebar-collapsed .workspace-sidebar-logo { display: none; }
 .inventory-panel.sidebar-collapsed .workspace-sidebar-header { justify-content: center; gap: 0; padding: 2px 4px; }
 .inventory-panel.sidebar-collapsed .workspace-actions .quiet-button:not(#workspace-menu-toggle) { display: none; }
-.inventory-panel.sidebar-collapsed .inventory-main { margin-left: 56px; width: calc(100% - 56px); }
 
 /* Boutons de la barre latérale : taille selon le contenu, pas étirés */
 .workspace-actions .quiet-button { width: auto; max-width: 100%; text-align: left; }
+
+@media (max-width: 760px) {
+  .inventory-panel { gap: 8px; }
+  .workspace-actions { width: min(200px, 55vw); }
+}
 
 @media print {
   #document-print table { border-collapse: collapse; width: 100%; }
