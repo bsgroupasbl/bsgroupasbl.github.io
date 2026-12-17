@@ -213,8 +213,6 @@ const openUserAdminButton = document.querySelector('#open-user-admin-button');
 const openFinanceButton = document.querySelector('#open-finance-button');
 const workspaceMenuToggle = document.querySelector('#workspace-menu-toggle');
 const workspaceActions = document.querySelector('#workspace-actions');
-const workspaceMenuHome = workspaceMenuToggle.parentElement;
-const workspaceSidebarToggleSlot = document.querySelector('#workspace-sidebar-toggle-slot');
 const financeDialog = document.querySelector('#finance-dialog');
 const financePanel = document.querySelector('#finance-panel');
 const financeMessage = document.querySelector('#finance-message');
@@ -518,20 +516,17 @@ function setWorkspaceMenuOpen(state) {
   workspaceState = state;
   if (state === 'closed') {
     workspaceActions.hidden = true;
-    workspaceMenuHome.append(workspaceMenuToggle);
     workspaceMenuToggle.setAttribute('aria-expanded', 'false');
     workspaceMenuToggle.setAttribute('aria-label', 'Afficher le menu');
     inventoryPanel.classList.remove('sidebar-collapsed', 'sidebar-expanded');
   } else if (state === 'expanded') {
     workspaceActions.hidden = false;
-    workspaceSidebarToggleSlot.append(workspaceMenuToggle);
     workspaceMenuToggle.setAttribute('aria-expanded', 'true');
     workspaceMenuToggle.setAttribute('aria-label', 'Réduire le menu');
     inventoryPanel.classList.remove('sidebar-collapsed');
     inventoryPanel.classList.add('sidebar-expanded');
   } else if (state === 'collapsed') {
     workspaceActions.hidden = false;
-    workspaceSidebarToggleSlot.append(workspaceMenuToggle);
     workspaceMenuToggle.setAttribute('aria-expanded', 'true');
     workspaceMenuToggle.setAttribute('aria-label', 'Étendre le menu');
     inventoryPanel.classList.remove('sidebar-expanded');

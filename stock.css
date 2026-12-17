@@ -99,7 +99,7 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .app-message { color: var(--muted); font-size: 0.84rem; min-height: 1.4em; }
 .app-message.is-error { color: #a63e2a; }
 .setup-message { background: #f6e4d7; border-left: 4px solid var(--coral); margin: 26px auto; max-width: 600px; padding: 12px 16px; }
-.inventory-panel { align-items: flex-start; display: flex; gap: 10px; padding: 42px 0 70px; }
+.inventory-panel { align-items: flex-start; display: flex; gap: 0; padding: 42px 0 70px; }
 .inventory-main { flex: 1 1 auto; min-width: 0; }
 .inventory-heading { align-items: end; border-bottom: 1px solid var(--line); display: flex; gap: 20px; justify-content: flex-start; padding-bottom: 24px; }
 .inventory-heading h1 { margin-bottom: 8px; }
@@ -122,7 +122,7 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .workspace-sidebar-header { align-items: center; display: flex; gap: 10px; justify-content: space-between; padding: 2px 2px 12px; }
 .workspace-sidebar-logo { height: 40px; max-width: 190px; object-fit: contain; }
 .inventory-heading .workspace-menu { align-self: flex-start; }
-@keyframes workspace-actions-in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+@keyframes workspace-actions-in { from { opacity: 0; } to { opacity: 1; } }
 .workspace-actions .quiet-button { background: linear-gradient(145deg, #fffdf8, #eef2eb); text-align: left; width: 100%; padding: 6px 10px !important; gap: 4px !important; font-size: 0.8rem !important; min-height: 34px !important; }
 .workspace-dialog { background: linear-gradient(145deg, #fffdf8, #f0f4ee); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 70px rgba(15, 30, 34, 0.24); color: var(--ink); max-height: 88vh; max-width: 1480px; overflow: auto; overscroll-behavior: contain; padding: 20px 30px 30px; width: calc(100% - 32px); }
 .workspace-dialog::backdrop { backdrop-filter: blur(0.6px); background: rgba(15, 30, 34, 0.45); }
@@ -429,7 +429,7 @@ td:first-child { font-weight: bold; }
 .workspace-actions .quiet-button { width: auto; max-width: 100%; text-align: left; }
 
 @media (max-width: 760px) {
-  .inventory-panel { gap: 8px; }
+  .inventory-panel { gap: 0; }
   .workspace-actions { width: min(200px, 55vw); }
 }
 
