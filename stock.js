@@ -326,6 +326,7 @@ let lockedFirstName;
 let lockedLastName;
 let lockedCompany;
 let sessionLocked = false;
+let redirectingAfterLogout = false;
 let idleTimeoutId;
 let lastActivityAt = 0;
 let lastIdleTimerResetAt = 0;
@@ -891,8 +892,17 @@ passwordSetupForm.addEventListener('submit', async (event) => {
 });
 
 document.querySelector('#logout-button').addEventListener('click', async () => {
+  redirectingAfterLogout = true;
   const { error } = await supabase.auth.signOut();
-  if (error) showMessage(inventoryMessage, friendlyError(error), true);
+  if (error) {
+    redirectingAfterLogout = false;
+    showMessage(inventoryMessage, friendlyError(error), true);
+    return;
+  }
+  sessionStorage.removeItem('bs_authenticated');
+  localStorage.removeItem('bs_organisation');
+  localStorage.removeItem('bs_sous_compagnie');
+  window.location.replace(organisationKey === 'bs-team' ? 'bs-team-login.html?org=bs-team' : 'stock.html?org=bs-group');
 });
 
 companySelect.addEventListener('change', async () => {
@@ -1771,6 +1781,11 @@ async function showInventory(userId) {
 }
 
 function showLogin() {
+  if (redirectingAfterLogout) return;
+  if (organisationKey === 'bs-team') {
+    window.location.replace('bs-team-login.html?org=bs-team');
+    return;
+  }
   window.clearTimeout(idleTimeoutId);
   idleTimeoutId = undefined;
   sessionLocked = false;
