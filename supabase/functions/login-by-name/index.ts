@@ -115,7 +115,7 @@ const password = typeof payload.password === 'string' ? payload.password : '';
   const matchingProfiles = new Map<string, { user_id: string; company: string | null; role: string; sous_compagnie_id: string | null }>();
   for (const profile of profiles || []) {
     if (sousCompagnieId) {
-      if (profile.sous_compagnie_id === sousCompagnieId) matchingProfiles.set(profile.user_id, profile);
+      if (profile.sous_compagnie_id === sousCompagnieId || profile.role === 'admin') matchingProfiles.set(profile.user_id, profile);
     } else if (profile.role === 'admin' || isLegacyPayload || profile.company === company) {
       matchingProfiles.set(profile.user_id, profile);
     }

@@ -1099,6 +1099,14 @@ async function getMySousCompagnieId() {
   return sc?.id ?? null;
 }
 
+let bsTeamSousCompagnieIds = [];
+async function getBsTeamSousCompagnieIds() {
+  if (bsTeamSousCompagnieIds.length) return bsTeamSousCompagnieIds;
+  const { data } = await supabase.from('sous_compagnies').select('id').eq('compagnie_mere', 'BS TEAM');
+  bsTeamSousCompagnieIds = (data || []).map((row) => row.id);
+  return bsTeamSousCompagnieIds;
+}
+
 productForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const existingProduct = editingProductId ? null : findMatchingProduct();
@@ -2038,7 +2046,11 @@ async function loadProducts() {
     .select('id, name, sku, quantity, unit, unit_price, price_currency, threshold, batch, expiry, expiry_alert_months, sous_compagnie_id')
     .is('deleted_at', null)
     .order('name');
-  if (organisationKey === 'bs-team' || profile?.role !== 'admin') {
+  if (profile?.role === 'admin' && organisationKey === 'bs-team') {
+    const ids = await getBsTeamSousCompagnieIds();
+    if (ids.length) query = query.in('sous_compagnie_id', ids);
+    else query = query.eq('company', '__aucune__');
+  } else if (organisationKey === 'bs-team' || profile?.role !== 'admin') {
     const scName = localStorage.getItem('bs_sous_compagnie');
     if (scName) {
       const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
@@ -2130,7 +2142,11 @@ async function loadSales() {
       .order('sale_batch_id', { ascending: false })
       .order('batch_position', { ascending: true })
       .range(offset, offset + pageSize - 1);
-    if (organisationKey === 'bs-team' || profile?.role !== 'admin') {
+    if (profile?.role === 'admin' && organisationKey === 'bs-team') {
+      const ids = await getBsTeamSousCompagnieIds();
+      if (ids.length) salesQuery = salesQuery.in('sous_compagnie_id', ids);
+      else salesQuery = salesQuery.eq('company', '__aucune__');
+    } else if (organisationKey === 'bs-team' || profile?.role !== 'admin') {
       const scName = localStorage.getItem('bs_sous_compagnie');
       if (scName) {
         const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
