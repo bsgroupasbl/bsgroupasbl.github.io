@@ -35,6 +35,10 @@ const requestedCompany = searchParams.get('company');
 const organisationKey = searchParams.get('org') || localStorage.getItem('bs_organisation') || 'bs-group';
 const organisationName = organisationKey === 'bs-team' ? 'BS TEAM' : organisationKey === 'all' ? 'ALL' : 'BS GROUP';
 localStorage.setItem('bs_organisation', organisationKey);
+if (organisationKey === 'bs-team') {
+  const teamName = localStorage.getItem('bs_sous_compagnie') || 'BS TEAM';
+  companies.team = { name: teamName, invoiceDescription: 'VENTE DE PRODUITS ET SERVICES', pharma: false };
+}
 let inviteFlow = searchParams.get('invite') === '1'
   || ['invite', 'recovery'].includes(hashParams.get('type') || '');
 const storedCompany = localStorage.getItem('bs_company');
@@ -1078,7 +1082,7 @@ cancelEditButton.addEventListener('click', cancelEdit);
 productForm.addEventListener('input', syncProductEntryMode);
 stockIntakeAddButton.addEventListener('click', prefillProductFormFromSale);
 async function getMySousCompagnieId() {
-  if (profile?.role === 'admin') return null;
+  if (profile?.role === 'admin' && organisationKey !== 'bs-team') return null;
   const scName = localStorage.getItem('bs_sous_compagnie');
   if (!scName) return null;
   const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
@@ -1636,6 +1640,10 @@ async function initialize() {
     }
   } else {
     sessionStorage.removeItem('bs_authenticated');
+    if (organisationKey === 'bs-team') {
+      window.location.replace('bs-team-login.html?org=bs-team');
+      return;
+    }
     showLogin();
   }
 
@@ -1716,14 +1724,21 @@ async function showInventory(userId) {
 
   activeUserId = userId;
   profile = data;
-  if (profile.role !== 'admin') companyKey = profile.company;
+  if (organisationKey === 'bs-team') companyKey = 'team';
+  else if (profile.role !== 'admin') companyKey = profile.company;
+  if (organisationKey === 'bs-team' && !companySelect.querySelector('option[value="team"]')) {
+    const teamOption = document.createElement('option');
+    teamOption.value = 'team';
+    teamOption.textContent = companies.team.name;
+    companySelect.append(teamOption);
+  }
   companySelect.value = companyKey;
   syncCompanyDisplay();
   loginPanel.hidden = true;
   passwordResetPanel.hidden = true;
   passwordSetupPanel.hidden = true;
   inventoryPanel.hidden = false;
-  companySwitcher.hidden = profile.role !== 'admin';
+  companySwitcher.hidden = profile.role !== 'admin' || organisationKey === 'bs-team';
   inviteUserPanel.hidden = profile.role !== 'admin';
   productForm.hidden = profile.role === 'viewer';
   openStockEntryButton.hidden = profile.role === 'viewer';
@@ -2008,15 +2023,17 @@ async function loadProducts() {
     .select('id, name, sku, quantity, unit, unit_price, price_currency, threshold, batch, expiry, expiry_alert_months, sous_compagnie_id')
     .is('deleted_at', null)
     .order('name');
-  if (profile?.role !== 'admin') {
+  if (organisationKey === 'bs-team' || profile?.role !== 'admin') {
     const scName = localStorage.getItem('bs_sous_compagnie');
     if (scName) {
       const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
-      if (sc?.id) query = query.or(`sous_compagnie_id.eq.${sc.id},sous_compagnie_id.is.null`);
+      if (sc?.id) {
+        if (organisationKey === 'bs-team') query = query.eq('sous_compagnie_id', sc.id);
+        else query = query.or(`sous_compagnie_id.eq.${sc.id},sous_compagnie_id.is.null`);
+      } else if (organisationKey === 'bs-team') query = query.eq('company', '__aucune__');
       else query = query.eq('company', companyKey);
-    } else {
-      query = query.eq('company', companyKey);
-    }
+    } else if (organisationKey === 'bs-team') query = query.eq('company', '__aucune__');
+    else query = query.eq('company', companyKey);
   }
   const { data, error } = await query;
   if (error) {
@@ -2098,15 +2115,17 @@ async function loadSales() {
       .order('sale_batch_id', { ascending: false })
       .order('batch_position', { ascending: true })
       .range(offset, offset + pageSize - 1);
-    if (profile?.role !== 'admin') {
+    if (organisationKey === 'bs-team' || profile?.role !== 'admin') {
       const scName = localStorage.getItem('bs_sous_compagnie');
       if (scName) {
         const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
-        if (sc?.id) salesQuery = salesQuery.or(`sous_compagnie_id.eq.${sc.id},sous_compagnie_id.is.null`);
+        if (sc?.id) {
+          if (organisationKey === 'bs-team') salesQuery = salesQuery.eq('sous_compagnie_id', sc.id);
+          else salesQuery = salesQuery.or(`sous_compagnie_id.eq.${sc.id},sous_compagnie_id.is.null`);
+        } else if (organisationKey === 'bs-team') salesQuery = salesQuery.eq('company', '__aucune__');
         else salesQuery = salesQuery.eq('company', salesCompany);
-      } else {
-        salesQuery = salesQuery.eq('company', salesCompany);
-      }
+      } else if (organisationKey === 'bs-team') salesQuery = salesQuery.eq('company', '__aucune__');
+      else salesQuery = salesQuery.eq('company', salesCompany);
     }
     const { data, error } = await salesQuery;
     if (requestId !== salesLoadRequestId) return false;

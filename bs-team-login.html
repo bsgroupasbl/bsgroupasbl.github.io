@@ -74,6 +74,7 @@
         return;
       }
       await supabase.auth.setSession(data.session);
+      sessionStorage.setItem('bs_authenticated', '1');
       localStorage.setItem('bs_organisation', org);
       localStorage.setItem('bs_sous_compagnie', String(fd.get('sous_compagnie')).trim());
       window.location.href = 'stock.html?org=' + encodeURIComponent(org);
