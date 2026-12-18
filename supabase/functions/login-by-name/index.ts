@@ -10,6 +10,7 @@ const allowedOrigins = new Set([
   'http://localhost:5501',
   'http://127.0.0.1:5501'
 ]);
+const builtinCompanies = new Set(['print', 'cafe', 'pharma', 'tech', 'team']);
 
 function getCorsHeaders(origin: string | null) {
   const allowedOrigin = origin && allowedOrigins.has(origin) ? origin : 'https://bsgroupasbl.github.io';
@@ -28,17 +29,40 @@ function jsonResponse(request: Request, body: Record<string, unknown>, status = 
   });
 }
 
+async function resolveCompany(adminClient: ReturnType<typeof createClient>, raw: string) {
+  const value = raw.trim();
+  if (!value) return null;
+  const columns = 'company_key, nom, sous_compagnie_id, actif';
+  const { data: byKey } = await adminClient
+    .from('companies')
+    .select(columns)
+    .eq('company_key', value)
+    .maybeSingle();
+  if (byKey?.actif !== false) return byKey;
+  const { data: byName } = await adminClient
+    .from('companies')
+    .select(columns)
+    .ilike('nom', value)
+    .limit(1)
+    .maybeSingle();
+  if (byName?.actif !== false) return byName;
+  if (builtinCompanies.has(value.toLowerCase())) {
+    return { company_key: value.toLowerCase(), nom: value, sous_compagnie_id: null, actif: true };
+  }
+  return null;
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: getCorsHeaders(request.headers.get('Origin')) });
   if (request.method !== 'POST') return jsonResponse(request, { error: 'Méthode non autorisée.' }, 405);
 
   let payload: {
     full_name?: unknown;
-  first_name?: unknown;
-  last_name?: unknown;
-  company?: unknown;
-  sous_compagnie?: unknown;
-  password?: unknown;
+    first_name?: unknown;
+    last_name?: unknown;
+    company?: unknown;
+    sous_compagnie?: unknown;
+    password?: unknown;
   };
   try {
     payload = await request.json();
@@ -52,12 +76,11 @@ Deno.serve(async (request: Request) => {
   const fullName = typeof payload.full_name === 'string' ? payload.full_name.trim().replace(/\s+/g, ' ') : '';
   const firstName = typeof payload.first_name === 'string' ? payload.first_name.trim() : '';
   const lastName = typeof payload.last_name === 'string' ? payload.last_name.trim() : '';
-const company = typeof payload.company === 'string' ? payload.company : '';
-const sousCompagnieName = typeof payload.sous_compagnie === 'string' ? payload.sous_compagnie.trim() : '';
-const password = typeof payload.password === 'string' ? payload.password : '';
+  const companyValue = typeof payload.company === 'string' ? payload.company : '';
+  const sousCompagnieName = typeof payload.sous_compagnie === 'string' ? payload.sous_compagnie.trim() : '';
+  const password = typeof payload.password === 'string' ? payload.password : '';
   const validName = /^[\p{L}][\p{L} '-]{0,59}$/u;
   const validFullName = /^[\p{L}][\p{L} '-]{1,120}$/u;
-  const validCompanies = new Set(['print', 'cafe', 'pharma', 'tech']);
   let nameCandidates: { firstName: string; lastName: string }[] = [];
   if (isLegacyPayload) {
     if (validName.test(firstName) && validName.test(lastName)) nameCandidates = [{ firstName, lastName }];
@@ -72,12 +95,10 @@ const password = typeof payload.password === 'string' ? payload.password : '';
         : [];
     });
   }
-  if (
-    nameCandidates.length === 0
-    || (!isLegacyPayload && !validCompanies.has(company))
-    || password.length < 1
-    || password.length > 256
-  ) {
+  if (nameCandidates.length === 0 || password.length < 1 || password.length > 256) {
+    return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
+  }
+  if (!isLegacyPayload && !companyValue) {
     return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
   }
 
@@ -88,14 +109,19 @@ const password = typeof payload.password === 'string' ? payload.password : '';
     auth: { autoRefreshToken: false, persistSession: false }
   });
 
-  let sousCompagnieId: string | null = null;
+  const company = companyValue ? await resolveCompany(adminClient, companyValue) : null;
+  if (companyValue && !company) {
+    return jsonResponse(request, { error: 'Entreprise ou nom incorrect.' }, 401);
+  }
+
+  let sousCompagnieId: string | null = company?.sous_compagnie_id ?? null;
   if (sousCompagnieName) {
     const { data: sc } = await adminClient
       .from('sous_compagnies')
       .select('id')
       .ilike('nom', sousCompagnieName)
       .maybeSingle();
-    sousCompagnieId = sc?.id ?? null;
+    sousCompagnieId = sc?.id ?? sousCompagnieId;
     if (!sousCompagnieId) {
       return jsonResponse(request, { error: 'Entreprise ou nom incorrect.' }, 401);
     }
@@ -116,14 +142,21 @@ const password = typeof payload.password === 'string' ? payload.password : '';
   for (const profile of profiles || []) {
     if (sousCompagnieId) {
       if (profile.sous_compagnie_id === sousCompagnieId || profile.role === 'admin') matchingProfiles.set(profile.user_id, profile);
-    } else if (profile.role === 'admin' || isLegacyPayload || profile.company === company) {
+    } else if (company) {
+      if (profile.role === 'admin' || profile.company === company.company_key) matchingProfiles.set(profile.user_id, profile);
+    } else if (isLegacyPayload) {
       matchingProfiles.set(profile.user_id, profile);
     }
   }
   if (matchingProfiles.size !== 1) {
     return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
   }
-  const profile = matchingProfiles.values().next().value;
+  const profile = matchingProfiles.values().next().value as {
+    user_id: string;
+    company: string | null;
+    role: string;
+    sous_compagnie_id: string | null;
+  } | undefined;
   if (!profile) {
     return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
   }

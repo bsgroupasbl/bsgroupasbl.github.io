@@ -10,6 +10,13 @@ const allowedOrigins = new Set([
   'http://localhost:5501',
   'http://127.0.0.1:5501'
 ]);
+const builtinCompanies = new Set(['print', 'cafe', 'pharma', 'tech']);
+const permissionKeys = new Set([
+  'edit_stock', 'create_sale', 'credit_sales', 'view_inventory', 'view_sales',
+  'print_invoice', 'restock', 'manage_users', 'manage_companies', 'manage_finance',
+  'manage_trash', 'manage_invoices', 'switch_company', 'delete_sale',
+  'delete_invoice', 'restore_sale', 'restore_invoice'
+]);
 
 function getCorsHeaders(origin: string | null) {
   const allowedOrigin = origin && allowedOrigins.has(origin) ? origin : 'https://bsgroupasbl.github.io';
@@ -28,22 +35,6 @@ function normalizeRole(value: string) {
   return normalized;
 }
 
-function normalizeCompany(value: string) {
-  const normalized = value.trim().toLowerCase();
-  const aliases: Record<string, string> = {
-    'bs print': 'print',
-    'bs café': 'cafe',
-    'bs cafe': 'cafe',
-    'bs pharma': 'pharma',
-    'bs tech': 'tech',
-    print: 'print',
-    cafe: 'cafe',
-    pharma: 'pharma',
-    tech: 'tech'
-  };
-  return aliases[normalized] || normalized;
-}
-
 function normalizeName(value: string) {
   return value.replace(/\s+/g, ' ').trim();
 }
@@ -53,6 +44,29 @@ function jsonResponse(request: Request, body: Record<string, unknown>, status = 
     status,
     headers: { ...getCorsHeaders(request.headers.get('Origin')), 'Content-Type': 'application/json' }
   });
+}
+
+async function resolveCompany(adminClient: ReturnType<typeof createClient>, raw: string) {
+  const value = raw.trim();
+  if (!value) return null;
+  const columns = 'company_key, nom, sous_compagnie_id, actif';
+  const { data: byKey } = await adminClient
+    .from('companies')
+    .select(columns)
+    .eq('company_key', value)
+    .maybeSingle();
+  if (byKey?.actif !== false) return byKey;
+  const { data: byName } = await adminClient
+    .from('companies')
+    .select(columns)
+    .ilike('nom', value)
+    .limit(1)
+    .maybeSingle();
+  if (byName?.actif !== false) return byName;
+  if (builtinCompanies.has(value.toLowerCase())) {
+    return { company_key: value.toLowerCase(), nom: value, sous_compagnie_id: null, actif: true };
+  }
+  return null;
 }
 
 Deno.serve(async (request: Request) => {
@@ -81,7 +95,14 @@ Deno.serve(async (request: Request) => {
   if (profileError) return jsonResponse(request, { error: 'Vérification du rôle impossible.' }, 500);
   if (callerProfile?.role !== 'admin') return jsonResponse(request, { error: 'Réservé à l’administrateur.' }, 403);
 
-  let payload: { email?: unknown; first_name?: unknown; last_name?: unknown; company?: unknown; role?: unknown };
+  let payload: {
+    email?: unknown;
+    first_name?: unknown;
+    last_name?: unknown;
+    company?: unknown;
+    role?: unknown;
+    permissions?: unknown;
+  };
   try {
     payload = await request.json();
   } catch {
@@ -91,8 +112,14 @@ Deno.serve(async (request: Request) => {
   const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
   const firstName = typeof payload.first_name === 'string' ? normalizeName(payload.first_name) : '';
   const lastName = typeof payload.last_name === 'string' ? normalizeName(payload.last_name) : '';
-  const company = typeof payload.company === 'string' ? normalizeCompany(payload.company) : '';
+  const company = typeof payload.company === 'string' ? payload.company : '';
   const role = typeof payload.role === 'string' ? normalizeRole(payload.role) : '';
+  const permissions: Record<string, boolean> = {};
+  if (payload.permissions && typeof payload.permissions === 'object' && !Array.isArray(payload.permissions)) {
+    for (const [key, value] of Object.entries(payload.permissions as Record<string, unknown>)) {
+      if (permissionKeys.has(key) && typeof value === 'boolean') permissions[key] = value;
+    }
+  }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return jsonResponse(request, { error: 'Adresse e-mail invalide.' }, 400);
   }
@@ -100,7 +127,8 @@ Deno.serve(async (request: Request) => {
   if (!validName.test(firstName) || !validName.test(lastName)) {
     return jsonResponse(request, { error: 'Le prénom et le nom doivent contenir entre 1 et 60 lettres.' }, 400);
   }
-  if (!['print', 'cafe', 'pharma', 'tech'].includes(String(company))) {
+  const companyRecord = await resolveCompany(adminClient, company);
+  if (!companyRecord) {
     return jsonResponse(request, { error: 'Entreprise invalide.' }, 400);
   }
   if (role !== 'manager' && role !== 'viewer') {
@@ -127,12 +155,30 @@ Deno.serve(async (request: Request) => {
     user_id: inviteData.user.id,
     first_name: firstName,
     last_name: lastName,
-    company,
+    company: companyRecord.company_key,
+    sous_compagnie_id: companyRecord.sous_compagnie_id || null,
     role
   });
   if (insertError) {
     await adminClient.auth.admin.deleteUser(inviteData.user.id);
     return jsonResponse(request, { error: 'Le compte invité n’a pas pu recevoir son nom et son rôle.' }, 500);
+  }
+
+  if (Object.keys(permissions).length) {
+    const rows = Object.entries(permissions).map(([permission_key, allowed]) => ({
+      user_id: inviteData.user.id,
+      role,
+      permission_key,
+      allowed
+    }));
+    const { error: permissionsError } = await adminClient
+      .from('user_permissions')
+      .upsert(rows, { onConflict: 'user_id,permission_key' });
+    if (permissionsError) {
+      await adminClient.from('profiles').delete().eq('user_id', inviteData.user.id);
+      await adminClient.auth.admin.deleteUser(inviteData.user.id);
+      return jsonResponse(request, { error: 'Les accès du compte invité n’ont pas pu être enregistrés.' }, 500);
+    }
   }
 
   return jsonResponse(request, { success: true });

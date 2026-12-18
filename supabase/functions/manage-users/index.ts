@@ -10,8 +10,14 @@ const allowedOrigins = new Set([
   'http://localhost:5501',
   'http://127.0.0.1:5501'
 ]);
-const validCompanies = new Set(['print', 'cafe', 'pharma', 'tech']);
+const builtinCompanies = new Set(['print', 'cafe', 'pharma', 'tech']);
 const validRoles = new Set(['admin', 'manager', 'viewer']);
+const permissionKeys = new Set([
+  'edit_stock', 'create_sale', 'credit_sales', 'view_inventory', 'view_sales',
+  'print_invoice', 'restock', 'manage_users', 'manage_companies', 'manage_finance',
+  'manage_trash', 'manage_invoices', 'switch_company', 'delete_sale',
+  'delete_invoice', 'restore_sale', 'restore_invoice'
+]);
 
 type AuthUser = {
   id: string;
@@ -27,6 +33,8 @@ type UserProfile = {
   last_name: string | null;
   company: string | null;
   role: string;
+  sous_compagnie_id?: string | null;
+  permissions?: Record<string, boolean>;
 };
 
 function getCorsHeaders(origin: string | null) {
@@ -90,6 +98,29 @@ async function hasAnotherActiveAdmin(
     : { allowed: false, error: 'Il faut conserver au moins un autre administrateur actif.' };
 }
 
+async function resolveCompany(adminClient: ReturnType<typeof createClient>, raw: string) {
+  const value = raw.trim();
+  if (!value) return null;
+  const columns = 'company_key, nom, sous_compagnie_id, actif';
+  const { data: byKey } = await adminClient
+    .from('companies')
+    .select(columns)
+    .eq('company_key', value)
+    .maybeSingle();
+  if (byKey?.actif !== false) return byKey;
+  const { data: byName } = await adminClient
+    .from('companies')
+    .select(columns)
+    .ilike('nom', value)
+    .limit(1)
+    .maybeSingle();
+  if (byName?.actif !== false) return byName;
+  if (builtinCompanies.has(value.toLowerCase())) {
+    return { company_key: value.toLowerCase(), nom: value, sous_compagnie_id: null, actif: true };
+  }
+  return null;
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: getCorsHeaders(request.headers.get('Origin')) });
   if (request.method !== 'POST') return jsonResponse(request, { error: 'Méthode non autorisée.' }, 405);
@@ -123,6 +154,7 @@ Deno.serve(async (request: Request) => {
     last_name?: unknown;
     company?: unknown;
     role?: unknown;
+    permissions?: unknown;
     active?: unknown;
     password?: unknown;
   };
@@ -133,12 +165,21 @@ Deno.serve(async (request: Request) => {
   }
 
   if (payload.action === 'list') {
-    const [{ data: profiles, error: profilesError }, authUsersResult] = await Promise.all([
-      adminClient.from('profiles').select('user_id, first_name, last_name, company, role').order('last_name'),
-      listAuthUsers(adminClient)
+    const [{ data: profiles, error: profilesError }, authUsersResult, permissionsResult] = await Promise.all([
+      adminClient.from('profiles').select('user_id, first_name, last_name, company, role, sous_compagnie_id').order('last_name'),
+      listAuthUsers(adminClient),
+      adminClient.from('user_permissions').select('user_id, permission_key, allowed')
     ]);
     if (profilesError || authUsersResult.error || !profiles || !authUsersResult.users) {
       return jsonResponse(request, { error: 'Impossible de charger la liste des utilisateurs.' }, 500);
+    }
+
+    const permissionsByUser = new Map<string, Record<string, boolean>>();
+    for (const row of permissionsResult.data || []) {
+      if (!permissionKeys.has(row.permission_key)) continue;
+      const current = permissionsByUser.get(row.user_id) || {};
+      current[row.permission_key] = Boolean(row.allowed);
+      permissionsByUser.set(row.user_id, current);
     }
 
     const authUsers = new Map<string, AuthUser>();
@@ -152,7 +193,9 @@ Deno.serve(async (request: Request) => {
         last_name: profile.last_name || '',
         email: authUser.email || '',
         company: profile.company,
+        sous_compagnie_id: profile.sous_compagnie_id || null,
         role: profile.role,
+        permissions: permissionsByUser.get(profile.user_id) || {},
         active: isActive(authUser),
         created_at: authUser.created_at || '',
         last_sign_in_at: authUser.last_sign_in_at || ''
@@ -167,7 +210,7 @@ Deno.serve(async (request: Request) => {
   }
   const { data: targetProfile, error: targetProfileError } = await adminClient
     .from('profiles')
-    .select('user_id, first_name, last_name, company, role')
+    .select('user_id, first_name, last_name, company, role, sous_compagnie_id')
     .eq('user_id', userId)
     .maybeSingle();
   if (targetProfileError) return jsonResponse(request, { error: 'Impossible de vérifier le profil utilisateur.' }, 500);
@@ -180,11 +223,18 @@ Deno.serve(async (request: Request) => {
     const role = typeof payload.role === 'string' ? payload.role : '';
     const submittedCompany = typeof payload.company === 'string' ? payload.company : '';
     const company = role === 'admin' ? null : submittedCompany;
+    const permissions: Record<string, boolean> = {};
+    if (payload.permissions && typeof payload.permissions === 'object' && !Array.isArray(payload.permissions)) {
+      for (const [key, value] of Object.entries(payload.permissions as Record<string, unknown>)) {
+        if (permissionKeys.has(key) && typeof value === 'boolean') permissions[key] = value;
+      }
+    }
     const validName = /^[\p{L}][\p{L} '-]{0,59}$/u;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonResponse(request, { error: 'Adresse e-mail invalide.' }, 400);
     if (!validName.test(firstName) || !validName.test(lastName)) return jsonResponse(request, { error: 'Le prénom et le nom doivent contenir entre 1 et 60 lettres.' }, 400);
     if (!validRoles.has(role)) return jsonResponse(request, { error: 'Rôle invalide.' }, 400);
-    if (role !== 'admin' && !validCompanies.has(String(company))) return jsonResponse(request, { error: 'Emplacement invalide.' }, 400);
+    const companyRecord = role === 'admin' ? null : await resolveCompany(adminClient, String(company));
+    if (role !== 'admin' && !companyRecord) return jsonResponse(request, { error: 'Emplacement invalide.' }, 400);
     if (userId === authData.user.id && role !== 'admin') {
       return jsonResponse(request, { error: 'Vous ne pouvez pas retirer votre propre rôle administrateur.' }, 400);
     }
@@ -213,13 +263,36 @@ Deno.serve(async (request: Request) => {
       first_name: targetProfile.first_name,
       last_name: targetProfile.last_name,
       company: targetProfile.company,
-      role: targetProfile.role
+      role: targetProfile.role,
+      sous_compagnie_id: targetProfile.sous_compagnie_id
     };
     const { error: profileUpdateError } = await adminClient
       .from('profiles')
-      .update({ first_name: firstName, last_name: lastName, company, role })
+      .update({
+        first_name: firstName,
+        last_name: lastName,
+        company: companyRecord?.company_key ?? null,
+        sous_compagnie_id: companyRecord?.sous_compagnie_id ?? null,
+        role
+      })
       .eq('user_id', userId);
     if (profileUpdateError) return jsonResponse(request, { error: 'Les données du profil n’ont pas pu être enregistrées.' }, 400);
+
+    if (Object.keys(permissions).length) {
+      const rows = Object.entries(permissions).map(([permission_key, allowed]) => ({
+        user_id: userId,
+        role,
+        permission_key,
+        allowed
+      }));
+      const { error: permissionsError } = await adminClient
+        .from('user_permissions')
+        .upsert(rows, { onConflict: 'user_id,permission_key' });
+      if (permissionsError) {
+        await adminClient.from('profiles').update(previousProfile).eq('user_id', userId);
+        return jsonResponse(request, { error: 'Les accès de l’utilisateur n’ont pas pu être enregistrés.' }, 400);
+      }
+    }
 
     if (email !== (existingAuthUser.user.email || '').toLowerCase()) {
       const { error: authUpdateError } = await adminClient.auth.admin.updateUserById(userId, {
@@ -227,11 +300,8 @@ Deno.serve(async (request: Request) => {
         email_confirm: true
       });
       if (authUpdateError) {
-        const { error: rollbackError } = await adminClient
-          .from('profiles')
-          .update(previousProfile)
-          .eq('user_id', userId);
-        const rollbackDetail = rollbackError ? ' La restauration du profil a également échoué.' : '';
+        await adminClient.from('profiles').update(previousProfile).eq('user_id', userId);
+        const rollbackDetail = ' La restauration du profil a également échoué.';
         return jsonResponse(request, { error: `L’adresse e-mail n’a pas pu être modifiée : ${authUpdateError.message}.${rollbackDetail}` }, 400);
       }
     }

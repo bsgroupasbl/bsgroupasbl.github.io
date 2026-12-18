@@ -5,33 +5,51 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BS TEAM · Connexion</title>
   <link rel="stylesheet" href="stock.css">
+  <script defer src="auth-wave.js?v=4"></script>
 </head>
 <body>
-  <main class="auth-shell">
-    <img class="auth-logo" src="./BS%20TEAM.png" alt="Logo BS TEAM" onerror="this.style.display='none'">
-    <section class="login-panel" id="login-panel" aria-labelledby="login-title">
+  <main class="auth-screen" aria-label="Authentification">
+    <div class="auth-form-side">
+      <a class="auth-back-link" href="index.html#activites"><span aria-hidden="true">←</span> Retour au site</a>
+      <span class="auth-logo-bar" aria-hidden="true"></span>
       <p class="auth-brand-eyebrow">BS TEAM • ESPACE ENTREPRISE</p>
-      <h1 id="login-title">Connexion</h1>
-      <form id="login-form">
-        <label class="visually-hidden" for="full-name">Prénom et Nom</label>
-        <input id="full-name" name="full_name" autocomplete="name" maxlength="121" placeholder="Prénom et Nom" required>
-        <label class="visually-hidden" for="password">Mot de passe</label>
-        <div class="password-input">
-          <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Mot de passe" required>
-          <button class="password-toggle" id="toggle-password-visibility" type="button" aria-label="Afficher le mot de passe" aria-pressed="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
-              <circle cx="12" cy="12" r="3"></circle>
-              <path class="password-eye-slash" d="m3 3 18 18"></path>
-            </svg>
-          </button>
+
+      <section class="login-panel" id="login-panel" aria-labelledby="login-title">
+        <h1 id="login-title">Connexion</h1>
+        <form id="login-form">
+          <label class="visually-hidden" for="full-name">Prénom et Nom</label>
+          <input id="full-name" name="full_name" autocomplete="name" maxlength="121" placeholder="Entrez votre prénom et nom" required>
+          <label class="visually-hidden" for="password">Mot de passe</label>
+          <div class="password-input">
+            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Entrez votre mot de passe" required>
+            <button class="password-toggle" id="toggle-password-visibility" type="button" aria-label="Afficher le mot de passe" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+                <path class="password-eye-slash" d="m3 3 18 18"></path>
+              </svg>
+            </button>
+          </div>
+          <label class="visually-hidden" for="company-name">Emplacement</label>
+          <select id="company-name" name="company" required>
+            <option value="">Sélectionnez la boutique</option>
+          </select>
+          <input id="sous-compagnie-name" name="sous_compagnie" type="hidden">
+          <button class="primary-button" id="login-submit-button" type="submit">Se connecter</button>
+        </form>
+        <p class="app-message" id="login-message" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+
+    <aside class="auth-welcome-side" aria-hidden="true">
+      <canvas class="auth-wave-canvas" id="auth-wave-canvas"></canvas>
+      <div class="auth-welcome-content">
+        <div class="auth-welcome-logo-wrap">
+          <img class="auth-welcome-logo" src="./BS%20TEAM.png" alt="BS TEAM">
         </div>
-        <label class="visually-hidden" for="company-name">Emplacement</label>
-        <input id="company-name" name="sous_compagnie" autocomplete="organization" placeholder="Nom de la boutique" required>
-        <button class="primary-button" id="login-submit-button" type="submit">Se connecter</button>
-      </form>
-      <p class="app-message" id="login-message" role="status" aria-live="polite"></p>
-    </section>
+        <p class="auth-motto">Christ en nous, l'espérance de la gloire.</p>
+      </div>
+    </aside>
   </main>
   <script type="module">
     import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -43,6 +61,46 @@
     const msg = document.querySelector('#login-message');
     const toggle = document.querySelector('#toggle-password-visibility');
     const pwd = document.querySelector('#password');
+    const companySelect = document.querySelector('#company-name');
+    const sousCompagnieInput = document.querySelector('#sous-compagnie-name');
+
+    async function loadCompanies() {
+      const { data, error } = await supabase
+        .from('companies')
+        .select('company_key, nom, actif')
+        .eq('actif', true)
+        .eq('compagnie_mere', 'BS TEAM')
+        .order('nom');
+      if (error || !data?.length) {
+        msg.textContent = 'Aucune entreprise BS TEAM n’est disponible. Exécutez la migration supabase/dynamic-companies-permissions.sql.';
+        btn.disabled = true;
+        return;
+      }
+      const previous = localStorage.getItem('bs_sous_compagnie') || '';
+      companySelect.replaceChildren();
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = 'Sélectionnez la boutique';
+      companySelect.append(placeholder);
+      for (const company of data) {
+        const option = document.createElement('option');
+        option.value = company.company_key;
+        option.textContent = company.nom;
+        companySelect.append(option);
+      }
+      const saved = data.find((company) => company.nom === previous);
+      companySelect.value = saved?.company_key || '';
+      sousCompagnieInput.value = saved?.nom || '';
+      btn.disabled = false;
+      msg.textContent = '';
+    }
+
+    companySelect.addEventListener('change', () => {
+      sousCompagnieInput.value = companySelect.selectedOptions[0]?.textContent || '';
+    });
+
+    void loadCompanies();
+
     toggle.addEventListener('click', () => {
       const show = pwd.type === 'password';
       pwd.type = show ? 'text' : 'password';
@@ -57,13 +115,21 @@
       const parts = fullName.split(' ');
       const firstName = parts[0] || '';
       const lastName = parts.slice(1).join(' ');
+      const companyKey = String(fd.get('company') || '');
+      const sousCompagnie = String(fd.get('sous_compagnie') || '');
+      if (!companyKey || !sousCompagnie) {
+        msg.textContent = 'Sélectionnez une boutique.';
+        btn.disabled = false;
+        return;
+      }
       const res = await fetch(`${SUPABASE_URL}/functions/v1/login-by-name`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY },
         body: JSON.stringify({
           first_name: firstName,
           last_name: lastName,
-          sous_compagnie: String(fd.get('sous_compagnie')).trim(),
+          company: companyKey,
+          sous_compagnie: sousCompagnie,
           password: String(fd.get('password'))
         })
       });
@@ -76,7 +142,8 @@
       await supabase.auth.setSession(data.session);
       sessionStorage.setItem('bs_authenticated', '1');
       localStorage.setItem('bs_organisation', org);
-      localStorage.setItem('bs_sous_compagnie', String(fd.get('sous_compagnie')).trim());
+      localStorage.setItem('bs_company', companyKey);
+      localStorage.setItem('bs_sous_compagnie', sousCompagnie);
       window.location.href = 'stock.html?org=' + encodeURIComponent(org);
     });
   </script>

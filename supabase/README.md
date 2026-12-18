@@ -38,6 +38,12 @@ Apres `inventory-trash.sql` et `invoice-numbering.sql`, executer `sales-invoices
 
 Si `sales-invoices-management.sql` a deja ete execute et que la gestion des factures affiche `column reference "company" is ambiguous`, executer `fix-invoice-management-company-ambiguity.sql`. Ce correctif remplace uniquement la fonction de lecture des factures.
 
+## Entreprises dynamiques et acces par fonction
+
+Apres toutes les migrations precedentes, executer `dynamic-companies-permissions.sql` dans le SQL Editor Supabase. Cette migration cree le registre `public.companies`, synchronise les entreprises deja presentes, retire les contraintes qui limitaient les entreprises a `print`, `cafe`, `pharma` et `tech`, et ajoute `public.user_permissions`. Les entreprises creees dans « Gestion entreprise » apparaissent ensuite dans les listes de connexion, d'attribution et de changement d'entreprise. Les accents et les apostrophes sont acceptes; l'identifiant technique de l'entreprise est genere automatiquement.
+
+Dans le formulaire d'invitation et la modification d'un utilisateur, cocher les acces a attribuer. Un administrateur conserve toujours tous les acces. Les autres comptes utilisent leurs choix enregistres, avec un defaut pour `Administrateur gestionnaire` et `Consultant`. Les boutons et les fonctions stock/ventes verifient ces acces cote serveur; redployer les trois Edge Functions apres modification.
+
 ## Deploiement des fonctions
 
 Dans le tableau de bord Supabase, **Edge Functions**, deployer les fonctions depuis leurs fichiers. Regler la validation JWT selon `config.toml` :
@@ -56,6 +62,6 @@ L'envoi d'invitations peut necessiter un service SMTP configure dans les paramet
 
 ## Mise en ligne du site
 
-Publier sur la branche `main` les fichiers `index.html`, `stock.html`, `stock.js`, `stock.css` et `supabase-config.js`. Le lien unique **Espace entreprise** ouvre la connexion. L'administrateur peut choisir l'une des quatre entreprises; chaque autre compte reste limite a l'entreprise et au role attribues dans `profiles`.
+Publier sur la branche `main` les fichiers `index.html`, `stock.html`, `stock.js`, `stock.css` et `supabase-config.js`. Le lien unique **Espace entreprise** ouvre la connexion. L'administrateur peut choisir une entreprise active du registre; chaque autre compte reste limite a l'entreprise, au role et aux acces attribues dans `profiles` et `user_permissions`.
 
 Ajouter un article avec son prix de vente en CDF. Les ventes sont enregistrees par `record_sale`, qui verifie les droits et la quantite disponible, met a jour le stock et conserve l'historique dans une transaction.

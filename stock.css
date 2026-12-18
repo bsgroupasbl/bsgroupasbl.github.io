@@ -183,6 +183,11 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .password-reset-options legend { color: var(--muted); font-size: 0.82rem; padding: 0 6px; }
 .password-reset-options label { align-items: center; display: flex; gap: 8px; }
 .password-reset-options input { min-height: auto; padding: 0; width: auto; }
+
+.permission-options { border: 1px solid var(--line); display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; padding: 14px; }
+.permission-options legend { color: var(--muted); font-size: 0.82rem; padding: 0 6px; }
+.permission-options label { align-items: center; color: var(--ink); display: flex; font-size: 0.78rem; gap: 8px; }
+.permission-options input { min-height: auto; padding: 0; width: auto; }
 #direct-password-fields { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #direct-password-fields label { color: var(--muted); display: grid; font-size: 0.78rem; gap: 6px; }
 .product-form { border-bottom: 1px solid var(--line); padding: 28px 0 30px; }
@@ -297,6 +302,7 @@ td:first-child { font-weight: bold; }
   .sales-range-form label { width: auto; }
   .sales-period-summary { border-left: 0; justify-content: space-between; margin-left: 0; padding-left: 0; width: 100%; }
   .invite-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .permission-options { grid-template-columns: 1fr; }
   .managed-users-controls { grid-template-columns: 1fr; }
   .managed-users-controls .primary-button { width: fit-content; }
   .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

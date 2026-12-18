@@ -246,6 +246,7 @@ const inviteUserForm = document.querySelector('#invite-user-form');
 const inviteUserPanel = document.querySelector('#user-admin-panel');
 const inviteMessage = document.querySelector('#invite-message');
 const inviteSubmitButton = document.querySelector('#invite-submit-button');
+const inviteRoleSelect = document.querySelector('#invite-role');
 const companySelect = document.querySelector('#company-select');
 const companySwitcher = document.querySelector('#company-switcher');
 const stockRows = document.querySelector('#stock-rows');
@@ -314,8 +315,35 @@ const productSubmitLabel = document.querySelector('#product-submit-label');
 const productSubmitIcon = document.querySelector('#product-submit-icon');
 const cancelEditButton = document.querySelector('#cancel-edit-button');
 const roleLabels = { admin: 'Super administrateur', manager: 'Administrateur gestionnaire', viewer: 'Consultant' };
+const permissionLabels = {
+  edit_stock: 'Entrée en stock et modification des produits',
+  create_sale: 'Enregistrer une vente',
+  credit_sales: 'Ventes à crédit',
+  view_inventory: 'Consulter le stock',
+  view_sales: 'Consulter les ventes',
+  print_invoice: 'Imprimer les factures',
+  restock: 'Réapprovisionnement rapide',
+  manage_users: 'Gérer les utilisateurs',
+  manage_companies: 'Gérer les entreprises',
+  manage_finance: 'Consulter les finances',
+  manage_trash: 'Corbeille du stock',
+  manage_invoices: 'Gérer les factures',
+  switch_company: 'Changer d’entreprise',
+  delete_sale: 'Supprimer une vente',
+  delete_invoice: 'Supprimer une facture',
+  restore_sale: 'Restaurer une vente',
+  restore_invoice: 'Restaurer une facture'
+};
+const permissionKeys = Object.keys(permissionLabels);
+const defaultRolePermissions = {
+  admin: new Set(permissionKeys),
+  manager: new Set(['edit_stock', 'create_sale', 'credit_sales', 'view_inventory', 'view_sales', 'print_invoice', 'restock']),
+  viewer: new Set(['view_inventory', 'view_sales', 'print_invoice'])
+};
 const idleTimeoutMs = 30 * 60 * 1000;
 let supabase;
+let userPermissions = new Map();
+let companyDirectoryLoaded = false;
 let products = [];
 let profile;
 let managedUsers = [];
@@ -507,7 +535,7 @@ document.querySelectorAll('[data-dialog-close]').forEach((button) => {
 });
 
 openTrashButton.addEventListener('click', () => {
-  if (profile?.role !== 'admin') return;
+  if (!can('manage_trash')) return;
   inventoryList.hidden = true;
   inventoryTrash.hidden = false;
   void loadInventoryTrash();
@@ -536,7 +564,7 @@ function setWorkspaceMenuOpen(state) {
   } else if (state === 'collapsed') {
     workspaceActions.hidden = false;
     workspaceMenuToggle.setAttribute('aria-expanded', 'true');
-    workspaceMenuToggle.setAttribute('aria-label', '�tendre le menu');
+    workspaceMenuToggle.setAttribute('aria-label', '�tendre le menu');
     inventoryPanel.classList.remove('sidebar-expanded');
     inventoryPanel.classList.add('sidebar-collapsed');
   }
@@ -565,7 +593,7 @@ openRestockButton.addEventListener('click', () => {
 });
 
 openFinanceButton.addEventListener('click', () => {
-  if (!profile || profile.role !== 'admin') return;
+  if (!can('manage_finance')) return;
   financeSellerInput.value = '';
   financeProductInput.value = '';
   financeFilterRows.replaceChildren();
@@ -752,7 +780,7 @@ refreshButton?.addEventListener('click', async () => {
   refreshButton.disabled = true;
   showMessage(inventoryMessage, 'Actualisation en cours…');
   await Promise.all([loadProducts(), loadSales()]);
-  if (profile.role === 'admin') await loadInvoiceManagement();
+  if (can('manage_invoices')) await loadInvoiceManagement();
   showMessage(inventoryMessage, 'Données actualisées.');
   refreshButton.disabled = false;
 });
@@ -760,6 +788,7 @@ refreshButton?.addEventListener('click', async () => {
 companySelect.value = companyKey;
 loginCompanySelect.value = companies[requestedCompany] ? requestedCompany : '';
 syncCompanyDisplay();
+populatePermissionOptions();
 productForm.hidden = true;
 saleForm.hidden = true;
 
@@ -906,7 +935,7 @@ document.querySelector('#logout-button').addEventListener('click', async () => {
 });
 
 companySelect.addEventListener('change', async () => {
-  if (profile?.role !== 'admin' || !companies[companySelect.value]) return;
+  if (!can('switch_company') || !companies[companySelect.value]) return;
   companyKey = companySelect.value;
   syncCompanyDisplay();
   cancelEdit();
@@ -931,18 +960,24 @@ inviteUserForm.addEventListener('submit', async (event) => {
       first_name: String(formData.get('first_name')).trim(),
       last_name: String(formData.get('last_name')).trim(),
       company,
-      role
+      role,
+      permissions: readPermissionValues(inviteUserForm)
     }
   });
 
   inviteSubmitButton.disabled = false;
-  if (error) {
-    showMessage(inviteMessage, await inviteUserErrorMessage(data, error), true);
+  if (error || data?.error) {
+    showMessage(inviteMessage, data?.error || await inviteUserErrorMessage(data, error), true);
     return;
   }
 
   inviteUserForm.reset();
+  setPermissionValues(inviteUserForm, {}, normalizeRole(inviteRoleSelect?.value || 'manager'));
   showMessage(inviteMessage, `Invitation envoyée à ${email}.`);
+});
+
+inviteRoleSelect?.addEventListener('change', () => {
+  setPermissionValues(inviteUserForm, {}, normalizeRole(inviteRoleSelect.value));
 });
 
 managedUsersSearch.addEventListener('input', renderManagedUsers);
@@ -958,7 +993,8 @@ managedUsersRows.addEventListener('click', async (event) => {
     userEditForm.querySelector('[name="first_name"]').value = user.first_name;
     userEditForm.querySelector('[name="last_name"]').value = user.last_name;
     editUserRole.value = user.role;
-    editUserCompany.value = user.company || 'print';
+    editUserCompany.value = companies[user.company] ? user.company : (companies.print ? 'print' : '');
+    setPermissionValues(userEditForm, user.permissions || {}, user.role);
     syncManagedUserLocationField();
     managedUsersListPanel.hidden = true;
     inviteUserForm.hidden = true;
@@ -1002,7 +1038,10 @@ managedUsersRows.addEventListener('click', async (event) => {
 });
 
 userEditCancelButton.addEventListener('click', returnToManagedUserList);
-editUserRole.addEventListener('change', syncManagedUserLocationField);
+editUserRole.addEventListener('change', () => {
+  setPermissionValues(userEditForm, {}, normalizeRole(editUserRole.value));
+  syncManagedUserLocationField();
+});
 userEditForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!selectedManagedUser) return;
@@ -1017,7 +1056,8 @@ userEditForm.addEventListener('submit', async (event) => {
       first_name: String(formData.get('first_name')).trim(),
       last_name: String(formData.get('last_name')).trim(),
       company: String(formData.get('company') || ''),
-      role: String(formData.get('role'))
+      role: String(formData.get('role')),
+      permissions: readPermissionValues(userEditForm)
     }
   });
   userEditSaveButton.disabled = false;
@@ -1415,7 +1455,7 @@ salesZonesList.addEventListener('click', (event) => {
     void printInvoice(button.dataset.id);
     return;
   }
-  if (button.dataset.action === 'remove-sale' && profile?.role === 'admin') {
+  if (button.dataset.action === 'remove-sale' && can('delete_sale')) {
     const sale = currentSales.find((item) => item.id === button.dataset.id);
     if (sale) requestRemoval({
       source: 'sale',
@@ -1470,7 +1510,7 @@ invoiceManagementRows.addEventListener('click', (event) => {
     void printInvoice(invoice.sale_batch_id, invoice.company, invoiceManagementMessage);
     return;
   }
-  if (button.dataset.action === 'remove-invoice' && profile?.role === 'admin') {
+  if (button.dataset.action === 'remove-invoice' && can('delete_invoice')) {
     requestRemoval({
       source: 'invoice',
       id: invoice.sale_batch_id,
@@ -1494,7 +1534,7 @@ financeProductInput.addEventListener('input', () => {
 });
 
 stockRows.addEventListener('click', async (event) => {
-  if (profile.role === 'viewer') return;
+  if (!can('edit_stock')) return;
   const button = event.target.closest('button[data-action]');
   if (!button) return;
   const product = products.find((item) => item.id === button.dataset.id);
@@ -1586,9 +1626,12 @@ deleteReasonForm.addEventListener('submit', async (event) => {
 });
 
 trashRows.addEventListener('click', async (event) => {
-  if (profile?.role !== 'admin') return;
   const button = event.target.closest('button[data-action="restore"]');
   if (!button) return;
+  const restorePermission = button.dataset.source === 'stock'
+    ? 'edit_stock'
+    : button.dataset.source === 'sale' ? 'restore_sale' : 'restore_invoice';
+  if (!can(restorePermission)) return;
 
   button.disabled = true;
   const restoreBySource = {
@@ -1627,9 +1670,10 @@ async function initialize() {
   loader.id = 'app-loader';
   loader.innerHTML = `
     <div class="spinner" aria-hidden="true"></div>
-    <p style="margin:0;color:var(--muted);font-size:0.9rem;">V�rification de votre session�</p>
+    <p style="margin:0;color:var(--muted);font-size:0.9rem;">V�rification de votre session�</p>
   `;
   document.body.append(loader);
+  await loadCompanyDirectory();
 
   const { data: { session }, error } = await supabase.auth.getSession();
   loader.remove();
@@ -1649,7 +1693,7 @@ async function initialize() {
         sessionStorage.removeItem('bs_authenticated');
         const message = profileError
           ? friendlyError(profileError)
-          : 'Aucun r�le n�est attribu� � ce compte.';
+          : 'Aucun r�le n�est attribu� � ce compte.';
         showMessage(loginMessage, message, true);
         showLogin();
       } else {
@@ -1686,7 +1730,13 @@ async function authenticate(form, button, message, pendingMessage) {
     : String(formData.get('company'));
   const password = String(formData.get('password'));
   const payload = sessionLocked
-    ? { first_name: lockedFirstName || '', last_name: lockedLastName || '', company: selectedCompany, password }
+    ? {
+        first_name: lockedFirstName || '',
+        last_name: lockedLastName || '',
+        company: selectedCompany,
+        sous_compagnie: organisationKey === 'bs-team' ? localStorage.getItem('bs_sous_compagnie') || '' : '',
+        password
+      }
     : { full_name: String(formData.get('full_name')).trim(), company: selectedCompany, password };
   const { data, error } = await supabase.functions.invoke('login-by-name', {
     body: payload
@@ -1742,8 +1792,17 @@ async function showInventory(userId) {
 
   activeUserId = userId;
   profile = data;
+  await loadUserPermissions(userId);
   if (organisationKey === 'bs-team') companyKey = 'team';
   else if (profile.role !== 'admin') companyKey = profile.company;
+  if (companyKey && !companies[companyKey]) {
+    companies[companyKey] = {
+      name: companyKey,
+      invoiceDescription: 'VENTE DE PRODUITS ET SERVICES',
+      pharma: false
+    };
+    populateCompanySelect(companySelect, { selected: companyKey });
+  }
   if (organisationKey === 'bs-team' && !companySelect.querySelector('option[value="team"]')) {
     const teamOption = document.createElement('option');
     teamOption.value = 'team';
@@ -1756,19 +1815,22 @@ async function showInventory(userId) {
   passwordResetPanel.hidden = true;
   passwordSetupPanel.hidden = true;
   inventoryPanel.hidden = false;
-  companySwitcher.hidden = profile.role !== 'admin' || organisationKey === 'bs-team';
-  inviteUserPanel.hidden = profile.role !== 'admin';
-  productForm.hidden = profile.role === 'viewer';
-  openStockEntryButton.hidden = profile.role === 'viewer';
-  openUserAdminButton.hidden = profile.role !== 'admin';
-  openFinanceButton.hidden = profile.role !== 'admin';
-  openTrashButton.hidden = profile.role !== 'admin';
+  companySwitcher.hidden = !can('switch_company') || organisationKey === 'bs-team';
+  inviteUserPanel.hidden = !can('manage_users');
+  productForm.hidden = !can('edit_stock');
+  openStockEntryButton.hidden = !can('edit_stock');
+  openUserAdminButton.hidden = !can('manage_users') && !can('manage_companies');
+  openFinanceButton.hidden = !can('manage_finance');
+  openTrashButton.hidden = !can('manage_trash');
+  openInvoiceManagementButton.hidden = !can('manage_invoices');
+  openCreditSalesButton.hidden = !can('credit_sales');
+  openRestockButton.hidden = !can('restock');
   if (!sessionLocked) {
     inventoryList.hidden = false;
     inventoryTrash.hidden = true;
   }
-  salesPanel.hidden = false;
-  saleForm.hidden = false;
+  salesPanel.hidden = !can('view_sales');
+  saleForm.hidden = !can('create_sale');
   document.querySelector('#user-role').textContent = roleLabels[profile.role] || '';
   showMessage(loginMessage, '');
   if (sessionLocked) {
@@ -1808,9 +1870,13 @@ function showLogin() {
   closeWorkspaceDialogs();
   cancelEdit();
   profile = undefined;
+  userPermissions = new Map();
   companySwitcher.hidden = true;
   openTrashButton.hidden = true;
   openFinanceButton.hidden = true;
+  openInvoiceManagementButton.hidden = true;
+  openCreditSalesButton.hidden = true;
+  openRestockButton.hidden = true;
   inventoryList.hidden = false;
   inventoryTrash.hidden = true;
   inviteUserPanel.hidden = true;
@@ -1854,7 +1920,7 @@ function showLogin() {
 }
 
 async function refreshManagedUsers() {
-  if (profile?.role !== 'admin') {
+  if (!can('manage_users')) {
     showMessage(managedUsersMessage, 'Réservé à l’administrateur.', true);
     return;
   }
@@ -1949,6 +2015,7 @@ function returnToManagedUserList() {
   selectedManagedUser = undefined;
   userEditForm.reset();
   userPasswordForm.reset();
+  setPermissionValues(userEditForm, {}, 'viewer');
   syncManagedUserLocationField();
   syncPasswordResetMethod();
   userEditPanel.hidden = true;
@@ -2034,6 +2101,135 @@ function syncCompanyDisplay() {
   document.querySelector('#expiry-field').hidden = !company.pharma;
   document.querySelector('#expiry-alert-field').hidden = !company.pharma;
   if (companySelect.value !== companyKey) companySelect.value = companyKey;
+}
+
+function companyKeyFromName(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'entreprise';
+}
+
+function can(permission) {
+  if (!profile) return false;
+  if (profile.role === 'admin') return true;
+  if (userPermissions.has(permission)) return userPermissions.get(permission) === true;
+  return Boolean(defaultRolePermissions[profile.role]?.has(permission));
+}
+
+function populateCompanySelect(select, options = {}) {
+  if (!select) return;
+  const records = Object.entries(companies)
+    .filter(([key, value]) => options.all || key !== 'team' || organisationKey === 'bs-team')
+    .sort((a, b) => a[1].name.localeCompare(b[1].name, 'fr'));
+  const selected = options.selected ?? select.value;
+  select.replaceChildren();
+  if (options.blankLabel) {
+    const blank = document.createElement('option');
+    blank.value = '';
+    blank.textContent = options.blankLabel;
+    select.append(blank);
+  }
+  const hasSelected = records.some(([key]) => key === selected);
+  for (const [key, value] of records) {
+    const option = document.createElement('option');
+    option.value = key;
+    option.textContent = value.name;
+    select.append(option);
+  }
+  if (hasSelected) select.value = selected;
+  else if (!options.blankLabel && records.length) select.value = records[0][0];
+}
+
+function applyCompanyRecords(records) {
+  for (const record of records || []) {
+    const key = String(record.company_key || companyKeyFromName(record.nom));
+    const name = String(record.nom || key);
+    if (!key || ['print', 'cafe', 'pharma', 'tech', 'team'].includes(key)) continue;
+    companies[key] = {
+      name,
+      invoiceDescription: String(record.invoice_description || 'VENTE DE PRODUITS ET SERVICES'),
+      pharma: Boolean(record.pharma),
+      compagnieMere: String(record.compagnie_mere || 'BS GROUP'),
+      sousCompagnieId: record.sous_compagnie_id || null
+    };
+  }
+  const preferredCompany = requestedCompany && companies[requestedCompany]
+    ? requestedCompany
+    : storedCompany && companies[storedCompany] ? storedCompany : null;
+  if (preferredCompany && (profile?.role === 'admin' || !profile)) companyKey = preferredCompany;
+  populateCompanySelect(loginCompanySelect, { blankLabel: 'Sélectionnez l’emplacement', selected: requestedCompany || '' });
+  populateCompanySelect(companySelect, { selected: companyKey });
+  populateCompanySelect(document.querySelector('#invite-company'), { selected: '' });
+  populateCompanySelect(editUserCompany, { selected: '' });
+  if (companies[companyKey]) syncCompanyDisplay();
+}
+
+async function loadCompanyDirectory(force = false) {
+  if (!supabase || (!force && companyDirectoryLoaded)) return;
+  const { data, error } = await supabase
+    .from('companies')
+    .select('company_key, nom, compagnie_mere, actif, invoice_description, pharma, sous_compagnie_id')
+    .eq('actif', true)
+    .order('nom');
+  if (error) return;
+  companyDirectoryLoaded = true;
+  applyCompanyRecords(data);
+}
+
+async function loadUserPermissions(userId) {
+  userPermissions = new Map();
+  if (!supabase || !userId) return;
+  const { data, error } = await supabase
+    .from('user_permissions')
+    .select('permission_key, allowed')
+    .eq('user_id', userId);
+  if (error) return;
+  for (const row of data || []) {
+    if (permissionKeys.includes(row.permission_key)) userPermissions.set(row.permission_key, Boolean(row.allowed));
+  }
+}
+
+function readPermissionValues(form) {
+  const values = {};
+  for (const key of permissionKeys) {
+    const input = form?.querySelector(`[name="permission_${key}"]`);
+    if (input) values[key] = Boolean(input.checked);
+  }
+  return values;
+}
+
+function setPermissionValues(form, values = {}, role = '') {
+  for (const key of permissionKeys) {
+    const input = form?.querySelector(`[name="permission_${key}"]`);
+    if (!input) continue;
+    input.checked = Object.prototype.hasOwnProperty.call(values, key)
+      ? Boolean(values[key])
+      : Boolean(defaultRolePermissions[role]?.has(key));
+  }
+}
+
+function populatePermissionOptions() {
+  for (const form of [inviteUserForm, userEditForm]) {
+    const container = form?.querySelector('.permission-options');
+    if (!container) continue;
+    container.replaceChildren();
+    const legend = document.createElement('legend');
+    legend.textContent = 'Accès aux fonctions';
+    container.append(legend);
+    for (const key of permissionKeys) {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.name = `permission_${key}`;
+      label.append(input, document.createTextNode(` ${permissionLabels[key]}`));
+      container.append(label);
+    }
+  }
+  setPermissionValues(inviteUserForm, {}, 'manager');
+  setPermissionValues(userEditForm, {}, 'viewer');
 }
 
 async function loadProducts() {
@@ -2128,7 +2324,7 @@ async function loadSales() {
   const salesCompany = companyKey;
   const pageSize = 1000;
   const sales = [];
-  showMessage(saleMessage, 'Chargement des ventes�');
+  showMessage(saleMessage, 'Chargement des ventes�');
 
   for (let offset = 0; ; offset += pageSize) {
     let salesQuery = supabase
@@ -2712,10 +2908,10 @@ function addSaleCartItem() {
     return;
   }
   if (!product || Number(product.quantity) <= 0) {
-    saleInjectStockButton.hidden = !['admin', 'manager'].includes(profile?.role);
+    saleInjectStockButton.hidden = !can('restock');
     showMessage(
       saleMessage,
-      profile?.role === 'viewer'
+      !can('restock')
         ? `« ${enteredName} » n’est pas en stock. Demandez à un administrateur ou gestionnaire de l’ajouter.`
         : `« ${enteredName} » n’est pas en stock. Cliquez sur « Injecter au stock » pour l’ajouter d’abord.`,
       true
@@ -2774,8 +2970,8 @@ function injectSaleProductToStock() {
     saleProductInput.focus();
     return;
   }
-  if (!['admin', 'manager'].includes(profile?.role)) {
-    showMessage(saleMessage, 'Seuls les administrateurs et gestionnaires peuvent ajouter un produit au stock.', true);
+  if (!can('restock')) {
+    showMessage(saleMessage, 'Vous n’avez pas accès à l’ajout rapide au stock.', true);
     return;
   }
   if (!Number.isInteger(quantity) || quantity <= 0) {
@@ -3194,7 +3390,7 @@ function renderProducts() {
     addCell(row, formatDateOnly(product.expiry));
 
     const quantityCell = document.createElement('td');
-    if (profile.role === 'viewer') {
+    if (!can('edit_stock')) {
       quantityCell.textContent = `${product.quantity} ${product.unit}`;
     } else {
       const quantityControl = document.createElement('div');
@@ -3218,7 +3414,7 @@ function renderProducts() {
     row.append(statusCell);
 
     const actionCell = document.createElement('td');
-    if (profile.role !== 'viewer') {
+    if (can('edit_stock')) {
       const actions = document.createElement('div');
       actions.className = 'row-actions';
       actions.append(
@@ -3661,7 +3857,11 @@ function addCell(row, text) {
 }
 
 function requestRemoval(removal) {
-  if (!removal || (removal.source !== 'inventory' && profile?.role !== 'admin')) return;
+  if (!removal) return;
+  const requiredPermission = removal.source === 'inventory'
+    ? 'edit_stock'
+    : removal.source === 'sale' ? 'delete_sale' : 'delete_invoice';
+  if (!can(requiredPermission)) return;
   pendingRemoval = removal;
   const isInventoryItem = removal.source === 'inventory';
   deleteReasonTitle.textContent = isInventoryItem ? 'Confirmer la suppression' : 'Confirmer le retrait';
@@ -3902,13 +4102,16 @@ function normalizeCompany(value) {
     'bs café': 'cafe',
     'bs cafe': 'cafe',
     'bs pharma': 'pharma',
-    'bs tech': 'tech',
-    print: 'print',
-    cafe: 'cafe',
-    pharma: 'pharma',
-    tech: 'tech'
+    'bs tech': 'tech'
   };
-  return aliases[normalized] || normalized;
+  if (aliases[normalized]) return aliases[normalized];
+  if (companies[normalized]) return normalized;
+  const slug = companyKeyFromName(value);
+  if (companies[slug]) return slug;
+  const match = Object.entries(companies).find(([, entry]) =>
+    String(entry.name || '').trim().toLowerCase() === normalized
+  );
+  return match?.[0] || normalized;
 }
 
 async function inviteUserErrorMessage(data, error) {
@@ -4063,7 +4266,9 @@ function salesManagementErrorMessage(error) {
       b.addEventListener('click', async () => {
         const id = b.dataset.id;
         if (b.dataset.action === 'delete') {
-          await window.supabase.from('sous_compagnies').delete().eq('id', id);
+          await window.supabase.from('companies').update({ actif: false }).eq('sous_compagnie_id', id);
+          const { error } = await window.supabase.from('sous_compagnies').delete().eq('id', id);
+          if (!error) await loadCompanyDirectory(true);
           loadSubcompanies(currentMother);
           loadCounts();
         } else {
@@ -4078,7 +4283,7 @@ function salesManagementErrorMessage(error) {
             form.commune.value = data.commune || '';
             form.quartier.value = data.quartier || '';
             form.avenue.value = data.avenue || '';
-            form.categorie.value = data.categorie || '�ducation';
+            form.categorie.value = data.categorie || '�ducation';
             form.sous_categorie.value = data.sous_categorie || '';
           }
           if (formTitle) formTitle.textContent = 'Modifier la sous-compagnie';
@@ -4116,11 +4321,13 @@ function salesManagementErrorMessage(error) {
       sous_categorie: String(fd.get('sous_categorie')).trim() || null,
       compagnie_mere: motherSelect ? motherSelect.value : currentMother
     };
+    let error = null;
     if (editingId) {
-      await window.supabase.from('sous_compagnies').update(payload).eq('id', editingId);
+      ({ error } = await window.supabase.from('sous_compagnies').update(payload).eq('id', editingId));
     } else {
-      await window.supabase.from('sous_compagnies').insert(payload);
+      ({ error } = await window.supabase.from('sous_compagnies').insert(payload));
     }
+    if (!error) await loadCompanyDirectory(true);
     if (formView) formView.hidden = true;
     loadSubcompanies(currentMother);
     loadCounts();
