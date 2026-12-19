@@ -189,7 +189,6 @@
             <label for="managed-users-search">Rechercher un utilisateur
               <input id="managed-users-search" type="search" autocomplete="off" placeholder="Nom, prénom ou e-mail">
             </label>
-            <button class="primary-button" id="invite-user-toggle-button" type="button">Créer un utilisateur</button>
           </div>
           <p class="app-message" id="managed-users-message" role="status" aria-live="polite"></p>
           <section id="managed-users-list-panel" hidden aria-labelledby="managed-users-title">
@@ -285,9 +284,6 @@
       </section>
       <section id="config-companies-view" class="config-view" hidden>
         <div class="company-cards">
-          <button class="company-card" data-company="ALL" type="button">
-            <span class="company-card-name">Toutes les entreprises</span>
-          </button>
           <button class="company-card" data-company="BS GROUP" type="button">
             <span class="company-card-name">BS GROUP</span>
             <span class="company-card-count" id="count-bs-group">0 entreprises</span>
@@ -303,6 +299,40 @@
             <button class="primary-button" id="add-subcompany-button" type="button">+ Ajouter une entreprise</button>
           </div>
           <div id="subcompanies-list"></div>
+        </section>
+        <section id="company-users-view" class="config-view" hidden aria-labelledby="company-users-title">
+          <div class="stock-list-heading">
+            <button class="quiet-button" id="company-users-back-button" type="button">Retour aux entreprises</button>
+            <h3 id="company-users-title"></h3>
+            <button class="primary-button" id="company-users-create-button" type="button">+ Créer un utilisateur</button>
+          </div>
+          <p class="app-message" id="company-users-message" role="status" aria-live="polite"></p>
+          <div class="table-scroll">
+            <table class="managed-users-table">
+              <thead><tr><th>Utilisateur</th><th>Rôle</th><th>État</th><th>Actions</th></tr></thead>
+              <tbody id="company-users-rows"></tbody>
+            </table>
+          </div>
+          <p class="empty-state" id="company-users-empty" hidden>Aucun utilisateur enregistré dans cette entreprise.</p>
+          <form id="company-invite-form" hidden>
+            <div class="invite-form-grid">
+              <label for="company-invite-email">Adresse e-mail<input id="company-invite-email" name="email" type="email" autocomplete="off" required></label>
+              <label for="company-invite-first-name">Prénom<input id="company-invite-first-name" name="first_name" maxlength="60" required></label>
+              <label for="company-invite-last-name">Nom<input id="company-invite-last-name" name="last_name" maxlength="60" required></label>
+              <label for="company-invite-role">Rôle
+                <select id="company-invite-role" name="role" required>
+                  <option value="manager">Administrateur gestionnaire</option>
+                  <option value="viewer">Consultant</option>
+                </select>
+              </label>
+            </div>
+            <fieldset class="permission-options" data-permission-form="company-invite-form"></fieldset>
+            <div class="form-actions">
+              <button class="primary-button" id="company-invite-submit-button" type="submit">Envoyer l'invitation</button>
+              <button class="quiet-button" id="company-invite-cancel-button" type="button">Annuler</button>
+            </div>
+          </form>
+          <p class="app-message" id="company-invite-message" role="status" aria-live="polite"></p>
         </section>
         <section id="subcompany-form-view" hidden>
           <h3 id="subcompany-form-title">Ajouter une entreprise</h3>

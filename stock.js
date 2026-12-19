@@ -247,8 +247,6 @@ const inviteUserPanel = document.querySelector('#user-admin-panel');
 const inviteMessage = document.querySelector('#invite-message');
 const inviteSubmitButton = document.querySelector('#invite-submit-button');
 const inviteRoleSelect = document.querySelector('#invite-role');
-const inviteUserToggleButton = document.querySelector('#invite-user-toggle-button');
-const inviteCancelButton = document.querySelector('#invite-cancel-button');
 const companySelect = document.querySelector('#company-select');
 const companySwitcher = document.querySelector('#company-switcher');
 const stockRows = document.querySelector('#stock-rows');
@@ -985,16 +983,6 @@ inviteUserForm.addEventListener('submit', async (event) => {
 inviteRoleSelect?.addEventListener('change', () => {
   setPermissionValues(inviteUserForm, {}, normalizeRole(inviteRoleSelect.value));
 });
-
-inviteUserToggleButton?.addEventListener('click', () => {
-  managedUsersListPanel.hidden = true;
-  userEditPanel.hidden = true;
-  userPasswordPanel.hidden = true;
-  inviteUserForm.hidden = false;
-  showMessage(inviteMessage, '');
-});
-
-inviteCancelButton?.addEventListener('click', returnToManagedUserList);
 
 managedUsersSearch.addEventListener('input', renderManagedUsers);
 managedUsersRows.addEventListener('click', async (event) => {
@@ -2254,7 +2242,7 @@ function setPermissionValues(form, values = {}, role = '') {
 }
 
 function populatePermissionOptions() {
-  for (const form of [inviteUserForm, userEditForm]) {
+  for (const form of [inviteUserForm, userEditForm, companyInviteForm]) {
     const container = form?.querySelector('.permission-options');
     if (!container) continue;
     container.replaceChildren();
@@ -2272,6 +2260,7 @@ function populatePermissionOptions() {
   }
   setPermissionValues(inviteUserForm, {}, 'manager');
   setPermissionValues(userEditForm, {}, 'viewer');
+  setPermissionValues(companyInviteForm, {}, 'manager');
 }
 
 async function loadProducts() {
@@ -4265,6 +4254,18 @@ function salesManagementErrorMessage(error) {
   const companyCards = document.querySelectorAll('.company-card');
   const detailView = document.querySelector('#company-detail-view');
   const detailTitle = document.querySelector('#company-detail-title');
+  const companyUsersView = document.querySelector('#company-users-view');
+  const companyUsersTitle = document.querySelector('#company-users-title');
+  const companyUsersMessage = document.querySelector('#company-users-message');
+  const companyUsersRows = document.querySelector('#company-users-rows');
+  const companyUsersEmpty = document.querySelector('#company-users-empty');
+  const companyUsersBackButton = document.querySelector('#company-users-back-button');
+  const companyUsersCreateButton = document.querySelector('#company-users-create-button');
+  const companyInviteForm = document.querySelector('#company-invite-form');
+  const companyInviteRole = document.querySelector('#company-invite-role');
+  const companyInviteSubmitButton = document.querySelector('#company-invite-submit-button');
+  const companyInviteCancelButton = document.querySelector('#company-invite-cancel-button');
+  const companyInviteMessage = document.querySelector('#company-invite-message');
   const subcompaniesList = document.querySelector('#subcompanies-list');
   const addBtn = document.querySelector('#add-subcompany-button');
   const formView = document.querySelector('#subcompany-form-view');
@@ -4279,10 +4280,9 @@ function salesManagementErrorMessage(error) {
     });
   }
   let currentMother = null;
+  let currentSubcompany = null;
+  let currentCompanyKey = '';
   let editingId = null;
-  companyCards.forEach((card) => {
-    card.hidden = organisationKey !== 'all' && card.dataset.company !== organisationName;
-  });
 
   function showTab(name) {
     if (name === 'users') {
@@ -4295,7 +4295,8 @@ function salesManagementErrorMessage(error) {
       if (usersView) usersView.hidden = true;
       if (companiesView) companiesView.hidden = false;
       if (formView) formView.hidden = true;
-      loadSubcompanies(organisationKey === 'all' ? 'ALL' : organisationName);
+      if (companyUsersView) companyUsersView.hidden = true;
+      if (detailView) detailView.hidden = true;
       loadCounts();
     }
   }
@@ -4304,7 +4305,7 @@ function salesManagementErrorMessage(error) {
 
   async function loadCounts() {
     if (!window.supabase) return;
-    const mothers = organisationKey === 'all' ? ['BS GROUP', 'BS TEAM'] : [organisationName];
+    const mothers = ['BS GROUP', 'BS TEAM'];
     for (const m of mothers) {
       const { count } = await window.supabase.from('sous_compagnies').select('id', { count: 'exact', head: true }).eq('compagnie_mere', m);
       const el = document.querySelector(m === 'BS GROUP' ? '#count-bs-group' : '#count-bs-team');
@@ -4313,27 +4314,39 @@ function salesManagementErrorMessage(error) {
   }
 
   async function loadSubcompanies(mother) {
-    const isAll = mother === 'ALL';
-    currentMother = isAll ? 'BS GROUP' : mother;
-    if (detailTitle) detailTitle.textContent = isAll ? 'Entreprises enregistrées' : mother;
+    currentMother = mother;
+    currentSubcompany = null;
+    if (detailTitle) detailTitle.textContent = mother;
     if (detailView) detailView.hidden = false;
+    if (companyUsersView) companyUsersView.hidden = true;
     if (formView) formView.hidden = true;
     if (!subcompaniesList) return;
-    subcompaniesList.innerHTML = '';
-    let query = window.supabase.from('sous_compagnies').select('*');
-    if (!isAll) query = query.eq('compagnie_mere', mother);
-    if (isAll) query = query.order('compagnie_mere').order('nom');
-    else query = query.order('nom');
-    const { data } = await query;
+    subcompaniesList.replaceChildren();
+    const { data } = await window.supabase.from('sous_compagnies').select('*').eq('compagnie_mere', mother).order('nom');
     (data || []).forEach((sc) => {
       const row = document.createElement('div');
       row.className = 'subcompany-row';
-      row.innerHTML = `<strong>${sc.nom}</strong> · ${sc.compagnie_mere} · ${sc.categorie || ''} · ${sc.ville || ''} <button data-action="edit" data-id="${sc.id}">Modifier</button> <button data-action="delete" data-id="${sc.id}">Supprimer</button>`;
-      subcompaniesList.appendChild(row);
+      const name = document.createElement('strong');
+      name.textContent = sc.nom;
+      row.append(name, document.createTextNode(` ${sc.compagnie_mere} ${sc.categorie || ''} ${sc.ville || ''} `));
+      for (const [action, label] of [['users', 'Utilisateurs'], ['edit', 'Modifier'], ['delete', 'Supprimer']]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.action = action;
+        button.dataset.id = sc.id;
+        button.textContent = label;
+        row.append(button);
+      }
+      subcompaniesList.append(row);
     });
     subcompaniesList.querySelectorAll('button[data-action]').forEach((b) => {
       b.addEventListener('click', async () => {
         const id = b.dataset.id;
+        if (b.dataset.action === 'users') {
+          const { data: sc } = await window.supabase.from('sous_compagnies').select('*').eq('id', id).maybeSingle();
+          if (sc) openCompanyUsers(sc);
+          return;
+        }
         if (b.dataset.action === 'delete') {
           await window.supabase.from('companies').update({ actif: false }).eq('sous_compagnie_id', id);
           const { error } = await window.supabase.from('sous_compagnies').delete().eq('id', id);
@@ -4361,6 +4374,135 @@ function salesManagementErrorMessage(error) {
       });
     });
   }
+
+  async function resolveCompanyKeyForSubcompany(subcompany) {
+    if (!subcompany) return '';
+    const key = Object.entries(companies).find(([, value]) => value.sousCompagnieId === subcompany.id)?.[0];
+    if (key) return key;
+    const { data } = await window.supabase.from('companies').select('company_key').eq('sous_compagnie_id', subcompany.id).limit(1);
+    return data?.[0]?.company_key || companyKeyFromName(subcompany.nom);
+  }
+
+  function renderCompanyUsers() {
+    if (!companyUsersRows) return;
+    companyUsersRows.replaceChildren();
+    const search = (managedUsers || []).filter((user) =>
+      currentSubcompany && (user.sous_compagnie_id === currentSubcompany.id
+        || (user.company && user.company === currentCompanyKey))
+    ).sort((a, b) => {
+      const last = (a.last_name || '').localeCompare(b.last_name || '', 'fr');
+      return last || (a.first_name || '').localeCompare(b.first_name || '', 'fr');
+    });
+    companyUsersEmpty.hidden = search.length > 0;
+    for (const user of search) {
+      const row = document.createElement('tr');
+      const nameCell = document.createElement('td');
+      const name = document.createElement('span');
+      name.className = 'managed-user-name';
+      name.textContent = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Nom non renseigné';
+      const email = document.createElement('span');
+      email.className = 'managed-user-email';
+      email.textContent = user.email;
+      nameCell.append(name, email);
+      const roleCell = document.createElement('td');
+      roleCell.textContent = roleLabels[user.role] || user.role;
+      const statusCell = document.createElement('td');
+      const status = document.createElement('span');
+      status.className = `managed-user-status${user.active ? '' : ' is-inactive'}`;
+      status.textContent = user.active ? 'Actif' : 'Désactivé';
+      statusCell.append(status);
+      const actionsCell = document.createElement('td');
+      actionsCell.append(createManagedUserButton('Modifier', 'edit', user.id));
+      row.append(nameCell, roleCell, statusCell, actionsCell);
+      companyUsersRows.append(row);
+    }
+  }
+
+  async function openCompanyUsers(subcompany) {
+    currentSubcompany = subcompany;
+    currentCompanyKey = await resolveCompanyKeyForSubcompany(subcompany);
+    if (detailView) detailView.hidden = true;
+    if (companyUsersView) companyUsersView.hidden = false;
+    if (companyUsersTitle) companyUsersTitle.textContent = subcompany.nom;
+    if (companyInviteForm) companyInviteForm.hidden = true;
+    if (companyUsersMessage) showMessage(companyUsersMessage, 'Chargement des utilisateurs…');
+    await refreshManagedUsers();
+    showMessage(companyUsersMessage, '');
+    renderCompanyUsers();
+  }
+
+  companyUsersBackButton?.addEventListener('click', () => {
+    if (companyUsersView) companyUsersView.hidden = true;
+    if (detailView) detailView.hidden = false;
+  });
+
+  companyUsersCreateButton?.addEventListener('click', () => {
+    if (!companyInviteForm) return;
+    companyInviteForm.reset();
+    setPermissionValues(companyInviteForm, {}, normalizeRole(companyInviteRole?.value || 'manager'));
+    companyInviteForm.hidden = false;
+    showMessage(companyInviteMessage, '');
+  });
+
+  companyInviteCancelButton?.addEventListener('click', () => {
+    if (companyInviteForm) companyInviteForm.hidden = true;
+  });
+
+  companyInviteRole?.addEventListener('change', () => {
+    setPermissionValues(companyInviteForm, {}, normalizeRole(companyInviteRole.value));
+  });
+
+  companyInviteForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!companyInviteForm || !currentCompanyKey) return;
+    const formData = new FormData(companyInviteForm);
+    const email = String(formData.get('email')).trim();
+    const role = normalizeRole(String(formData.get('role')));
+    companyInviteSubmitButton.disabled = true;
+    showMessage(companyInviteMessage, 'Envoi de l’invitation…');
+    const { data, error } = await window.supabase.functions.invoke('invite-user', {
+      body: {
+        email,
+        first_name: String(formData.get('first_name')).trim(),
+        last_name: String(formData.get('last_name')).trim(),
+        company: currentCompanyKey,
+        role,
+        permissions: readPermissionValues(companyInviteForm)
+      }
+    });
+    companyInviteSubmitButton.disabled = false;
+    if (error || data?.error) {
+      showMessage(companyInviteMessage, data?.error || await inviteUserErrorMessage(data, error), true);
+      return;
+    }
+    companyInviteForm.reset();
+    setPermissionValues(companyInviteForm, {}, normalizeRole(companyInviteRole?.value || 'manager'));
+    companyInviteForm.hidden = true;
+    await refreshManagedUsers();
+    renderCompanyUsers();
+    showMessage(companyUsersMessage, `Invitation envoyée à ${email}.`);
+  });
+
+  companyUsersRows?.addEventListener('click', async (event) => {
+    const button = event.target.closest('button[data-user-action="edit"]');
+    if (!button) return;
+    const user = (managedUsers || []).find((item) => item.id === button.dataset.userId);
+    if (!user) return;
+    selectedManagedUser = user;
+    userEditForm.querySelector('[name="email"]').value = user.email;
+    userEditForm.querySelector('[name="first_name"]').value = user.first_name;
+    userEditForm.querySelector('[name="last_name"]').value = user.last_name;
+    editUserRole.value = user.role;
+    editUserCompany.value = companies[user.company] ? user.company : (companies.print ? 'print' : '');
+    setPermissionValues(userEditForm, user.permissions || {}, user.role);
+    syncManagedUserLocationField();
+    if (companyUsersView) companyUsersView.hidden = true;
+    if (usersView) usersView.hidden = false;
+    if (companiesView) companiesView.hidden = true;
+    managedUsersListPanel.hidden = true;
+    userPasswordPanel.hidden = true;
+    userEditPanel.hidden = false;
+  });
 
   companyCards.forEach((card) => {
     card.addEventListener('click', () => loadSubcompanies(card.dataset.company));
