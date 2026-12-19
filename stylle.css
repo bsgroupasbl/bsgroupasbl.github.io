@@ -70,7 +70,10 @@ h1 { font-size: clamp(3.1rem, 6vw, 6.3rem); line-height: 0.98; margin-bottom: 28
 .business-login:hover { background: var(--white); color: var(--ink); }
 .business-login:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .activity-card-logo { border-radius: 10px; display: block; height: auto; margin-top: 18px; max-width: 100%; width: min(100%, 210px); }
-.bs-team-card h3 { margin-top: 18px; }
+.bs-team-card { grid-column: 1 / -1; min-height: 340px; padding: 44px 48px; }
+.bs-team-card h3 { font-size: 2.1rem; margin-top: 22px; }
+.bs-team-card p { font-size: 1rem; max-width: 520px; }
+.bs-team-card .activity-card-logo { width: min(100%, 250px); }
 .story { display: grid; gap: 70px; grid-template-columns: 0.7fr 1.3fr; }
 .story-label { border-top: 1px solid var(--line); display: flex; flex-direction: column; padding-top: 24px; }
 .story-year { color: var(--gold); font-family: var(--serif); font-size: 50PX; }
