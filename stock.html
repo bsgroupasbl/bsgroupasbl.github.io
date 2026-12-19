@@ -304,7 +304,7 @@
           <div class="stock-list-heading">
             <button class="quiet-button" id="company-users-back-button" type="button">Retour aux entreprises</button>
             <h3 id="company-users-title"></h3>
-            <button class="primary-button" id="company-users-create-button" type="button">+ Créer un utilisateur</button>
+            <button class="primary-button" id="company-users-create-button" type="button">Créer un utilisateur</button>
           </div>
           <p class="app-message" id="company-users-message" role="status" aria-live="polite"></p>
           <div class="table-scroll">
@@ -314,25 +314,29 @@
             </table>
           </div>
           <p class="empty-state" id="company-users-empty" hidden>Aucun utilisateur enregistré dans cette entreprise.</p>
-          <form id="company-invite-form" hidden>
-            <div class="invite-form-grid">
-              <label for="company-invite-email">Adresse e-mail<input id="company-invite-email" name="email" type="email" autocomplete="off" required></label>
-              <label for="company-invite-first-name">Prénom<input id="company-invite-first-name" name="first_name" maxlength="60" required></label>
-              <label for="company-invite-last-name">Nom<input id="company-invite-last-name" name="last_name" maxlength="60" required></label>
-              <label for="company-invite-role">Rôle
-                <select id="company-invite-role" name="role" required>
-                  <option value="manager">Administrateur gestionnaire</option>
-                  <option value="viewer">Consultant</option>
-                </select>
-              </label>
-            </div>
-            <fieldset class="permission-options" data-permission-form="company-invite-form"></fieldset>
-            <div class="form-actions">
-              <button class="primary-button" id="company-invite-submit-button" type="submit">Envoyer l'invitation</button>
-              <button class="quiet-button" id="company-invite-cancel-button" type="button">Annuler</button>
-            </div>
-          </form>
-          <p class="app-message" id="company-invite-message" role="status" aria-live="polite"></p>
+          <dialog class="workspace-dialog company-invite-dialog" id="company-invite-dialog" aria-labelledby="company-invite-title">
+            <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer cette fenêtre">Fermer <span aria-hidden="true">×</span></button>
+            <h3 id="company-invite-title">Créer un utilisateur</h3>
+            <form id="company-invite-form">
+              <div class="invite-form-grid">
+                <label for="company-invite-email">Adresse e-mail<input id="company-invite-email" name="email" type="email" autocomplete="off" required></label>
+                <label for="company-invite-first-name">Prénom<input id="company-invite-first-name" name="first_name" maxlength="60" required></label>
+                <label for="company-invite-last-name">Nom<input id="company-invite-last-name" name="last_name" maxlength="60" required></label>
+                <label for="company-invite-role">Rôle
+                  <select id="company-invite-role" name="role" required>
+                    <option value="manager">Administrateur gestionnaire</option>
+                    <option value="viewer">Consultant</option>
+                  </select>
+                </label>
+              </div>
+              <fieldset class="permission-options" data-permission-form="company-invite-form"></fieldset>
+              <div class="form-actions">
+                <button class="primary-button" id="company-invite-submit-button" type="submit">Envoyer l'invitation</button>
+                <button class="quiet-button" id="company-invite-cancel-button" type="button">Annuler</button>
+              </div>
+            </form>
+            <p class="app-message" id="company-invite-message" role="status" aria-live="polite"></p>
+          </dialog>
         </section>
         <section id="subcompany-form-view" hidden>
           <h3 id="subcompany-form-title">Ajouter une entreprise</h3>

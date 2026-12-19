@@ -4296,6 +4296,8 @@ function salesManagementErrorMessage(error) {
   const companyInviteSubmitButton = document.querySelector('#company-invite-submit-button');
   const companyInviteCancelButton = document.querySelector('#company-invite-cancel-button');
   const companyInviteMessage = document.querySelector('#company-invite-message');
+  const companyInviteDialog = document.querySelector('#company-invite-dialog');
+  const companyInviteTitle = document.querySelector('#company-invite-title');
   const subcompaniesList = document.querySelector('#subcompanies-list');
   const addBtn = document.querySelector('#add-subcompany-button');
   const formView = document.querySelector('#subcompany-form-view');
@@ -4357,71 +4359,28 @@ function salesManagementErrorMessage(error) {
     (data || []).forEach((companyRow) => {
       const row = document.createElement('div');
       row.className = 'subcompany-row';
+      row.tabIndex = 0;
+      row.setAttribute('role', 'button');
       const name = document.createElement('strong');
       name.textContent = companyRow.nom;
-      row.append(name, document.createTextNode(` ${companyRow.compagnie_mere} ${companyRow.categorie || ''} `));
-      for (const [action, label] of [['users', 'Utilisateurs'], ['edit', 'Modifier'], ['delete', 'Supprimer']]) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.dataset.action = action;
-        button.dataset.id = companyRow.company_key;
-        button.dataset.sousCompagnieId = companyRow.sous_compagnie_id || '';
-        button.textContent = label;
-        row.append(button);
-      }
-      subcompaniesList.append(row);
-    });
-    subcompaniesList.querySelectorAll('button[data-action]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        const companyKey = b.dataset.id;
-        const sousCompagnieId = b.dataset.sousCompagnieId || null;
-        if (b.dataset.action === 'users') {
-          openCompanyUsers({
-            id: sousCompagnieId || companyKey,
-            nom: b.closest('.subcompany-row')?.querySelector('strong')?.textContent || companyKey,
-            company_key: companyKey,
-            sous_compagnie_id: sousCompagnieId
-          });
-          return;
-        }
-        if (b.dataset.action === 'delete') {
-          let { error } = await window.supabase.from('companies').update({ actif: false }).eq('company_key', companyKey);
-          if (!error && sousCompagnieId) {
-            ({ error } = await window.supabase.from('sous_compagnies').delete().eq('id', sousCompagnieId));
-          }
-          if (!error) await loadCompanyDirectory(true);
-          loadSubcompanies(currentMother);
-          loadCounts();
-          return;
-        } else {
-          const { data: companyRow } = await window.supabase.from('companies').select('company_key, nom, compagnie_mere, categorie, sous_compagnie_id').eq('company_key', companyKey).maybeSingle();
-          if (!companyRow) return;
-          let location = null;
-          if (companyRow.sous_compagnie_id) {
-            const { data: sc } = await window.supabase.from('sous_compagnies').select('*').eq('id', companyRow.sous_compagnie_id).maybeSingle();
-            location = sc;
-          }
-          const data = { ...companyRow, ...(location || {}) };
-          editingId = companyKey;
-          editingSousCompagnieId = companyRow.sous_compagnie_id || null;
-          if (motherSelect) motherSelect.value = data.compagnie_mere || 'BS GROUP';
-          if (form) {
-            form.nom.value = data.nom || '';
-            form.pays.value = data.pays || '';
-            form.province.value = data.province || '';
-            form.ville.value = data.ville || '';
-            form.commune.value = data.commune || '';
-            form.quartier.value = data.quartier || '';
-            form.avenue.value = data.avenue || '';
-            form.categorie.value = data.categorie || '�ducation';
-            form.sous_categorie.value = data.sous_categorie || '';
-          }
-          if (formTitle) formTitle.textContent = 'Modifier la sous-compagnie';
-          if (formView) formView.hidden = false;
+      row.append(name);
+      const openRow = () => openCompanyUsers({
+        id: companyRow.sous_compagnie_id || companyRow.company_key,
+        nom: companyRow.nom,
+        company_key: companyRow.company_key,
+        sous_compagnie_id: companyRow.sous_compagnie_id || null
+      });
+      row.addEventListener('click', openRow);
+      row.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openRow();
         }
       });
+      subcompaniesList.append(row);
     });
   }
+
 
   async function resolveCompanyKeyForSubcompany(subcompany) {
     if (!subcompany) return '';
@@ -4461,7 +4420,10 @@ function salesManagementErrorMessage(error) {
       status.textContent = user.active ? 'Actif' : 'Désactivé';
       statusCell.append(status);
       const actionsCell = document.createElement('td');
-      actionsCell.append(createManagedUserButton('Modifier', 'edit', user.id));
+      actionsCell.append(
+        createManagedUserButton('Modifier', 'edit', user.id),
+        createManagedUserButton('Supprimer', 'status', user.id)
+      );
       row.append(nameCell, roleCell, statusCell, actionsCell);
       companyUsersRows.append(row);
     }
@@ -4473,7 +4435,7 @@ function salesManagementErrorMessage(error) {
     if (detailView) detailView.hidden = true;
     if (companyUsersView) companyUsersView.hidden = false;
     if (companyUsersTitle) companyUsersTitle.textContent = subcompany.nom;
-    if (companyInviteForm) companyInviteForm.hidden = true;
+    if (companyInviteDialog?.open) companyInviteDialog.close();
     if (companyUsersMessage) showMessage(companyUsersMessage, 'Chargement des utilisateurs…');
     await refreshManagedUsers();
     showMessage(companyUsersMessage, '');
@@ -4485,16 +4447,30 @@ function salesManagementErrorMessage(error) {
     if (detailView) detailView.hidden = false;
   });
 
-  companyUsersCreateButton?.addEventListener('click', () => {
-    if (!companyInviteForm) return;
+  function openCompanyInviteForm() {
+    if (!companyInviteForm || !companyInviteDialog) return;
+    if (!currentCompanyKey) {
+      showMessage(companyUsersMessage, 'Ouvrez d’abord une entreprise.', true);
+      return;
+    }
     companyInviteForm.reset();
     setPermissionValues(companyInviteForm, {}, normalizeRole(companyInviteRole?.value || 'manager'));
-    companyInviteForm.hidden = false;
+    if (companyInviteTitle) companyInviteTitle.textContent = `Créer un utilisateur · ${currentSubcompany?.nom || ''}`;
     showMessage(companyInviteMessage, '');
+    if (!companyInviteDialog.open) companyInviteDialog.showModal();
+    companyInviteForm.querySelector('[name="email"]')?.focus();
+  }
+
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('#company-users-create-button')) return;
+    event.preventDefault();
+    openCompanyInviteForm();
   });
 
-  companyInviteCancelButton?.addEventListener('click', () => {
-    if (companyInviteForm) companyInviteForm.hidden = true;
+  companyInviteCancelButton?.addEventListener('click', () => companyInviteDialog?.close());
+  companyInviteDialog?.addEventListener('close', () => showMessage(companyInviteMessage, ''));
+  companyInviteDialog?.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') event.stopPropagation();
   });
 
   companyInviteRole?.addEventListener('change', () => {
@@ -4526,17 +4502,39 @@ function salesManagementErrorMessage(error) {
     }
     companyInviteForm.reset();
     setPermissionValues(companyInviteForm, {}, normalizeRole(companyInviteRole?.value || 'manager'));
-    companyInviteForm.hidden = true;
+    companyInviteDialog?.close();
     await refreshManagedUsers();
     renderCompanyUsers();
     showMessage(companyUsersMessage, `Invitation envoyée à ${email}.`);
   });
 
   companyUsersRows?.addEventListener('click', async (event) => {
-    const button = event.target.closest('button[data-user-action="edit"]');
+    const button = event.target.closest('button[data-user-action]');
     if (!button) return;
     const user = (managedUsers || []).find((item) => item.id === button.dataset.userId);
     if (!user) return;
+    if (button.dataset.userAction === 'status') {
+      const active = !user.active;
+      const confirmation = active
+        ? `Réactiver le compte de ${user.first_name} ${user.last_name} ?`
+        : `Supprimer le compte de ${user.first_name} ${user.last_name} ?`;
+      if (!window.confirm(confirmation)) return;
+      button.disabled = true;
+      showMessage(companyUsersMessage, active ? 'Réactivation du compte…' : 'Suppression du compte…');
+      const { data, error } = await window.supabase.functions.invoke('manage-users', {
+        body: { action: 'status', user_id: user.id, active }
+      });
+      button.disabled = false;
+      if (error || data?.error) {
+        showMessage(companyUsersMessage, data?.error || await manageUsersErrorMessage(data, error), true);
+        return;
+      }
+      showMessage(companyUsersMessage, active ? 'Compte réactivé.' : 'Compte supprimé.');
+      await refreshManagedUsers();
+      renderCompanyUsers();
+      return;
+    }
+    if (button.dataset.userAction !== 'edit') return;
     selectedManagedUser = user;
     userEditForm.querySelector('[name="email"]').value = user.email;
     userEditForm.querySelector('[name="first_name"]').value = user.first_name;

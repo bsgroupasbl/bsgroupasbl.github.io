@@ -168,16 +168,17 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .company-card.active { border: 2px solid var(--coral); box-shadow: 0 8px 22px rgba(226, 111, 75, 0.18); }
 .company-card-name { color: var(--ink); font-family: var(--serif); font-size: 1.2rem; font-weight: normal; }
 .company-card-count { color: var(--muted); font-size: 0.82rem; }
-.subcompany-row { align-items: center; background: var(--white); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 3px 12px rgba(23, 49, 58, 0.07); display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin-bottom: 10px; padding: 14px 16px; }
+.subcompany-row { align-items: center; background: var(--white); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 3px 12px rgba(23, 49, 58, 0.07); cursor: pointer; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin-bottom: 10px; padding: 14px 16px; }
+.subcompany-row:hover { border-color: var(--coral); box-shadow: 0 6px 16px rgba(23, 49, 58, 0.1); }
+.subcompany-row:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .subcompany-row strong { font-size: 0.92rem; }
-.subcompany-row > button { background: linear-gradient(145deg, rgba(255, 253, 248, 0.96), rgba(237, 241, 234, 0.86)); border: 1px solid var(--line); border-radius: 6px; color: var(--ink); cursor: pointer; margin-top: 0; min-height: 34px; padding: 6px 10px; white-space: nowrap; }
-.subcompany-row > button:hover { background: linear-gradient(145deg, #fffdf8, #f6e8df); border-color: var(--coral); color: var(--coral); }
 #company-detail-view .stock-list-heading, #company-users-view .stock-list-heading { align-items: center; gap: 14px; }
 #company-detail-view .stock-list-heading h3, #company-users-view .stock-list-heading h3 { flex: 1 1 auto; margin: 0; }
 #add-subcompany-button { margin-left: auto; margin-top: 0; }
 #company-users-view .table-scroll { background: var(--white); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 3px 12px rgba(23, 49, 58, 0.07); overflow-x: auto; }
-#company-invite-form { background: var(--white); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 3px 12px rgba(23, 49, 58, 0.07); display: grid; gap: 14px; margin-top: 18px; padding: 18px; }
-#company-invite-form[hidden] { display: none !important; }
+.company-invite-dialog { max-width: 720px; }
+.company-invite-dialog h3 { font-family: var(--serif); font-size: 1.35rem; font-weight: normal; margin: 0 0 12px; }
+#company-invite-form { background: var(--white); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 3px 12px rgba(23, 49, 58, 0.07); display: grid; gap: 14px; padding: 18px; }
 #company-users-back-button { margin-top: 0; }
 #invite-user-form { display: grid; gap: 14px; justify-items: start; }
 .invite-form-grid { display: grid; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
@@ -310,7 +311,6 @@ td:first-child { font-weight: bold; }
   .company-cards { grid-template-columns: 1fr; }
   .company-card { min-height: 0; }
   .subcompany-row { align-items: stretch; gap: 12px; }
-  .subcompany-row > button { flex: 1 1 auto; }
   #company-detail-view .stock-list-heading, #company-users-view .stock-list-heading { align-items: stretch; flex-direction: column; }
   #add-subcompany-button { margin-left: 0; width: 100%; }
   .app-header { align-items: flex-start; gap: 12px; min-height: 72px; padding: 16px 0; }
