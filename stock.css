@@ -156,6 +156,29 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .user-admin-heading { align-items: end; display: flex; gap: 24px; justify-content: space-between; margin-bottom: 18px; }
 .user-admin-heading h2 { margin: 0; }
 .user-admin-heading > p { color: var(--muted); font-size: 0.84rem; margin: 0; }
+.config-tabs { align-items: center; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.config-tab { align-items: center; background: linear-gradient(145deg, rgba(255, 253, 248, 0.96), rgba(237, 241, 234, 0.86)); border: 1px solid var(--line); border-radius: 8px; color: var(--ink); cursor: pointer; display: inline-flex; font-size: 0.84rem; justify-content: center; margin-top: 0; min-height: 42px; padding: 9px 16px; transition: background 160ms ease, border-color 160ms ease, color 160ms ease; }
+.config-tab:hover { background: linear-gradient(145deg, #fffdf8, #f6e8df); border-color: var(--coral); color: var(--coral); }
+.config-tab.active { background: linear-gradient(135deg, var(--ink), #31545a); border-color: var(--ink); box-shadow: 0 4px 12px rgba(23, 49, 58, 0.12); color: var(--white); }
+.config-tab.active:hover { filter: brightness(1.08); }
+.config-view { display: grid; gap: 18px; }
+.company-cards { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.company-card { align-items: flex-start; background: var(--white); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 14px rgba(23, 49, 58, 0.08); cursor: pointer; display: flex; flex-direction: column; gap: 8px; min-height: 120px; padding: 20px; text-align: left; transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
+.company-card:hover { border-color: var(--coral); box-shadow: 0 8px 20px rgba(23, 49, 58, 0.12); transform: translateY(-1px); }
+.company-card.active { border: 2px solid var(--coral); box-shadow: 0 8px 22px rgba(226, 111, 75, 0.18); }
+.company-card-name { color: var(--ink); font-family: var(--serif); font-size: 1.2rem; font-weight: normal; }
+.company-card-count { color: var(--muted); font-size: 0.82rem; }
+.subcompany-row { align-items: center; background: var(--white); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 3px 12px rgba(23, 49, 58, 0.07); display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin-bottom: 10px; padding: 14px 16px; }
+.subcompany-row strong { font-size: 0.92rem; }
+.subcompany-row > button { background: linear-gradient(145deg, rgba(255, 253, 248, 0.96), rgba(237, 241, 234, 0.86)); border: 1px solid var(--line); border-radius: 6px; color: var(--ink); cursor: pointer; margin-top: 0; min-height: 34px; padding: 6px 10px; white-space: nowrap; }
+.subcompany-row > button:hover { background: linear-gradient(145deg, #fffdf8, #f6e8df); border-color: var(--coral); color: var(--coral); }
+#company-detail-view .stock-list-heading, #company-users-view .stock-list-heading { align-items: center; gap: 14px; }
+#company-detail-view .stock-list-heading h3, #company-users-view .stock-list-heading h3 { flex: 1 1 auto; margin: 0; }
+#add-subcompany-button { margin-left: auto; margin-top: 0; }
+#company-users-view .table-scroll { background: var(--white); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 3px 12px rgba(23, 49, 58, 0.07); overflow-x: auto; }
+#company-invite-form { background: var(--white); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 3px 12px rgba(23, 49, 58, 0.07); display: grid; gap: 14px; margin-top: 18px; padding: 18px; }
+#company-invite-form[hidden] { display: none !important; }
+#company-users-back-button { margin-top: 0; }
 #invite-user-form { display: grid; gap: 14px; justify-items: start; }
 .invite-form-grid { display: grid; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
 .invite-form-grid label { color: var(--muted); display: grid; font-size: 0.78rem; gap: 6px; }
@@ -282,6 +305,14 @@ td:first-child { font-weight: bold; }
 [hidden] { display: none !important; }
 @media (max-width: 760px) {
   .app-shell { padding: 0 20px; }
+  .config-tabs { align-items: stretch; flex-direction: column; }
+  .config-tab { width: 100%; }
+  .company-cards { grid-template-columns: 1fr; }
+  .company-card { min-height: 0; }
+  .subcompany-row { align-items: stretch; gap: 12px; }
+  .subcompany-row > button { flex: 1 1 auto; }
+  #company-detail-view .stock-list-heading, #company-users-view .stock-list-heading { align-items: stretch; flex-direction: column; }
+  #add-subcompany-button { margin-left: 0; width: 100%; }
   .app-header { align-items: flex-start; gap: 12px; min-height: 72px; padding: 16px 0; }
   .wordmark { font-size: 1.05rem; }
   .wordmark span { display: block; margin-top: 2px; }
