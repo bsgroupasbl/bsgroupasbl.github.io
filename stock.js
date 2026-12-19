@@ -1164,9 +1164,12 @@ productForm.addEventListener('submit', async (event) => {
       p_quantity: quantity
     });
     if (error) {
-      syncProductEntryMode();
-      showMessage(inventoryMessage, friendlyError(error), true);
-      return;
+      const fallbackError = await fallbackAddInventoryStock(existingProduct, quantity, error);
+      if (fallbackError) {
+        syncProductEntryMode();
+        showMessage(inventoryMessage, friendlyError(fallbackError), true);
+        return;
+      }
     }
 
     productForm.reset();
@@ -1192,8 +1195,15 @@ productForm.addEventListener('submit', async (event) => {
     ? await supabase.from('inventory').update(productData).eq('id', editingProductId).eq('company', companyKey)
     : await supabase.from('inventory').insert({ ...productData, company: companyKey, sous_compagnie_id: await getMySousCompagnieId() });
   if (error) {
-    showMessage(inventoryMessage, friendlyError(error), true);
-    return;
+    const fallbackError = editingProductId ? null : await fallbackInsertInventory(productData, error);
+    if (fallbackError) {
+      showMessage(inventoryMessage, friendlyError(fallbackError), true);
+      return;
+    }
+    if (editingProductId) {
+      showMessage(inventoryMessage, friendlyError(error), true);
+      return;
+    }
   }
   cancelEdit();
   await finishStockEntry(productData.name, 'Article ajouté au stock.');
@@ -2122,7 +2132,11 @@ function can(permission) {
 function populateCompanySelect(select, options = {}) {
   if (!select) return;
   const records = Object.entries(companies)
-    .filter(([key, value]) => options.all || key !== 'team' || organisationKey === 'bs-team')
+    .filter(([key, value]) => {
+      if (!options.all && key === 'team' && organisationKey !== 'bs-team') return false;
+      if (typeof options.filter === 'function') return options.filter(key, value);
+      return true;
+    })
     .sort((a, b) => a[1].name.localeCompare(b[1].name, 'fr'));
   const selected = options.selected ?? select.value;
   select.replaceChildren();
@@ -4147,11 +4161,38 @@ async function manageUsersErrorMessage(data, error) {
   return error?.message || 'Impossible de gérer les utilisateurs. Vérifiez le déploiement de la fonction Supabase.';
 }
 
+function isPermissionDenied(error) {
+  return error?.code === '42501' || error?.code === 'PGRST301';
+}
+
+function isMissingDbObject(error, name) {
+  const message = String(error?.message || '').toLowerCase();
+  return error?.code === 'PGRST202' || error?.code === '42883' || message.includes(String(name).toLowerCase());
+}
+
+async function fallbackAddInventoryStock(existingProduct, quantity, error) {
+  if (!isPermissionDenied(error) && !isMissingDbObject(error, 'add_inventory_stock')) return error;
+  if (!can('edit_stock')) return error;
+  const nextQuantity = Number(existingProduct.quantity || 0) + Number(quantity || 0);
+  let query = supabase.from('inventory').update({ quantity: nextQuantity }).eq('id', existingProduct.id);
+  if (profile?.role !== 'admin') query = query.eq('company', companyKey);
+  const { error: updateError } = await query;
+  return updateError || null;
+}
+
+async function fallbackInsertInventory(productData, error) {
+  if (!isPermissionDenied(error)) return error;
+  if (!can('edit_stock')) return error;
+  const payload = { ...productData, company: companyKey, sous_compagnie_id: await getMySousCompagnieId() };
+  const { error: insertError } = await supabase.from('inventory').insert(payload);
+  return insertError || null;
+}
+
 function friendlyError(error) {
-  if (error.code === '42501' || error.code === 'PGRST301') {
-    return 'Accès refusé. Vérifiez le rôle du compte et les règles de sécurité Supabase.';
+  if (isPermissionDenied(error)) {
+    return "Accès refusé. Vérifiez le rôle du compte, les permissions et les règles de sécurité Supabase (migration SQL à jour).";
   }
-  return error.message || 'Une erreur est survenue. Réessayez.';
+  return error?.message || 'Une erreur est survenue. Réessayez.';
 }
 
 function inventoryTrashErrorMessage(error) {
