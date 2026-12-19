@@ -12,6 +12,19 @@ const allowedOrigins = new Set([
 ]);
 const builtinCompanies = new Set(['print', 'cafe', 'pharma', 'tech']);
 const validRoles = new Set(['admin', 'manager', 'viewer']);
+
+function isAdminRole(value: string) {
+  const normalized = String(value || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
+  return normalized === 'admin' || normalized === 'superadmin';
+}
+
+function normalizeRole(value: string) {
+  const normalized = String(value || '').trim().toLowerCase();
+  if (normalized === 'administrateur gestionnaire' || normalized === 'responsable' || normalized === 'manager') return 'manager';
+  if (normalized === 'consultant' || normalized === 'consultation' || normalized === 'viewer') return 'viewer';
+  if (isAdminRole(normalized)) return 'admin';
+  return normalized;
+}
 const permissionKeys = new Set([
   'edit_stock', 'create_sale', 'credit_sales', 'view_inventory', 'view_sales',
   'print_invoice', 'restock', 'manage_users', 'manage_companies', 'manage_finance',
@@ -82,12 +95,11 @@ async function hasAnotherActiveAdmin(
 ) {
   const { data: profiles, error: profilesError } = await adminClient
     .from('profiles')
-    .select('user_id')
-    .eq('role', 'admin')
+    .select('user_id, role')
     .neq('user_id', targetId);
   if (profilesError) return { allowed: false, error: 'Impossible de vérifier les administrateurs actifs.' };
 
-  const adminIds = new Set((profiles || []).map((profile) => profile.user_id));
+  const adminIds = new Set((profiles || []).filter((profile) => isAdminRole(profile.role)).map((profile) => profile.user_id));
   if (adminIds.size === 0) return { allowed: false, error: 'Impossible de retirer le dernier administrateur actif.' };
 
   const { users, error } = await listAuthUsers(adminClient);
@@ -144,7 +156,7 @@ Deno.serve(async (request: Request) => {
     .eq('user_id', authData.user.id)
     .maybeSingle();
   if (callerProfileError) return jsonResponse(request, { error: 'Vérification du rôle impossible.' }, 500);
-  if (callerProfile?.role !== 'admin') return jsonResponse(request, { error: 'Réservé à l’administrateur.' }, 403);
+  if (!isAdminRole(callerProfile?.role || '')) return jsonResponse(request, { error: 'Réservé à l’administrateur.' }, 403);
 
   let payload: {
     action?: unknown;
@@ -194,7 +206,7 @@ Deno.serve(async (request: Request) => {
         email: authUser.email || '',
         company: profile.company,
         sous_compagnie_id: profile.sous_compagnie_id || null,
-        role: profile.role,
+        role: normalizeRole(profile.role),
         permissions: permissionsByUser.get(profile.user_id) || {},
         active: isActive(authUser),
         created_at: authUser.created_at || '',
@@ -220,7 +232,7 @@ Deno.serve(async (request: Request) => {
     const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
     const firstName = typeof payload.first_name === 'string' ? payload.first_name.replace(/\s+/g, ' ').trim() : '';
     const lastName = typeof payload.last_name === 'string' ? payload.last_name.replace(/\s+/g, ' ').trim() : '';
-    const role = typeof payload.role === 'string' ? payload.role : '';
+    const role = typeof payload.role === 'string' ? normalizeRole(payload.role) : '';
     const submittedCompany = typeof payload.company === 'string' ? payload.company : '';
     const company = role === 'admin' ? null : submittedCompany;
     const permissions: Record<string, boolean> = {};
@@ -239,7 +251,7 @@ Deno.serve(async (request: Request) => {
       return jsonResponse(request, { error: 'Vous ne pouvez pas retirer votre propre rôle administrateur.' }, 400);
     }
 
-    if (targetProfile.role === 'admin' && role !== 'admin') {
+    if (isAdminRole(targetProfile.role) && role !== 'admin') {
       const check = await hasAnotherActiveAdmin(adminClient, userId);
       if (!check.allowed) return jsonResponse(request, { error: check.error }, 409);
     }
@@ -311,7 +323,7 @@ Deno.serve(async (request: Request) => {
   if (payload.action === 'status') {
     if (typeof payload.active !== 'boolean') return jsonResponse(request, { error: 'État du compte invalide.' }, 400);
     if (!payload.active && userId === authData.user.id) return jsonResponse(request, { error: 'Vous ne pouvez pas désactiver votre propre compte.' }, 400);
-    if (!payload.active && targetProfile.role === 'admin') {
+    if (!payload.active && isAdminRole(targetProfile.role)) {
       const check = await hasAnotherActiveAdmin(adminClient, userId);
       if (!check.allowed) return jsonResponse(request, { error: check.error }, 409);
     }

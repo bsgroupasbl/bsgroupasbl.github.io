@@ -12,6 +12,11 @@ const allowedOrigins = new Set([
 ]);
 const builtinCompanies = new Set(['print', 'cafe', 'pharma', 'tech', 'team']);
 
+function isAdminRole(value: string) {
+  const normalized = String(value || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
+  return normalized === 'admin' || normalized === 'superadmin';
+}
+
 function getCorsHeaders(origin: string | null) {
   const allowedOrigin = origin && allowedOrigins.has(origin) ? origin : 'https://bsgroupasbl.github.io';
   return {
@@ -141,9 +146,9 @@ Deno.serve(async (request: Request) => {
   const matchingProfiles = new Map<string, { user_id: string; company: string | null; role: string; sous_compagnie_id: string | null }>();
   for (const profile of profiles || []) {
     if (sousCompagnieId) {
-      if (profile.sous_compagnie_id === sousCompagnieId || profile.role === 'admin') matchingProfiles.set(profile.user_id, profile);
+      if (profile.sous_compagnie_id === sousCompagnieId || isAdminRole(profile.role)) matchingProfiles.set(profile.user_id, profile);
     } else if (company) {
-      if (profile.role === 'admin' || profile.company === company.company_key) matchingProfiles.set(profile.user_id, profile);
+      if (isAdminRole(profile.role) || profile.company === company.company_key) matchingProfiles.set(profile.user_id, profile);
     } else if (isLegacyPayload) {
       matchingProfiles.set(profile.user_id, profile);
     }

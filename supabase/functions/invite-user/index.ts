@@ -28,10 +28,16 @@ function getCorsHeaders(origin: string | null) {
   };
 }
 
+function isAdminRole(value: string) {
+  const normalized = value.trim().toLowerCase().replace(/[\s_-]+/g, '');
+  return normalized === 'admin' || normalized === 'superadmin';
+}
+
 function normalizeRole(value: string) {
   const normalized = value.trim().toLowerCase();
   if (normalized === 'administrateur gestionnaire' || normalized === 'responsable' || normalized === 'manager') return 'manager';
   if (normalized === 'consultant' || normalized === 'consultation' || normalized === 'viewer') return 'viewer';
+  if (isAdminRole(normalized)) return 'admin';
   return normalized;
 }
 
@@ -93,7 +99,7 @@ Deno.serve(async (request: Request) => {
     .eq('user_id', userData.user.id)
     .maybeSingle();
   if (profileError) return jsonResponse(request, { error: 'Vérification du rôle impossible.' }, 500);
-  if (callerProfile?.role !== 'admin') return jsonResponse(request, { error: 'Réservé à l’administrateur.' }, 403);
+  if (!isAdminRole(callerProfile?.role || '')) return jsonResponse(request, { error: 'Réservé à l’administrateur.' }, 403);
 
   let payload: {
     email?: unknown;

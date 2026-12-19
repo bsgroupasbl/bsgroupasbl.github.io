@@ -1137,7 +1137,7 @@ cancelEditButton.addEventListener('click', cancelEdit);
 productForm.addEventListener('input', syncProductEntryMode);
 stockIntakeAddButton.addEventListener('click', prefillProductFormFromSale);
 async function getMySousCompagnieId() {
-  if (profile?.role === 'admin' && organisationKey !== 'bs-team') return null;
+  if (isAdminRole(profile?.role) && organisationKey !== 'bs-team') return null;
   const scName = localStorage.getItem('bs_sous_compagnie');
   if (!scName) return null;
   const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
@@ -1690,11 +1690,10 @@ async function initialize() {
   document.body.append(loader);
   await loadCompanyDirectory();
 
-  const { data: { session }, error } = await supabase.auth.getSession();
+  const session = await getValidSession();
   loader.remove();
 
-  const authenticated = sessionStorage.getItem('bs_authenticated') === '1';
-  if (session && authenticated) {
+  if (session) {
     if (inviteFlow) {
       showPasswordSetup();
     } else {
@@ -1809,7 +1808,7 @@ async function showInventory(userId) {
   profile = data;
   await loadUserPermissions(userId);
   if (organisationKey === 'bs-team') companyKey = 'team';
-  else if (profile.role !== 'admin') companyKey = profile.company;
+  else if (!isAdminRole(profile.role)) companyKey = profile.company;
   if (companyKey && !companies[companyKey]) {
     companies[companyKey] = {
       name: companyKey,
@@ -1849,7 +1848,7 @@ async function showInventory(userId) {
   }
   salesPanel.hidden = !can('view_sales');
   saleForm.hidden = !can('create_sale');
-  document.querySelector('#user-role').textContent = roleLabels[profile.role] || '';
+  document.querySelector('#user-role').textContent = roleLabels[normalizeRole(profile.role)] || '';
   showMessage(loginMessage, '');
   if (sessionLocked) {
     sessionLocked = false;
@@ -1938,6 +1937,11 @@ function showLogin() {
 }
 
 async function refreshManagedUsers() {
+  const session = await getValidSession();
+  if (!session) {
+    await logoutToOrganisationLogin();
+    return;
+  }
   if (!can('manage_users')) {
     showMessage(managedUsersMessage, 'Réservé à l’administrateur.', true);
     return;
@@ -1947,7 +1951,12 @@ async function refreshManagedUsers() {
     body: { action: 'list' }
   });
   if (error || data?.error || !Array.isArray(data?.users)) {
-    showMessage(managedUsersMessage, await manageUsersErrorMessage(data, error), true);
+    const message = await manageUsersErrorMessage(data, error);
+    if (isSessionInvalidMessage(message) || error?.context?.status === 401) {
+      await logoutToOrganisationLogin();
+      return;
+    }
+    showMessage(managedUsersMessage, message, true);
     return;
   }
   managedUsers = data.users;
@@ -1979,8 +1988,8 @@ function renderManagedUsers() {
     email.textContent = user.email;
     nameCell.append(name, email);
     row.append(nameCell);
-    addCell(row, user.role === 'admin' ? 'Tous les emplacements' : companies[user.company]?.name || 'Non défini');
-    addCell(row, roleLabels[user.role] || user.role);
+    addCell(row, isAdminRole(user.role) ? 'Tous les emplacements' : companies[user.company]?.name || 'Non défini');
+    addCell(row, roleLabels[normalizeRole(user.role)] || user.role);
     const statusCell = document.createElement('td');
     const status = document.createElement('span');
     status.className = `managed-user-status${user.active ? '' : ' is-inactive'}`;
@@ -2132,7 +2141,7 @@ function companyKeyFromName(value) {
 
 function can(permission) {
   if (!profile) return false;
-  if (profile.role === 'admin') return true;
+  if (isAdminRole(profile.role)) return true;
   if (userPermissions.has(permission)) return userPermissions.get(permission) === true;
   return Boolean(defaultRolePermissions[profile.role]?.has(permission));
 }
@@ -2181,7 +2190,7 @@ function applyCompanyRecords(records) {
   const preferredCompany = requestedCompany && companies[requestedCompany]
     ? requestedCompany
     : storedCompany && companies[storedCompany] ? storedCompany : null;
-  if (preferredCompany && (profile?.role === 'admin' || !profile)) companyKey = preferredCompany;
+  if (preferredCompany && (isAdminRole(profile?.role) || !profile)) companyKey = preferredCompany;
   populateCompanySelect(loginCompanySelect, { blankLabel: 'Sélectionnez l’emplacement', selected: requestedCompany || '' });
   populateCompanySelect(companySelect, {
     selected: companyKey,
@@ -2274,11 +2283,11 @@ async function loadProducts() {
     .select('id, name, sku, quantity, unit, unit_price, price_currency, threshold, batch, expiry, expiry_alert_months, sous_compagnie_id')
     .is('deleted_at', null)
     .order('name');
-  if (profile?.role === 'admin' && organisationKey === 'bs-team') {
+  if (isAdminRole(profile?.role) && organisationKey === 'bs-team') {
     const ids = await getBsTeamSousCompagnieIds();
     if (ids.length) query = query.in('sous_compagnie_id', ids);
     else query = query.eq('company', '__aucune__');
-  } else if (organisationKey === 'bs-team' || profile?.role !== 'admin') {
+  } else if (organisationKey === 'bs-team' || !isAdminRole(profile?.role)) {
     const scName = localStorage.getItem('bs_sous_compagnie');
     if (scName) {
       const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
@@ -2370,11 +2379,11 @@ async function loadSales() {
       .order('sale_batch_id', { ascending: false })
       .order('batch_position', { ascending: true })
       .range(offset, offset + pageSize - 1);
-    if (profile?.role === 'admin' && organisationKey === 'bs-team') {
+    if (isAdminRole(profile?.role) && organisationKey === 'bs-team') {
       const ids = await getBsTeamSousCompagnieIds();
       if (ids.length) salesQuery = salesQuery.in('sous_compagnie_id', ids);
       else salesQuery = salesQuery.eq('company', '__aucune__');
-    } else if (organisationKey === 'bs-team' || profile?.role !== 'admin') {
+    } else if (organisationKey === 'bs-team' || !isAdminRole(profile?.role)) {
       const scName = localStorage.getItem('bs_sous_compagnie');
       if (scName) {
         const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
@@ -2451,7 +2460,7 @@ function renderInvoiceManagement() {
         `Imprimer la facture ${invoice.invoice_number}`
       ));
     }
-    if (profile?.role === 'admin') {
+    if (isAdminRole(profile?.role)) {
       const archiveButton = createActionButton(
         'Retirer',
         'remove-invoice',
@@ -2530,7 +2539,7 @@ function renderSales(sales, salesRange) {
       addCell(row, formatMoney(sale.unit_price, sale.currency));
       addCell(row, formatMoney(sale.total_amount, sale.currency));
       const actionCell = document.createElement('td');
-      if (profile?.role === 'admin') {
+      if (isAdminRole(profile?.role)) {
         const removeButton = createActionButton('Retirer', 'remove-sale', sale.id, `Retirer ${sale.item_name} de la vente`);
         removeButton.classList.add('admin-hover-button');
         actionCell.append(removeButton);
@@ -4120,10 +4129,27 @@ function showMessage(element, message, isError = false) {
   element.classList.toggle('is-error', isError);
 }
 
+function isAdminRole(value) {
+  const normalized = String(value || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
+  return normalized === 'admin' || normalized === 'superadmin';
+}
+
+async function getValidSession() {
+  if (!supabase) return null;
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data?.session) {
+    sessionStorage.removeItem('bs_authenticated');
+    return null;
+  }
+  sessionStorage.setItem('bs_authenticated', '1');
+  return data.session;
+}
+
 function normalizeRole(value) {
   const normalized = String(value || '').trim().toLowerCase();
   if (normalized === 'administrateur gestionnaire' || normalized === 'responsable' || normalized === 'manager') return 'manager';
   if (normalized === 'consultant' || normalized === 'consultation' || normalized === 'viewer') return 'viewer';
+  if (isAdminRole(normalized)) return 'admin';
   return normalized;
 }
 
@@ -4163,6 +4189,10 @@ async function inviteUserErrorMessage(data, error) {
   return error?.message || 'Impossible d’envoyer l’invitation. Vérifiez le déploiement de la fonction Supabase.';
 }
 
+function isSessionInvalidMessage(message) {
+  return /session invalide|connexion requise|reconnectez/i.test(String(message || ''));
+}
+
 async function manageUsersErrorMessage(data, error) {
   if (data?.error) return data.error;
   if (error?.context instanceof Response) {
@@ -4193,7 +4223,7 @@ async function fallbackAddInventoryStock(existingProduct, quantity, error) {
   if (!can('edit_stock')) return error;
   const nextQuantity = Number(existingProduct.quantity || 0) + Number(quantity || 0);
   let query = supabase.from('inventory').update({ quantity: nextQuantity }).eq('id', existingProduct.id);
-  if (profile?.role !== 'admin') query = query.eq('company', companyKey);
+  if (!isAdminRole(profile?.role)) query = query.eq('company', companyKey);
   const { error: updateError } = await query;
   return updateError || null;
 }
@@ -4283,6 +4313,7 @@ function salesManagementErrorMessage(error) {
   let currentSubcompany = null;
   let currentCompanyKey = '';
   let editingId = null;
+  let editingSousCompagnieId = null;
 
   function showTab(name) {
     if (name === 'users') {
@@ -4307,7 +4338,7 @@ function salesManagementErrorMessage(error) {
     if (!window.supabase) return;
     const mothers = ['BS GROUP', 'BS TEAM'];
     for (const m of mothers) {
-      const { count } = await window.supabase.from('sous_compagnies').select('id', { count: 'exact', head: true }).eq('compagnie_mere', m);
+      const { count } = await window.supabase.from('companies').select('company_key', { count: 'exact', head: true }).eq('compagnie_mere', m).eq('actif', true);
       const el = document.querySelector(m === 'BS GROUP' ? '#count-bs-group' : '#count-bs-team');
       if (el) el.textContent = `${count || 0} entreprises`;
     }
@@ -4322,18 +4353,19 @@ function salesManagementErrorMessage(error) {
     if (formView) formView.hidden = true;
     if (!subcompaniesList) return;
     subcompaniesList.replaceChildren();
-    const { data } = await window.supabase.from('sous_compagnies').select('*').eq('compagnie_mere', mother).order('nom');
-    (data || []).forEach((sc) => {
+    const { data } = await window.supabase.from('companies').select('company_key, nom, compagnie_mere, categorie, actif, sous_compagnie_id').eq('compagnie_mere', mother).eq('actif', true).order('nom');
+    (data || []).forEach((companyRow) => {
       const row = document.createElement('div');
       row.className = 'subcompany-row';
       const name = document.createElement('strong');
-      name.textContent = sc.nom;
-      row.append(name, document.createTextNode(` ${sc.compagnie_mere} ${sc.categorie || ''} ${sc.ville || ''} `));
+      name.textContent = companyRow.nom;
+      row.append(name, document.createTextNode(` ${companyRow.compagnie_mere} ${companyRow.categorie || ''} `));
       for (const [action, label] of [['users', 'Utilisateurs'], ['edit', 'Modifier'], ['delete', 'Supprimer']]) {
         const button = document.createElement('button');
         button.type = 'button';
         button.dataset.action = action;
-        button.dataset.id = sc.id;
+        button.dataset.id = companyRow.company_key;
+        button.dataset.sousCompagnieId = companyRow.sous_compagnie_id || '';
         button.textContent = label;
         row.append(button);
       }
@@ -4341,21 +4373,37 @@ function salesManagementErrorMessage(error) {
     });
     subcompaniesList.querySelectorAll('button[data-action]').forEach((b) => {
       b.addEventListener('click', async () => {
-        const id = b.dataset.id;
+        const companyKey = b.dataset.id;
+        const sousCompagnieId = b.dataset.sousCompagnieId || null;
         if (b.dataset.action === 'users') {
-          const { data: sc } = await window.supabase.from('sous_compagnies').select('*').eq('id', id).maybeSingle();
-          if (sc) openCompanyUsers(sc);
+          openCompanyUsers({
+            id: sousCompagnieId || companyKey,
+            nom: b.closest('.subcompany-row')?.querySelector('strong')?.textContent || companyKey,
+            company_key: companyKey,
+            sous_compagnie_id: sousCompagnieId
+          });
           return;
         }
         if (b.dataset.action === 'delete') {
-          await window.supabase.from('companies').update({ actif: false }).eq('sous_compagnie_id', id);
-          const { error } = await window.supabase.from('sous_compagnies').delete().eq('id', id);
+          let { error } = await window.supabase.from('companies').update({ actif: false }).eq('company_key', companyKey);
+          if (!error && sousCompagnieId) {
+            ({ error } = await window.supabase.from('sous_compagnies').delete().eq('id', sousCompagnieId));
+          }
           if (!error) await loadCompanyDirectory(true);
           loadSubcompanies(currentMother);
           loadCounts();
+          return;
         } else {
-          const { data } = await window.supabase.from('sous_compagnies').select('*').eq('id', id).single();
-          editingId = id;
+          const { data: companyRow } = await window.supabase.from('companies').select('company_key, nom, compagnie_mere, categorie, sous_compagnie_id').eq('company_key', companyKey).maybeSingle();
+          if (!companyRow) return;
+          let location = null;
+          if (companyRow.sous_compagnie_id) {
+            const { data: sc } = await window.supabase.from('sous_compagnies').select('*').eq('id', companyRow.sous_compagnie_id).maybeSingle();
+            location = sc;
+          }
+          const data = { ...companyRow, ...(location || {}) };
+          editingId = companyKey;
+          editingSousCompagnieId = companyRow.sous_compagnie_id || null;
           if (motherSelect) motherSelect.value = data.compagnie_mere || 'BS GROUP';
           if (form) {
             form.nom.value = data.nom || '';
@@ -4377,6 +4425,7 @@ function salesManagementErrorMessage(error) {
 
   async function resolveCompanyKeyForSubcompany(subcompany) {
     if (!subcompany) return '';
+    if (subcompany.company_key) return subcompany.company_key;
     const key = Object.entries(companies).find(([, value]) => value.sousCompagnieId === subcompany.id)?.[0];
     if (key) return key;
     const { data } = await window.supabase.from('companies').select('company_key').eq('sous_compagnie_id', subcompany.id).limit(1);
@@ -4405,7 +4454,7 @@ function salesManagementErrorMessage(error) {
       email.textContent = user.email;
       nameCell.append(name, email);
       const roleCell = document.createElement('td');
-      roleCell.textContent = roleLabels[user.role] || user.role;
+      roleCell.textContent = roleLabels[normalizeRole(user.role)] || user.role;
       const statusCell = document.createElement('td');
       const status = document.createElement('span');
       status.className = `managed-user-status${user.active ? '' : ' is-inactive'}`;
@@ -4510,6 +4559,7 @@ function salesManagementErrorMessage(error) {
 
   addBtn?.addEventListener('click', () => {
     editingId = null;
+    editingSousCompagnieId = null;
     if (form) form.reset();
     if (motherSelect) motherSelect.value = currentMother || 'BS GROUP';
     if (formTitle) formTitle.textContent = 'Ajouter une entreprise';
@@ -4534,7 +4584,18 @@ function salesManagementErrorMessage(error) {
     };
     let error = null;
     if (editingId) {
-      ({ error } = await window.supabase.from('sous_compagnies').update(payload).eq('id', editingId));
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(editingId)) {
+        ({ error } = await window.supabase.from('sous_compagnies').update(payload).eq('id', editingId));
+      } else {
+        ({ error } = await window.supabase.from('companies').update({
+          nom: payload.nom,
+          compagnie_mere: payload.compagnie_mere,
+          categorie: payload.categorie
+        }).eq('company_key', editingId));
+        if (!error && editingSousCompagnieId) {
+          ({ error } = await window.supabase.from('sous_compagnies').update(payload).eq('id', editingSousCompagnieId));
+        }
+      }
     } else {
       ({ error } = await window.supabase.from('sous_compagnies').insert(payload));
     }
