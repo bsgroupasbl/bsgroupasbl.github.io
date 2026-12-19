@@ -342,7 +342,7 @@ const defaultRolePermissions = {
   manager: new Set(['edit_stock', 'create_sale', 'credit_sales', 'view_inventory', 'view_sales', 'print_invoice', 'restock']),
   viewer: new Set(['view_inventory', 'view_sales', 'print_invoice'])
 };
-const idleTimeoutMs = 30 * 60 * 1000;
+const idleTimeoutMs = 15 * 60 * 1000;
 let supabase;
 let userPermissions = new Map();
 let companyDirectoryLoaded = false;
@@ -2106,7 +2106,7 @@ async function lockSession() {
   toggleRenewalPasswordVisibilityButton.setAttribute('aria-label', 'Afficher le mot de passe');
   toggleRenewalPasswordVisibilityButton.setAttribute('aria-pressed', 'false');
   showRenewalPasswordResetButton.hidden = true;
-  showMessage(sessionRenewalMessage, 'Session fermée après 30 minutes sans activité. Saisissez votre mot de passe pour reprendre.');
+  showMessage(sessionRenewalMessage, 'Session fermée après 15 minutes sans activité. Saisissez votre mot de passe pour reprendre.');
   if (!sessionLockDialog.open) sessionLockDialog.showModal();
 
   const { error } = await supabase.auth.signOut({ scope: 'local' });
