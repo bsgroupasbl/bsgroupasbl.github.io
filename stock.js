@@ -247,6 +247,7 @@ const inviteUserPanel = document.querySelector('#user-admin-panel');
 const inviteMessage = document.querySelector('#invite-message');
 const inviteSubmitButton = document.querySelector('#invite-submit-button');
 const inviteRoleSelect = document.querySelector('#invite-role');
+const companyInviteForm = document.querySelector('#company-invite-form');
 const companySelect = document.querySelector('#company-select');
 const companySwitcher = document.querySelector('#company-switcher');
 const stockRows = document.querySelector('#stock-rows');
@@ -4261,7 +4262,6 @@ function salesManagementErrorMessage(error) {
   const companyUsersEmpty = document.querySelector('#company-users-empty');
   const companyUsersBackButton = document.querySelector('#company-users-back-button');
   const companyUsersCreateButton = document.querySelector('#company-users-create-button');
-  const companyInviteForm = document.querySelector('#company-invite-form');
   const companyInviteRole = document.querySelector('#company-invite-role');
   const companyInviteSubmitButton = document.querySelector('#company-invite-submit-button');
   const companyInviteCancelButton = document.querySelector('#company-invite-cancel-button');
