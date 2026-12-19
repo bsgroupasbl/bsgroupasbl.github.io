@@ -922,19 +922,23 @@ passwordSetupForm.addEventListener('submit', async (event) => {
   await showInventory(data.user.id);
 });
 
-document.querySelector('#logout-button').addEventListener('click', async () => {
+async function logoutToOrganisationLogin() {
   redirectingAfterLogout = true;
   const { error } = await supabase.auth.signOut();
   if (error) {
     redirectingAfterLogout = false;
     showMessage(inventoryMessage, friendlyError(error), true);
+    showMessage(sessionRenewalMessage, friendlyError(error), true);
     return;
   }
   sessionStorage.removeItem('bs_authenticated');
   localStorage.removeItem('bs_organisation');
   localStorage.removeItem('bs_sous_compagnie');
   window.location.replace(organisationKey === 'bs-team' ? 'bs-team-login.html?org=bs-team' : 'stock.html?org=bs-group');
-});
+}
+
+document.querySelector('#logout-button').addEventListener('click', logoutToOrganisationLogin);
+document.querySelector('#session-lock-logout-button').addEventListener('click', logoutToOrganisationLogin);
 
 companySelect.addEventListener('change', async () => {
   if (!can('switch_company') || !companies[companySelect.value]) return;
