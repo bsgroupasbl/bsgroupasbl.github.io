@@ -31,10 +31,7 @@
             </button>
           </div>
           <label class="visually-hidden" for="company-name">Emplacement</label>
-          <select id="company-name" name="company" required>
-            <option value="">Sélectionnez la boutique</option>
-          </select>
-          <input id="sous-compagnie-name" name="sous_compagnie" type="hidden">
+          <input id="company-name" name="sous_compagnie" autocomplete="organization" placeholder="Nom de la boutique" required>
           <button class="primary-button" id="login-submit-button" type="submit">Se connecter</button>
         </form>
         <p class="app-message" id="login-message" role="status" aria-live="polite"></p>
@@ -61,45 +58,8 @@
     const msg = document.querySelector('#login-message');
     const toggle = document.querySelector('#toggle-password-visibility');
     const pwd = document.querySelector('#password');
-    const companySelect = document.querySelector('#company-name');
-    const sousCompagnieInput = document.querySelector('#sous-compagnie-name');
-
-    async function loadCompanies() {
-      const { data, error } = await supabase
-        .from('companies')
-        .select('company_key, nom, actif')
-        .eq('actif', true)
-        .eq('compagnie_mere', 'BS TEAM')
-        .order('nom');
-      if (error || !data?.length) {
-        msg.textContent = 'Aucune entreprise BS TEAM n’est disponible. Exécutez la migration supabase/dynamic-companies-permissions.sql.';
-        btn.disabled = true;
-        return;
-      }
-      const previous = localStorage.getItem('bs_sous_compagnie') || '';
-      companySelect.replaceChildren();
-      const placeholder = document.createElement('option');
-      placeholder.value = '';
-      placeholder.textContent = 'Sélectionnez la boutique';
-      companySelect.append(placeholder);
-      for (const company of data) {
-        const option = document.createElement('option');
-        option.value = company.company_key;
-        option.textContent = company.nom;
-        companySelect.append(option);
-      }
-      const saved = data.find((company) => company.nom === previous);
-      companySelect.value = saved?.company_key || '';
-      sousCompagnieInput.value = saved?.nom || '';
-      btn.disabled = false;
-      msg.textContent = '';
-    }
-
-    companySelect.addEventListener('change', () => {
-      sousCompagnieInput.value = companySelect.selectedOptions[0]?.textContent || '';
-    });
-
-    void loadCompanies();
+    const companyInput = document.querySelector('#company-name');
+    companyInput.value = localStorage.getItem('bs_sous_compagnie') || '';
 
     toggle.addEventListener('click', () => {
       const show = pwd.type === 'password';
@@ -115,10 +75,9 @@
       const parts = fullName.split(' ');
       const firstName = parts[0] || '';
       const lastName = parts.slice(1).join(' ');
-      const companyKey = String(fd.get('company') || '');
-      const sousCompagnie = String(fd.get('sous_compagnie') || '');
-      if (!companyKey || !sousCompagnie) {
-        msg.textContent = 'Sélectionnez une boutique.';
+      const sousCompagnie = String(fd.get('sous_compagnie') || '').trim();
+      if (!sousCompagnie) {
+        msg.textContent = 'Entrez le nom de la boutique.';
         btn.disabled = false;
         return;
       }
@@ -128,7 +87,6 @@
         body: JSON.stringify({
           first_name: firstName,
           last_name: lastName,
-          company: companyKey,
           sous_compagnie: sousCompagnie,
           password: String(fd.get('password'))
         })
@@ -142,7 +100,7 @@
       await supabase.auth.setSession(data.session);
       sessionStorage.setItem('bs_authenticated', '1');
       localStorage.setItem('bs_organisation', org);
-      localStorage.setItem('bs_company', companyKey);
+      localStorage.removeItem('bs_company');
       localStorage.setItem('bs_sous_compagnie', sousCompagnie);
       window.location.href = 'stock.html?org=' + encodeURIComponent(org);
     });

@@ -1811,7 +1811,10 @@ async function showInventory(userId) {
       invoiceDescription: 'VENTE DE PRODUITS ET SERVICES',
       pharma: false
     };
-    populateCompanySelect(companySelect, { selected: companyKey });
+    populateCompanySelect(companySelect, {
+      selected: companyKey,
+      filter: (key, value) => organisationKey !== 'bs-group' || String(value.compagnieMere || 'BS GROUP') !== 'BS TEAM'
+    });
   }
   if (organisationKey === 'bs-team' && !companySelect.querySelector('option[value="team"]')) {
     const teamOption = document.createElement('option');
@@ -2175,9 +2178,18 @@ function applyCompanyRecords(records) {
     : storedCompany && companies[storedCompany] ? storedCompany : null;
   if (preferredCompany && (profile?.role === 'admin' || !profile)) companyKey = preferredCompany;
   populateCompanySelect(loginCompanySelect, { blankLabel: 'Sélectionnez l’emplacement', selected: requestedCompany || '' });
-  populateCompanySelect(companySelect, { selected: companyKey });
-  populateCompanySelect(document.querySelector('#invite-company'), { selected: '' });
-  populateCompanySelect(editUserCompany, { selected: '' });
+  populateCompanySelect(companySelect, {
+    selected: companyKey,
+    filter: (key, value) => organisationKey !== 'bs-group' || String(value.compagnieMere || 'BS GROUP') !== 'BS TEAM'
+  });
+  populateCompanySelect(document.querySelector('#invite-company'), {
+    selected: '',
+    filter: (key, value) => organisationKey !== 'bs-group' || String(value.compagnieMere || 'BS GROUP') !== 'BS TEAM'
+  });
+  populateCompanySelect(editUserCompany, {
+    selected: '',
+    filter: (key, value) => organisationKey !== 'bs-group' || String(value.compagnieMere || 'BS GROUP') !== 'BS TEAM'
+  });
   if (companies[companyKey]) syncCompanyDisplay();
 }
 
