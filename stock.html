@@ -188,6 +188,7 @@
             <label for="managed-users-search">Rechercher un utilisateur
               <input id="managed-users-search" type="search" autocomplete="off" placeholder="Nom, prénom ou e-mail">
             </label>
+            <button class="primary-button" id="invite-user-toggle-button" type="button">Créer un utilisateur</button>
           </div>
           <p class="app-message" id="managed-users-message" role="status" aria-live="polite"></p>
           <section id="managed-users-list-panel" hidden aria-labelledby="managed-users-title">
@@ -255,7 +256,7 @@
             <button class="primary-button" id="user-password-email-button" type="button" hidden>Envoyer le lien par e-mail <span aria-hidden="true">→</span></button>
           </form>
         </section>
-        <form id="invite-user-form">
+        <form id="invite-user-form" hidden>
           <div class="invite-form-grid">
             <label for="invite-email">Adresse e-mail<input id="invite-email" name="email" type="email" autocomplete="off" required></label>
             <label for="invite-first-name">Prénom<input id="invite-first-name" name="first_name" maxlength="60" required></label>
@@ -277,6 +278,7 @@
           </div>
           <fieldset class="permission-options" data-permission-form="invite-user-form"></fieldset>
           <button class="primary-button" id="invite-submit-button" type="submit">Envoyer l’invitation <span aria-hidden="true">→</span></button>
+          <button class="quiet-button" id="invite-cancel-button" type="button">Retour à la liste</button>
         </form>
         <p class="app-message" id="invite-message" role="status" aria-live="polite"></p>
       </section>

@@ -247,6 +247,8 @@ const inviteUserPanel = document.querySelector('#user-admin-panel');
 const inviteMessage = document.querySelector('#invite-message');
 const inviteSubmitButton = document.querySelector('#invite-submit-button');
 const inviteRoleSelect = document.querySelector('#invite-role');
+const inviteUserToggleButton = document.querySelector('#invite-user-toggle-button');
+const inviteCancelButton = document.querySelector('#invite-cancel-button');
 const companySelect = document.querySelector('#company-select');
 const companySwitcher = document.querySelector('#company-switcher');
 const stockRows = document.querySelector('#stock-rows');
@@ -979,6 +981,16 @@ inviteUserForm.addEventListener('submit', async (event) => {
 inviteRoleSelect?.addEventListener('change', () => {
   setPermissionValues(inviteUserForm, {}, normalizeRole(inviteRoleSelect.value));
 });
+
+inviteUserToggleButton?.addEventListener('click', () => {
+  managedUsersListPanel.hidden = true;
+  userEditPanel.hidden = true;
+  userPasswordPanel.hidden = true;
+  inviteUserForm.hidden = false;
+  showMessage(inviteMessage, '');
+});
+
+inviteCancelButton?.addEventListener('click', returnToManagedUserList);
 
 managedUsersSearch.addEventListener('input', renderManagedUsers);
 managedUsersRows.addEventListener('click', async (event) => {
@@ -1903,7 +1915,7 @@ function showLogin() {
   managedUsersListPanel.hidden = true;
   userEditPanel.hidden = true;
   userPasswordPanel.hidden = true;
-  inviteUserForm.hidden = false;
+  inviteUserForm.hidden = true;
   managedUsersSearch.value = '';
   showMessage(managedUsersMessage, '');
   showMessage(inviteMessage, '');
@@ -2034,7 +2046,7 @@ function returnToManagedUserList() {
   userEditPanel.hidden = true;
   userPasswordPanel.hidden = true;
   managedUsersListPanel.hidden = false;
-  inviteUserForm.hidden = false;
+  inviteUserForm.hidden = true;
   showMessage(userPasswordMessage, '');
 }
 
