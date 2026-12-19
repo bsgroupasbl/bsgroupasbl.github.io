@@ -56,9 +56,9 @@ create unique index if not exists inventory_deletion_log_one_open_per_item_idx
 
 revoke all on public.inventory from public, anon, authenticated;
 grant select on public.inventory to authenticated;
-grant insert (company, name, sku, quantity, unit, unit_price, threshold, batch, expiry, expiry_alert_months)
+grant insert (company, name, sku, quantity, unit, unit_price, price_currency, threshold, batch, expiry, expiry_alert_months, sous_compagnie_id)
   on public.inventory to authenticated;
-grant update (name, sku, quantity, unit, unit_price, threshold, batch, expiry, expiry_alert_months)
+grant update (name, sku, quantity, unit, unit_price, price_currency, threshold, batch, expiry, expiry_alert_months, sous_compagnie_id)
   on public.inventory to authenticated;
 
 drop policy if exists "Users can read their company inventory" on public.inventory;

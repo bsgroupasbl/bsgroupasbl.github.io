@@ -2274,6 +2274,7 @@ function populatePermissionOptions() {
 }
 
 async function loadProducts() {
+  if (!supabase || !(await getValidSession())) return false;
   const requestId = ++productsLoadRequestId;
   stockAlerts.hidden = true;
   stockAlertList.replaceChildren();
@@ -2301,6 +2302,12 @@ async function loadProducts() {
   }
   const { data, error } = await query;
   if (error) {
+    if (error.status === 401) {
+      sessionStorage.removeItem('bs_authenticated');
+      await supabase.auth.signOut({ scope: 'local' });
+      showLogin();
+      return false;
+    }
     if (requestId === productsLoadRequestId) {
       const migrationRequired = error.message?.includes('expiry_alert_months');
       const message = migrationRequired
@@ -2360,6 +2367,7 @@ async function loadInventoryTrash() {
 
 async function loadSales() {
   if (!activeSalesRange) return false;
+  if (!supabase || !(await getValidSession())) return false;
   const requestId = ++salesLoadRequestId;
   const salesRange = activeSalesRange;
   const salesCompany = companyKey;
@@ -2398,6 +2406,12 @@ async function loadSales() {
     const { data, error } = await salesQuery;
     if (requestId !== salesLoadRequestId) return false;
     if (error) {
+      if (error.status === 401) {
+        sessionStorage.removeItem('bs_authenticated');
+        await supabase.auth.signOut({ scope: 'local' });
+        showLogin();
+        return false;
+      }
       const schemaColumns = ['sold_by_name', 'sale_batch_id', 'batch_position'];
       const message = schemaColumns.some((column) => error.message?.includes(column))
         ? `Mise à jour SQL requise (supabase/upgrade-companies-sales.sql) : ${error.message}`

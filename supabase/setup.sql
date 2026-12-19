@@ -136,3 +136,5 @@ alter table public.profiles add column if not exists sous_compagnie_id uuid refe
 alter table public.inventory add column if not exists sous_compagnie_id uuid references public.sous_compagnies (id);
 
 alter table public.sales add column if not exists sous_compagnie_id uuid references public.sous_compagnies (id);
+
+grant insert (sous_compagnie_id), update (sous_compagnie_id) on public.inventory to authenticated;
