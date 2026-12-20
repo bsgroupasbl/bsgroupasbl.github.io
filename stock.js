@@ -110,20 +110,50 @@ const restockProductSuggestions = document.querySelector('#restock-product-sugge
 const saleQuantityInput = document.querySelector('#sale-quantity');
 const pendingSalesBanner = document.querySelector('#pending-sales-banner');
 const PENDING_SALES_STORAGE_KEY = 'bs_pending_sales';
+const PENDING_SALES_LIMIT = 50;
+const CREDIT_ZONES_STORAGE_KEY = 'bs_credit_zones';
+const CREDIT_ZONES_LIMIT = 200;
+const RESTOCK_HISTORY_STORAGE_KEY = 'bs_restock_history';
+const RESTOCK_HISTORY_LIMIT = 300;
 
-function getPendingSales() {
+function readLocalStorageArray(key) {
   try {
-    const raw = localStorage.getItem(PENDING_SALES_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
+    const parsed = JSON.parse(localStorage.getItem(key) || '[]');
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
+function writeLocalStorageArray(key, items, limit, messageElement, overflowMessage) {
+  const fallbackMessage = 'Stockage local plein : certaines données n’ont pas pu être enregistrées.';
+  if (items.length > limit) {
+    showMessage(messageElement, overflowMessage || fallbackMessage, true);
+    return false;
+  }
+  try {
+    localStorage.setItem(key, JSON.stringify(items));
+    return true;
+  } catch {
+    showMessage(messageElement, fallbackMessage, true);
+    return false;
+  }
+}
+
+function getPendingSales() {
+  return readLocalStorageArray(PENDING_SALES_STORAGE_KEY);
+}
+
 function savePendingSales(sales) {
-  localStorage.setItem(PENDING_SALES_STORAGE_KEY, JSON.stringify(sales));
+  const saved = writeLocalStorageArray(
+    PENDING_SALES_STORAGE_KEY,
+    sales,
+    PENDING_SALES_LIMIT,
+    saleMessage,
+    'Trop de ventes en attente. Synchronisez-les avant d’enregistrer une nouvelle vente.'
+  );
   updatePendingSalesBanner();
+  return saved;
 }
 
 function updatePendingSalesBanner() {
@@ -373,13 +403,12 @@ let editingProductId = null;
 let saleCart = [];
 let editingCartIndex = null;
 let creditCartIndex = null;
-const CREDIT_ZONES_STORAGE_KEY = 'bs_credit_zones';
 
 function loadCreditZones() {
   try {
-    const zones = JSON.parse(localStorage.getItem(CREDIT_ZONES_STORAGE_KEY) || 'null');
-    if (Array.isArray(zones)) return zones;
-    const legacy = JSON.parse(localStorage.getItem('bs_credit_sales') || '[]');
+    const zones = readLocalStorageArray(CREDIT_ZONES_STORAGE_KEY);
+    if (zones.length) return zones.slice(-CREDIT_ZONES_LIMIT);
+    const legacy = readLocalStorageArray('bs_credit_sales');
     return legacy.map((sale) => ({
       id: `zone-legacy-${sale.date}-${sale.time || ''}-${sale.article || ''}`,
       date: sale.date,
@@ -402,20 +431,30 @@ function loadCreditZones() {
       paid: 0,
       remaining: sale.total,
       currency: sale.currency
-    }));
+    })).slice(-CREDIT_ZONES_LIMIT);
   } catch {
     return [];
   }
 }
 
 function saveCreditZones() {
-  localStorage.setItem(CREDIT_ZONES_STORAGE_KEY, JSON.stringify(creditZones));
+  return writeLocalStorageArray(
+    CREDIT_ZONES_STORAGE_KEY,
+    creditZones,
+    CREDIT_ZONES_LIMIT,
+    creditSalesMessage,
+    'Trop de crédits enregistrés. Archivez les anciens avant d’en ajouter un nouveau.'
+  );
 }
 
 let creditZones = loadCreditZones();
 
 function archiveCreditZone(items) {
-  if (!items.some((item) => item.credit)) return;
+  if (!items.some((item) => item.credit)) return false;
+  if (creditZones.length >= CREDIT_ZONES_LIMIT) {
+    showMessage(creditSalesMessage, 'Trop de crédits enregistrés. Archivez les anciens avant d’en ajouter un nouveau.', true);
+    return false;
+  }
   const now = new Date();
   let totalDue = 0;
   let paid = 0;
@@ -451,7 +490,7 @@ function archiveCreditZone(items) {
     remaining,
     currency: items[0]?.currency || 'CDF'
   });
-  saveCreditZones();
+  return saveCreditZones();
 }
 let currentSales = [];
 let currentInvoices = [];
@@ -728,7 +767,7 @@ restockHistoryBackButton.addEventListener('click', () => {
 restockHistoryDate.addEventListener('change', () => {
   const dateValue = restockHistoryDate.value;
   if (!dateValue) return;
-  const history = JSON.parse(localStorage.getItem('bs_restock_history') || '[]');
+  const history = readLocalStorageArray(RESTOCK_HISTORY_STORAGE_KEY);
   const filtered = history.filter((item) => item.date === dateValue);
   restockHistoryRows.replaceChildren();
   if (filtered.length === 0) {
@@ -1162,6 +1201,29 @@ async function getBsTeamSousCompagnieIds() {
   return bsTeamSousCompagnieIds;
 }
 
+async function applyCompanyScope(query, companyValue) {
+  if (isAdminRole(profile?.role) && organisationKey === 'bs-team') {
+    const ids = await getBsTeamSousCompagnieIds();
+    if (ids.length) return query.in('sous_compagnie_id', ids);
+    return query.eq('company', '__aucune__');
+  }
+  if (organisationKey === 'bs-team' || !isAdminRole(profile?.role)) {
+    const scName = localStorage.getItem('bs_sous_compagnie');
+    if (scName) {
+      const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
+      if (sc?.id) {
+        if (organisationKey === 'bs-team') return query.eq('sous_compagnie_id', sc.id);
+        return query.or(`sous_compagnie_id.eq.${sc.id},sous_compagnie_id.is.null`);
+      }
+      if (organisationKey === 'bs-team') return query.eq('company', '__aucune__');
+      return query.eq('company', companyValue);
+    }
+    if (organisationKey === 'bs-team') return query.eq('company', '__aucune__');
+    return query.eq('company', companyValue);
+  }
+  return query;
+}
+
 productForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const existingProduct = editingProductId ? null : findMatchingProduct();
@@ -1343,7 +1405,11 @@ saleSubmitButton.addEventListener('click', async () => {
       items: saleItems,
       createdAt: new Date().toISOString()
     });
-    savePendingSales(pending);
+    if (!savePendingSales(pending)) {
+      saleAddButton.disabled = false;
+      saleSubmitButton.disabled = false;
+      return;
+    }
     archiveCreditZone(saleCart);
     clearSaleCart();
     resetSaleForm();
@@ -1364,7 +1430,12 @@ saleSubmitButton.addEventListener('click', async () => {
         items: saleItems,
         createdAt: new Date().toISOString()
       });
-      savePendingSales(pending);
+      if (!savePendingSales(pending)) {
+        saleAddButton.disabled = false;
+        saleSubmitButton.disabled = false;
+        renderSaleCart();
+        return;
+      }
       archiveCreditZone(saleCart);
       clearSaleCart();
       resetSaleForm();
@@ -2294,22 +2365,7 @@ async function loadProducts() {
     .select('id, name, sku, quantity, unit, unit_price, price_currency, threshold, batch, expiry, expiry_alert_months, sous_compagnie_id')
     .is('deleted_at', null)
     .order('name');
-  if (isAdminRole(profile?.role) && organisationKey === 'bs-team') {
-    const ids = await getBsTeamSousCompagnieIds();
-    if (ids.length) query = query.in('sous_compagnie_id', ids);
-    else query = query.eq('company', '__aucune__');
-  } else if (organisationKey === 'bs-team' || !isAdminRole(profile?.role)) {
-    const scName = localStorage.getItem('bs_sous_compagnie');
-    if (scName) {
-      const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
-      if (sc?.id) {
-        if (organisationKey === 'bs-team') query = query.eq('sous_compagnie_id', sc.id);
-        else query = query.or(`sous_compagnie_id.eq.${sc.id},sous_compagnie_id.is.null`);
-      } else if (organisationKey === 'bs-team') query = query.eq('company', '__aucune__');
-      else query = query.eq('company', companyKey);
-    } else if (organisationKey === 'bs-team') query = query.eq('company', '__aucune__');
-    else query = query.eq('company', companyKey);
-  }
+  query = await applyCompanyScope(query, companyKey);
   const { data, error } = await query;
   if (error) {
     if (error.status === 401) {
@@ -2397,22 +2453,8 @@ async function loadSales() {
       .order('sale_batch_id', { ascending: false })
       .order('batch_position', { ascending: true })
       .range(offset, offset + pageSize - 1);
-    if (isAdminRole(profile?.role) && organisationKey === 'bs-team') {
-      const ids = await getBsTeamSousCompagnieIds();
-      if (ids.length) salesQuery = salesQuery.in('sous_compagnie_id', ids);
-      else salesQuery = salesQuery.eq('company', '__aucune__');
-    } else if (organisationKey === 'bs-team' || !isAdminRole(profile?.role)) {
-      const scName = localStorage.getItem('bs_sous_compagnie');
-      if (scName) {
-        const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
-        if (sc?.id) {
-          if (organisationKey === 'bs-team') salesQuery = salesQuery.eq('sous_compagnie_id', sc.id);
-          else salesQuery = salesQuery.or(`sous_compagnie_id.eq.${sc.id},sous_compagnie_id.is.null`);
-        } else if (organisationKey === 'bs-team') salesQuery = salesQuery.eq('company', '__aucune__');
-        else salesQuery = salesQuery.eq('company', salesCompany);
-      } else if (organisationKey === 'bs-team') salesQuery = salesQuery.eq('company', '__aucune__');
-      else salesQuery = salesQuery.eq('company', salesCompany);
-    }
+    salesQuery = await applyCompanyScope(salesQuery, salesCompany);
+    if (requestId !== salesLoadRequestId) return false;
     const { data, error } = await salesQuery;
     if (requestId !== salesLoadRequestId) return false;
     if (error) {
@@ -3703,7 +3745,7 @@ function printRestockSelection() {
   });
   printContent += '</tbody></table>';
 
-  const history = JSON.parse(localStorage.getItem('bs_restock_history') || '[]');
+  const history = readLocalStorageArray(RESTOCK_HISTORY_STORAGE_KEY);
   selectedRows.forEach((checkbox) => {
     const row = checkbox.closest('tr');
     const qtyInput = row.querySelector('input[data-restock-qty]');
@@ -3717,7 +3759,13 @@ function printRestockSelection() {
       user: userName
     });
   });
-  localStorage.setItem('bs_restock_history', JSON.stringify(history));
+  writeLocalStorageArray(
+    RESTOCK_HISTORY_STORAGE_KEY,
+    history,
+    RESTOCK_HISTORY_LIMIT,
+    restockHistoryMessage,
+    'Historique de ravitaillement plein : nouveaux enregistrements impossibles.'
+  );
 
   restockPrintContent.innerHTML = printContent;
   restockPrintDialog.showModal();
@@ -3773,10 +3821,9 @@ async function loadFinance(financeRange = activeFinanceRange) {
   showMessage(financeMessage, 'Chargement des ventes…');
 
   for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await supabase
+    let financeQuery = supabase
       .from('sales')
       .select('id, company, item_name, quantity, unit_price, total_amount, currency, sold_at, sold_by_name, sale_batch_id, batch_position')
-      .eq('company', salesCompany)
       .is('voided_at', null)
       .is('invoice_archived_at', null)
       .gte('sold_at', salesRange.start)
@@ -3785,6 +3832,9 @@ async function loadFinance(financeRange = activeFinanceRange) {
       .order('sale_batch_id', { ascending: false })
       .order('batch_position', { ascending: true })
       .range(offset, offset + pageSize - 1);
+    financeQuery = await applyCompanyScope(financeQuery, salesCompany);
+    if (requestId !== financeLoadRequestId) return false;
+    const { data, error } = await financeQuery;
     if (requestId !== financeLoadRequestId) return false;
     if (error) {
       showMessage(financeMessage, salesManagementErrorMessage(error), true);
