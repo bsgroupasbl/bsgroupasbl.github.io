@@ -4369,30 +4369,122 @@ function salesManagementErrorMessage(error) {
     if (formView) formView.hidden = true;
     if (!subcompaniesList) return;
     subcompaniesList.replaceChildren();
-    const { data } = await window.supabase.from('companies').select('company_key, nom, compagnie_mere, categorie, actif, sous_compagnie_id').eq('compagnie_mere', mother).eq('actif', true).order('nom');
-    (data || []).forEach((companyRow) => {
+    const { data } = await window.supabase.from('companies').select('company_key, nom, compagnie_mere, categorie, actif, sous_compagnie_id').eq('compagnie_mere', mother).order('nom');
+    for (const companyRow of data || []) {
       const row = document.createElement('div');
       row.className = 'subcompany-row';
       row.tabIndex = 0;
       row.setAttribute('role', 'button');
       const name = document.createElement('strong');
       name.textContent = companyRow.nom;
-      row.append(name);
+      const actions = document.createElement('div');
+      actions.className = 'subcompany-actions';
+      const makeButton = (action, label) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'quiet-button';
+        button.dataset.action = action;
+        button.dataset.companyKey = companyRow.company_key;
+        button.dataset.sousCompagnieId = companyRow.sous_compagnie_id || '';
+        button.textContent = label;
+        return button;
+      };
+      const active = companyRow.actif !== false;
+      const statusButton = makeButton('status', active ? 'Désactiver' : 'Activer');
+      statusButton.dataset.active = String(active);
+      const editButton = makeButton('edit', 'Modifier');
+      const deleteButton = makeButton('delete', 'Supprimer');
+      actions.append(statusButton, editButton, deleteButton);
+      row.append(name, actions);
+
       const openRow = () => openCompanyUsers({
         id: companyRow.sous_compagnie_id || companyRow.company_key,
         nom: companyRow.nom,
         company_key: companyRow.company_key,
         sous_compagnie_id: companyRow.sous_compagnie_id || null
       });
+      actions.addEventListener('click', (event) => event.stopPropagation());
+      actions.addEventListener('keydown', (event) => event.stopPropagation());
       row.addEventListener('click', openRow);
       row.addEventListener('keydown', (event) => {
+        if (event.target !== row) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           openRow();
         }
       });
+
+      statusButton.addEventListener('click', async (event) => {
+        event.stopPropagation();
+        const nextActive = statusButton.dataset.active !== 'true';
+        statusButton.disabled = true;
+        const { data: updated, error } = await window.supabase
+          .from('companies')
+          .update({ actif: nextActive })
+          .eq('company_key', companyRow.company_key)
+          .select('company_key');
+        statusButton.disabled = false;
+        if (error) {
+          window.alert(`Impossible de ${nextActive ? 'activer' : 'désactiver'} « ${companyRow.nom} » : ${error.message}`);
+          return;
+        }
+        if (!updated?.length) {
+          window.alert(`Statut de « ${companyRow.nom} » non mis à jour.`);
+          return;
+        }
+        await loadCompanyDirectory(true);
+        await loadSubcompanies(currentMother);
+        loadCounts();
+      });
+
+      editButton.addEventListener('click', async (event) => {
+        event.stopPropagation();
+        const { data: company } = await window.supabase.from('companies').select('company_key, nom, compagnie_mere, categorie, sous_compagnie_id').eq('company_key', companyRow.company_key).maybeSingle();
+        if (!company) return;
+        let location = null;
+        if (company.sous_compagnie_id) {
+          const { data: sousCompagnie } = await window.supabase.from('sous_compagnies').select('*').eq('id', company.sous_compagnie_id).maybeSingle();
+          location = sousCompagnie;
+        }
+        const values = { ...company, ...(location || {}) };
+        editingId = company.company_key;
+        editingSousCompagnieId = company.sous_compagnie_id || null;
+        if (motherSelect) motherSelect.value = values.compagnie_mere || 'BS GROUP';
+        if (form) {
+          form.nom.value = values.nom || '';
+          form.pays.value = values.pays || '';
+          form.province.value = values.province || '';
+          form.ville.value = values.ville || '';
+          form.commune.value = values.commune || '';
+          form.quartier.value = values.quartier || '';
+          form.avenue.value = values.avenue || '';
+          form.categorie.value = values.categorie || 'Éducation';
+          form.sous_categorie.value = values.sous_categorie || '';
+        }
+        if (formTitle) formTitle.textContent = 'Modifier la sous-compagnie';
+        if (formView) formView.hidden = false;
+      });
+
+      deleteButton.addEventListener('click', async (event) => {
+        event.stopPropagation();
+        if (!window.confirm(`Supprimer définitivement « ${companyRow.nom} » ?`)) return;
+        deleteButton.disabled = true;
+        let { error } = await window.supabase.from('companies').delete().eq('company_key', companyRow.company_key);
+        if (!error && companyRow.sous_compagnie_id) {
+          ({ error } = await window.supabase.from('sous_compagnies').delete().eq('id', companyRow.sous_compagnie_id));
+        }
+        deleteButton.disabled = false;
+        if (error) {
+          window.alert(`Impossible de supprimer « ${companyRow.nom} » : ${error.message}`);
+          return;
+        }
+        await loadCompanyDirectory(true);
+        await loadSubcompanies(currentMother);
+        loadCounts();
+      });
+
       subcompaniesList.append(row);
-    });
+    }
   }
 
 

@@ -163,15 +163,23 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .config-tab.active:hover { filter: brightness(1.08); }
 .config-view { display: grid; gap: 18px; }
 .company-cards { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.company-card { align-items: flex-start; background: var(--white); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 14px rgba(23, 49, 58, 0.08); cursor: pointer; display: flex; flex-direction: column; gap: 8px; min-height: 120px; padding: 20px; text-align: left; transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
+.company-card { align-items: center; background: var(--white); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 14px rgba(23, 49, 58, 0.08); cursor: pointer; display: flex; flex-direction: column; gap: 8px; justify-content: center; min-height: 120px; padding: 20px; text-align: center; transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
 .company-card:hover { border-color: var(--coral); box-shadow: 0 8px 20px rgba(23, 49, 58, 0.12); transform: translateY(-1px); }
 .company-card.active { border: 2px solid var(--coral); box-shadow: 0 8px 22px rgba(226, 111, 75, 0.18); }
 .company-card-name { color: var(--ink); font-family: var(--serif); font-size: 1.2rem; font-weight: normal; }
 .company-card-count { color: var(--muted); font-size: 0.82rem; }
-.subcompany-row { align-items: center; background: var(--white); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 3px 12px rgba(23, 49, 58, 0.07); cursor: pointer; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin-bottom: 10px; padding: 14px 16px; }
+.subcompany-row { align-items: center; background: var(--white); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 3px 12px rgba(23, 49, 58, 0.07); cursor: pointer; display: flex; justify-content: center; margin-bottom: 10px; min-height: 58px; padding: 14px 16px; position: relative; text-align: center; width: 100%; }
 .subcompany-row:hover { border-color: var(--coral); box-shadow: 0 6px 16px rgba(23, 49, 58, 0.1); }
 .subcompany-row:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
-.subcompany-row strong { font-size: 0.92rem; }
+.subcompany-row strong { box-sizing: border-box; flex: 1 1 auto; font-size: 0.92rem; max-width: 100%; overflow: hidden; padding: 0 260px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.subcompany-actions { align-items: center; display: flex; gap: 6px; justify-content: flex-end; opacity: 0; pointer-events: none; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); transition: opacity 160ms ease; }
+.subcompany-row:hover .subcompany-actions, .subcompany-row:focus-within .subcompany-actions { opacity: 1; pointer-events: auto; }
+.subcompany-actions button { font-size: 0.74rem; min-height: 34px; padding: 5px 8px; white-space: nowrap; }
+@media (hover: none) {
+  .subcompany-actions { opacity: 1; pointer-events: auto; position: static; transform: none; }
+  .subcompany-row { flex-wrap: wrap; }
+  .subcompany-row strong { padding: 0; }
+}
 #company-detail-view .stock-list-heading, #company-users-view .stock-list-heading { align-items: center; gap: 14px; }
 #company-detail-view .stock-list-heading h3, #company-users-view .stock-list-heading h3 { flex: 1 1 auto; margin: 0; }
 #add-subcompany-button { margin-left: auto; margin-top: 0; }
@@ -310,7 +318,9 @@ td:first-child { font-weight: bold; }
   .config-tab { width: 100%; }
   .company-cards { grid-template-columns: 1fr; }
   .company-card { min-height: 0; }
-  .subcompany-row { align-items: stretch; gap: 12px; }
+  .subcompany-row { align-items: center; flex-wrap: wrap; gap: 12px; }
+  .subcompany-row strong { flex-basis: 100%; padding: 0; }
+  .subcompany-actions { justify-content: center; margin-left: auto; margin-right: auto; opacity: 1; pointer-events: auto; position: static; transform: none; }
   #company-detail-view .stock-list-heading, #company-users-view .stock-list-heading { align-items: stretch; flex-direction: column; }
   #add-subcompany-button { margin-left: 0; width: 100%; }
   .app-header { align-items: flex-start; gap: 12px; min-height: 72px; padding: 16px 0; }

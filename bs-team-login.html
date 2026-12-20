@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BS TEAM · Connexion</title>
   <link rel="stylesheet" href="stock.css">
+  <link rel="stylesheet" href="loading.css?v=loading-1">
   <script defer src="auth-wave.js?v=4"></script>
 </head>
 <body>
@@ -52,6 +53,7 @@
   <script type="module">
     import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
     import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
+    import { withLoading } from './loading.js?v=loading-1';
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const org = new URLSearchParams(window.location.search).get('org') || 'bs-team';
     const form = document.querySelector('#login-form');
@@ -71,39 +73,47 @@
       e.preventDefault();
       btn.disabled = true;
       msg.textContent = 'Connexion en cours…';
-      const fd = new FormData(form);
-      const fullName = String(fd.get('full_name')).trim().replace(/\s+/g, ' ');
-      const parts = fullName.split(' ');
-      const firstName = parts[0] || '';
-      const lastName = parts.slice(1).join(' ');
-      const sousCompagnie = String(fd.get('sous_compagnie') || '').trim();
-      if (!sousCompagnie) {
-        msg.textContent = 'Entrez le nom de la boutique.';
+      try {
+        await withLoading('Connexion en cours…', async () => {
+          const fd = new FormData(form);
+          const fullName = String(fd.get('full_name')).trim().replace(/\s+/g, ' ');
+          const parts = fullName.split(' ');
+          const firstName = parts[0] || '';
+          const lastName = parts.slice(1).join(' ');
+          const sousCompagnie = String(fd.get('sous_compagnie') || '').trim();
+          if (!sousCompagnie) {
+            msg.textContent = 'Entrez le nom de la boutique.';
+            return;
+          }
+          const res = await fetch(`${SUPABASE_URL}/functions/v1/login-by-name`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY },
+            body: JSON.stringify({
+              first_name: firstName,
+              last_name: lastName,
+              sous_compagnie: sousCompagnie,
+              password: String(fd.get('password'))
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.session) {
+            msg.textContent = data.error || 'Nom, Mot de passe ou Emplacement incorrect';
+            return;
+          }
+          const { error: sessionError } = await supabase.auth.setSession(data.session);
+          if (sessionError) {
+            msg.textContent = sessionError.message || 'Connexion impossible.';
+            return;
+          }
+          sessionStorage.setItem('bs_authenticated', '1');
+          localStorage.setItem('bs_organisation', org);
+          localStorage.removeItem('bs_company');
+          localStorage.setItem('bs_sous_compagnie', sousCompagnie);
+          window.location.href = 'stock.html?org=' + encodeURIComponent(org);
+        });
+      } finally {
         btn.disabled = false;
-        return;
       }
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/login-by-name`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY },
-        body: JSON.stringify({
-          first_name: firstName,
-          last_name: lastName,
-          sous_compagnie: sousCompagnie,
-          password: String(fd.get('password'))
-        })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.session) {
-        msg.textContent = data.error || 'Nom, Mot de passe ou Emplacement incorrect';
-        btn.disabled = false;
-        return;
-      }
-      await supabase.auth.setSession(data.session);
-      sessionStorage.setItem('bs_authenticated', '1');
-      localStorage.setItem('bs_organisation', org);
-      localStorage.removeItem('bs_company');
-      localStorage.setItem('bs_sous_compagnie', sousCompagnie);
-      window.location.href = 'stock.html?org=' + encodeURIComponent(org);
     });
   </script>
 </body>
