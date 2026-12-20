@@ -28,6 +28,9 @@ AGENDA, CALENDRIER, ROLL UP ET TOUT SUPPORT`,
     pharma: false
   }
 };
+const COMPANY_COLUMNS = 'company_key, nom, compagnie_mere, actif, invoice_description, pharma, sous_compagnie_id';
+const COMPANY_DIRECTORY_LIMIT = 50;
+const COMPANY_SEARCH_LIMIT = 50;
 const publicSiteUrl = 'https://bsgroupasbl.github.io/';
 const searchParams = new URLSearchParams(window.location.search);
 const hashParams = new URLSearchParams(window.location.hash.slice(1));
@@ -1047,7 +1050,13 @@ managedUsersRows.addEventListener('click', async (event) => {
     userEditForm.querySelector('[name="first_name"]').value = user.first_name;
     userEditForm.querySelector('[name="last_name"]').value = user.last_name;
     editUserRole.value = user.role;
-    editUserCompany.value = companies[user.company] ? user.company : (companies.print ? 'print' : '');
+    await hydrateCompanies([user.company]);
+    populateCompanySelect(editUserCompany, {
+      blankLabel: 'Sélectionnez l’emplacement',
+      selected: user.company || '',
+      filter: companyDirectoryFilter
+    });
+    editUserCompany.value = companies[user.company] ? user.company : '';
     setPermissionValues(userEditForm, user.permissions || {}, user.role);
     syncManagedUserLocationField();
     managedUsersListPanel.hidden = true;
@@ -1891,15 +1900,19 @@ async function showInventory(userId) {
   if (organisationKey === 'bs-team') companyKey = 'team';
   else if (!isAdminRole(profile.role)) companyKey = profile.company;
   if (companyKey && !companies[companyKey]) {
-    companies[companyKey] = {
-      name: companyKey,
-      invoiceDescription: 'VENTE DE PRODUITS ET SERVICES',
-      pharma: false
-    };
-    populateCompanySelect(companySelect, {
-      selected: companyKey,
-      filter: (key, value) => organisationKey !== 'bs-group' || String(value.compagnieMere || 'BS GROUP') !== 'BS TEAM'
-    });
+    await hydrateCompanies([companyKey]);
+    if (!companies[companyKey]) {
+      companies[companyKey] = {
+        name: companyKey,
+        invoiceDescription: 'VENTE DE PRODUITS ET SERVICES',
+        pharma: false
+      };
+      populateCompanySelect(companySelect, { selected: companyKey, filter: companyDirectoryFilter });
+      setupCompanySearch(companySelect, () => ({
+        selected: companySelect.value,
+        filter: companyDirectoryFilter
+      }));
+    }
   }
   if (organisationKey === 'bs-team' && !companySelect.querySelector('option[value="team"]')) {
     const teamOption = document.createElement('option');
@@ -2227,16 +2240,54 @@ function can(permission) {
   return Boolean(defaultRolePermissions[profile.role]?.has(permission));
 }
 
+function cacheCompanyRecords(records) {
+  const reserved = new Set(['print', 'cafe', 'pharma', 'tech', 'team']);
+  for (const record of records || []) {
+    const key = String(record.company_key || companyKeyFromName(record.nom));
+    if (!key || reserved.has(key)) continue;
+    companies[key] = {
+      name: String(record.nom || key),
+      invoiceDescription: String(record.invoice_description || 'VENTE DE PRODUITS ET SERVICES'),
+      pharma: Boolean(record.pharma),
+      compagnieMere: String(record.compagnie_mere || 'BS GROUP'),
+      sousCompagnieId: record.sous_compagnie_id || null,
+      actif: record.actif !== false
+    };
+  }
+}
+
+async function hydrateCompanies(keys) {
+  if (!supabase) return;
+  const reserved = new Set(['print', 'cafe', 'pharma', 'tech', 'team']);
+  const unique = [...new Set((keys || []).filter(Boolean))].filter((key) => !reserved.has(key));
+  if (!unique.length) return;
+  const { data } = await supabase.from('companies').select(COMPANY_COLUMNS).in('company_key', unique);
+  cacheCompanyRecords(data);
+}
+
+function companySelectAllows(key, value, options) {
+  if (!options.all && key === 'team' && organisationKey !== 'bs-team') return false;
+  if (value.actif === false && key !== options.selected) return false;
+  if (typeof options.filter === 'function') return options.filter(key, value);
+  return true;
+}
+
+function companyDirectoryFilter(key, value) {
+  return organisationKey !== 'bs-group' || String(value.compagnieMere || 'BS GROUP') !== 'BS TEAM';
+}
+
 function populateCompanySelect(select, options = {}) {
   if (!select) return;
-  const records = Object.entries(companies)
-    .filter(([key, value]) => {
-      if (!options.all && key === 'team' && organisationKey !== 'bs-team') return false;
-      if (typeof options.filter === 'function') return options.filter(key, value);
-      return true;
-    })
-    .sort((a, b) => a[1].name.localeCompare(b[1].name, 'fr'));
   const selected = options.selected ?? select.value;
+  const sortRecords = (records) => records.sort((a, b) => a[1].name.localeCompare(b[1].name, 'fr'));
+  const records = sortRecords(Object.entries(companies)
+    .filter(([key, value]) => companySelectAllows(key, value, { ...options, selected })));
+  if (selected && companies[selected]
+      && !records.some(([key]) => key === selected)
+      && companySelectAllows(selected, companies[selected], { ...options, selected })) {
+    records.push([selected, companies[selected]]);
+    sortRecords(records);
+  }
   select.replaceChildren();
   if (options.blankLabel) {
     const blank = document.createElement('option');
@@ -2252,50 +2303,85 @@ function populateCompanySelect(select, options = {}) {
     select.append(option);
   }
   if (hasSelected) select.value = selected;
-  else if (!options.blankLabel && records.length) select.value = records[0][0];
+  else if (options.blankLabel) select.value = '';
+  else if (records.length) select.value = records[0][0];
+}
+
+function setupCompanySearch(select, getOptions) {
+  if (!select || select.dataset.companySearchReady) return;
+  select.dataset.companySearchReady = '1';
+  const input = document.createElement('input');
+  input.type = 'search';
+  input.className = 'company-search-input';
+  input.placeholder = 'Rechercher une entreprise';
+  input.setAttribute('aria-label', 'Rechercher une entreprise');
+  select.parentNode?.insertBefore(input, select);
+  let timer;
+  let requestId = 0;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    const currentRequest = ++requestId;
+    timer = setTimeout(async () => {
+      const term = input.value.trim();
+      if (!term) {
+        populateCompanySelect(select, { ...getOptions(), selected: select.value });
+        return;
+      }
+      if (!supabase) return;
+      let query = supabase
+        .from('companies')
+        .select(COMPANY_COLUMNS)
+        .eq('actif', true)
+        .ilike('nom', `%${term}%`)
+        .order('nom')
+        .limit(COMPANY_SEARCH_LIMIT);
+      if (organisationKey !== 'all') query = query.eq('compagnie_mere', organisationName);
+      const { data, error } = await query;
+      if (currentRequest !== requestId || error) return;
+      cacheCompanyRecords(data);
+      populateCompanySelect(select, { ...getOptions(), selected: select.value });
+    }, 250);
+  });
 }
 
 function applyCompanyRecords(records) {
-  for (const record of records || []) {
-    const key = String(record.company_key || companyKeyFromName(record.nom));
-    const name = String(record.nom || key);
-    if (!key || ['print', 'cafe', 'pharma', 'tech', 'team'].includes(key)) continue;
-    companies[key] = {
-      name,
-      invoiceDescription: String(record.invoice_description || 'VENTE DE PRODUITS ET SERVICES'),
-      pharma: Boolean(record.pharma),
-      compagnieMere: String(record.compagnie_mere || 'BS GROUP'),
-      sousCompagnieId: record.sous_compagnie_id || null
-    };
-  }
+  cacheCompanyRecords(records);
   const preferredCompany = requestedCompany && companies[requestedCompany]
     ? requestedCompany
-    : storedCompany && companies[storedCompany] ? storedCompany : null;
-  if (preferredCompany && (isAdminRole(profile?.role) || !profile)) companyKey = preferredCompany;
-  populateCompanySelect(loginCompanySelect, { blankLabel: 'Sélectionnez l’emplacement', selected: requestedCompany || '' });
-  populateCompanySelect(companySelect, {
-    selected: companyKey,
-    filter: (key, value) => organisationKey !== 'bs-group' || String(value.compagnieMere || 'BS GROUP') !== 'BS TEAM'
-  });
-  populateCompanySelect(document.querySelector('#invite-company'), {
-    selected: '',
-    filter: (key, value) => organisationKey !== 'bs-group' || String(value.compagnieMere || 'BS GROUP') !== 'BS TEAM'
-  });
-  populateCompanySelect(editUserCompany, {
-    selected: '',
-    filter: (key, value) => organisationKey !== 'bs-group' || String(value.compagnieMere || 'BS GROUP') !== 'BS TEAM'
-  });
+    : profile ? companyKey : storedCompany && companies[storedCompany] ? storedCompany : null;
+  if (preferredCompany && companies[preferredCompany] && (isAdminRole(profile?.role) || !profile)) companyKey = preferredCompany;
+  const loginOptions = {
+    blankLabel: 'Sélectionnez l’emplacement',
+    selected: requestedCompany || (profile ? '' : storedCompany) || ''
+  };
+  populateCompanySelect(loginCompanySelect, loginOptions);
+  setupCompanySearch(loginCompanySelect, () => ({ ...loginOptions, selected: loginCompanySelect.value }));
+  const companyFilter = companyDirectoryFilter;
+  const switcherOptions = { selected: companyKey, filter: companyFilter };
+  populateCompanySelect(companySelect, switcherOptions);
+  setupCompanySearch(companySelect, () => ({ ...switcherOptions, selected: companySelect.value }));
+  const inviteSelect = document.querySelector('#invite-company');
+  const inviteOptions = { blankLabel: 'Sélectionnez l’emplacement', selected: '', filter: companyFilter };
+  populateCompanySelect(inviteSelect, inviteOptions);
+  setupCompanySearch(inviteSelect, () => ({ ...inviteOptions, selected: inviteSelect.value }));
+  const editOptions = { blankLabel: 'Sélectionnez l’emplacement', selected: '', filter: companyFilter };
+  populateCompanySelect(editUserCompany, editOptions);
+  setupCompanySearch(editUserCompany, () => ({ ...editOptions, selected: editUserCompany.value }));
   if (companies[companyKey]) syncCompanyDisplay();
 }
 
 async function loadCompanyDirectory(force = false) {
   if (!supabase || (!force && companyDirectoryLoaded)) return;
-  const { data, error } = await supabase
+  let query = supabase
     .from('companies')
-    .select('company_key, nom, compagnie_mere, actif, invoice_description, pharma, sous_compagnie_id')
+    .select(COMPANY_COLUMNS)
     .eq('actif', true)
-    .order('nom');
+    .order('nom')
+    .limit(COMPANY_DIRECTORY_LIMIT);
+  if (organisationKey !== 'all') query = query.eq('compagnie_mere', organisationName);
+  const { data, error } = await query;
   if (error) return;
+  await hydrateCompanies([requestedCompany, storedCompany, companyKey]);
   companyDirectoryLoaded = true;
   applyCompanyRecords(data);
 }
@@ -2771,6 +2857,7 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
     return;
   }
 
+  await hydrateCompanies([sales[0].company]);
   const invoiceCompany = companies[sales[0].company];
   if (!invoiceCompany || sales.some((sale) => sale.company !== sales[0].company)) {
     showMessage(messageTarget, 'Les lignes de cette facture ne correspondent pas à une seule entreprise.', true);
@@ -4373,6 +4460,9 @@ function salesManagementErrorMessage(error) {
   const companyInviteDialog = document.querySelector('#company-invite-dialog');
   const companyInviteTitle = document.querySelector('#company-invite-title');
   const subcompaniesList = document.querySelector('#subcompanies-list');
+  const subcompanySearchInput = document.querySelector('#subcompany-search');
+  const subcompaniesEmpty = document.querySelector('#subcompanies-empty');
+  const loadMoreSubcompaniesButton = document.querySelector('#load-more-subcompanies');
   const addBtn = document.querySelector('#add-subcompany-button');
   const formView = document.querySelector('#subcompany-form-view');
   const form = document.querySelector('#subcompany-form');
@@ -4385,11 +4475,16 @@ function salesManagementErrorMessage(error) {
       option.hidden = option.value !== organisationName;
     });
   }
+  const SUBCOMPANY_PAGE_SIZE = 50;
   let currentMother = null;
   let currentSubcompany = null;
   let currentCompanyKey = '';
   let editingId = null;
   let editingSousCompagnieId = null;
+  let subcompanyOffset = 0;
+  let subcompanyTotal = 0;
+  let subcompanySearchTimer;
+  let subcompanyRequestId = 0;
 
   function showTab(name) {
     if (name === 'users') {
@@ -4420,17 +4515,57 @@ function salesManagementErrorMessage(error) {
     }
   }
 
-  async function loadSubcompanies(mother) {
-    currentMother = mother;
-    currentSubcompany = null;
-    if (detailTitle) detailTitle.textContent = mother;
-    if (detailView) detailView.hidden = false;
-    if (companyUsersView) companyUsersView.hidden = true;
-    if (formView) formView.hidden = true;
+  loadMoreSubcompaniesButton?.addEventListener('click', () => {
+    if (currentMother) loadSubcompanies(currentMother, { append: true });
+  });
+  subcompanySearchInput?.addEventListener('input', () => {
+    clearTimeout(subcompanySearchTimer);
+    subcompanySearchTimer = setTimeout(() => {
+      if (currentMother) loadSubcompanies(currentMother);
+    }, 250);
+  });
+
+  async function loadSubcompanies(mother, options = {}) {
+    const requestId = ++subcompanyRequestId;
+    const appendRows = Boolean(options.append) && mother === currentMother;
+    if (!appendRows) {
+      currentMother = mother;
+      currentSubcompany = null;
+      subcompanyOffset = 0;
+      subcompanyTotal = 0;
+      if (detailTitle) detailTitle.textContent = mother;
+      if (detailView) detailView.hidden = false;
+      if (companyUsersView) companyUsersView.hidden = true;
+      if (formView) formView.hidden = true;
+      if (subcompaniesList) subcompaniesList.replaceChildren();
+      if (subcompaniesEmpty) {
+        subcompaniesEmpty.textContent = 'Aucune entreprise trouvée.';
+        subcompaniesEmpty.hidden = true;
+      }
+      if (loadMoreSubcompaniesButton) loadMoreSubcompaniesButton.hidden = true;
+    }
     if (!subcompaniesList) return;
-    subcompaniesList.replaceChildren();
-    const { data } = await window.supabase.from('companies').select('company_key, nom, compagnie_mere, categorie, actif, sous_compagnie_id').eq('compagnie_mere', mother).order('nom');
-    for (const companyRow of data || []) {
+    if (loadMoreSubcompaniesButton) loadMoreSubcompaniesButton.disabled = true;
+    const term = (subcompanySearchInput?.value || '').trim();
+    let query = window.supabase
+      .from('companies')
+      .select('company_key, nom, compagnie_mere, categorie, actif, sous_compagnie_id', { count: 'exact' })
+      .eq('compagnie_mere', mother)
+      .order('nom')
+      .range(subcompanyOffset, subcompanyOffset + SUBCOMPANY_PAGE_SIZE - 1);
+    if (term) query = query.ilike('nom', `%${term}%`);
+    const { data, error, count } = await query;
+    if (requestId !== subcompanyRequestId) return;
+    if (loadMoreSubcompaniesButton) loadMoreSubcompaniesButton.disabled = false;
+    if (error) {
+      if (subcompaniesEmpty) {
+        subcompaniesEmpty.textContent = error.message || 'Impossible de charger les entreprises.';
+        subcompaniesEmpty.hidden = false;
+      }
+      return;
+    }
+    const rows = data || [];
+    for (const companyRow of rows) {
       const row = document.createElement('div');
       row.className = 'subcompany-row';
       row.tabIndex = 0;
@@ -4538,6 +4673,7 @@ function salesManagementErrorMessage(error) {
           window.alert(`Impossible de supprimer « ${companyRow.nom} » : ${error.message}`);
           return;
         }
+        delete companies[companyRow.company_key];
         await loadCompanyDirectory(true);
         await loadSubcompanies(currentMother);
         loadCounts();
@@ -4545,6 +4681,10 @@ function salesManagementErrorMessage(error) {
 
       subcompaniesList.append(row);
     }
+    subcompanyOffset += rows.length;
+    subcompanyTotal = count ?? subcompanyOffset;
+    if (subcompaniesEmpty) subcompaniesEmpty.hidden = subcompanyOffset > 0;
+    if (loadMoreSubcompaniesButton) loadMoreSubcompaniesButton.hidden = subcompanyOffset >= subcompanyTotal;
   }
 
 
@@ -4706,7 +4846,13 @@ function salesManagementErrorMessage(error) {
     userEditForm.querySelector('[name="first_name"]').value = user.first_name;
     userEditForm.querySelector('[name="last_name"]').value = user.last_name;
     editUserRole.value = user.role;
-    editUserCompany.value = companies[user.company] ? user.company : (companies.print ? 'print' : '');
+    await hydrateCompanies([user.company]);
+    populateCompanySelect(editUserCompany, {
+      blankLabel: 'Sélectionnez l’emplacement',
+      selected: user.company || '',
+      filter: companyDirectoryFilter
+    });
+    editUserCompany.value = companies[user.company] ? user.company : '';
     setPermissionValues(userEditForm, user.permissions || {}, user.role);
     syncManagedUserLocationField();
     if (companyUsersView) companyUsersView.hidden = true;
@@ -4718,7 +4864,10 @@ function salesManagementErrorMessage(error) {
   });
 
   companyCards.forEach((card) => {
-    card.addEventListener('click', () => loadSubcompanies(card.dataset.company));
+    card.addEventListener('click', () => {
+      if (subcompanySearchInput) subcompanySearchInput.value = '';
+      loadSubcompanies(card.dataset.company);
+    });
   });
 
   addBtn?.addEventListener('click', () => {
@@ -4765,6 +4914,7 @@ function salesManagementErrorMessage(error) {
     }
     if (!error) await loadCompanyDirectory(true);
     if (formView) formView.hidden = true;
+    if (!error && subcompanySearchInput) subcompanySearchInput.value = '';
     loadSubcompanies(currentMother);
     loadCounts();
   });

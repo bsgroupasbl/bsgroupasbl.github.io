@@ -193,6 +193,12 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .invite-form-grid label { color: var(--muted); display: grid; font-size: 0.78rem; gap: 6px; }
 .invite-form-grid select { background: var(--white); border: 1px solid var(--line); border-radius: 0; color: var(--ink); min-height: 42px; padding: 9px 11px; width: 100%; }
 .invite-form-grid select:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+.company-search-input { background: var(--white); border: 1px solid var(--line); color: var(--ink); min-height: 40px; padding: 8px 10px; width: 100%; }
+.company-search-input::placeholder { color: var(--muted); }
+.company-search-input:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+.login-panel .company-search-input + select, .invite-form-grid .company-search-input + select, .company-switcher .company-search-input + select { margin-top: 6px; }
+#load-more-subcompanies { display: block; margin: 4px auto 0; }
+#load-more-subcompanies[hidden] { display: none; }
 #invite-submit-button:disabled { cursor: wait; opacity: 0.6; }
 .managed-users { border-bottom: 1px solid var(--line); margin-bottom: 24px; padding-bottom: 24px; }
 .managed-users-controls { align-items: end; display: grid; gap: 12px; grid-template-columns: minmax(220px, 1fr) auto; }
