@@ -97,6 +97,19 @@ const productMatchMessage = document.querySelector('#product-match-message');
 const saleForm = document.querySelector('#sale-form');
 const salesPanel = document.querySelector('#sales-panel');
 const salesZonesList = document.querySelector('#sales-zones-list');
+const dashboardContext = document.querySelector('#dashboard-context');
+const dashboardProductsCount = document.querySelector('#dashboard-products-count');
+const dashboardStockMeta = document.querySelector('#dashboard-stock-meta');
+const dashboardAlertsCount = document.querySelector('#dashboard-alerts-count');
+const dashboardAlertsMeta = document.querySelector('#dashboard-alerts-meta');
+const dashboardSalesCount = document.querySelector('#dashboard-sales-count');
+const dashboardSalesTotal = document.querySelector('#dashboard-sales-total');
+const dashboardFinanceCount = document.querySelector('#dashboard-finance-count');
+const dashboardFinanceTotal = document.querySelector('#dashboard-finance-total');
+const dashboardInvoicesCount = document.querySelector('#dashboard-invoices-count');
+const dashboardInvoicesMeta = document.querySelector('#dashboard-invoices-meta');
+const dashboardCreditCount = document.querySelector('#dashboard-credit-count');
+const dashboardCreditTotal = document.querySelector('#dashboard-credit-total');
 const saleZonePreview = document.createElement('div');
 saleZonePreview.className = 'sale-zone-preview';
 saleZonePreview.hidden = true;
@@ -273,7 +286,8 @@ const financeEndInput = document.querySelector('#finance-date-end');
 const financeStartPicker = document.querySelector('#finance-date-start-picker');
 const financeEndPicker = document.querySelector('#finance-date-end-picker');
 const financeRangeForm = document.querySelector('#finance-range-form');
-const financeFilterButton = document.querySelector('#finance-filter-button');
+const financeDateToggleButton = document.querySelector('#finance-date-toggle-button');
+const financeApplyFilterButton = document.querySelector('#finance-apply-filter-button');
 const financePeriodLabel = document.querySelector('#finance-period-label');
 const financePeriodTotal = document.querySelector('#finance-period-total');
 const financeOptionsButton = document.querySelector('#finance-options-button');
@@ -284,7 +298,7 @@ const financeResetButton = document.querySelector('#finance-reset-button');
 const financeFilterResult = document.querySelector('#finance-filter-result');
 const financeFilterRows = document.querySelector('#finance-filter-rows');
 const financeFilterTotal = document.querySelector('#finance-filter-total');
-const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, financeDialog];
+const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, financeDialog, creditSalesDialog, creditZonePrintDialog];
 const inviteUserForm = document.querySelector('#invite-user-form');
 const inviteUserPanel = document.querySelector('#user-admin-panel');
 const inviteMessage = document.querySelector('#invite-message');
@@ -653,7 +667,7 @@ openFinanceButton.addEventListener('click', () => {
   financeFilterResult.textContent = '';
   financeFilterTotal.textContent = '';
   financeRangeForm.hidden = true;
-  financeFilterButton.setAttribute('aria-expanded', 'false');
+  financeDateToggleButton?.setAttribute('aria-expanded', 'false');
   financeStartInput.value = todayCalendarDate;
   financeEndInput.value = todayCalendarDate;
   financeStartPicker.value = todayValue;
@@ -663,10 +677,10 @@ openFinanceButton.addEventListener('click', () => {
   financeDialog.showModal();
 });
 
-financeFilterButton.addEventListener('click', () => {
+financeDateToggleButton?.addEventListener('click', () => {
   const isOpening = financeRangeForm.hidden;
   financeRangeForm.hidden = !isOpening;
-  financeFilterButton.setAttribute('aria-expanded', String(isOpening));
+  financeDateToggleButton.setAttribute('aria-expanded', String(isOpening));
   if (isOpening) financeStartInput.focus();
 });
 
@@ -676,7 +690,7 @@ async function applyFinanceRange() {
   activeFinanceRange = range;
   if (await loadFinance(range)) {
     financeRangeForm.hidden = true;
-    financeFilterButton.setAttribute('aria-expanded', 'false');
+    financeDateToggleButton?.setAttribute('aria-expanded', 'false');
     return true;
   }
   return false;
@@ -730,7 +744,7 @@ financeResetButton.addEventListener('click', () => {
   financeFilterTotal.textContent = '';
 });
 
-financeFilterButton.addEventListener('click', () => {
+financeApplyFilterButton?.addEventListener('click', () => {
   const seller = financeSellerInput.value.trim();
   const product = financeProductInput.value.trim();
   if (!seller && !product) {
@@ -2589,6 +2603,7 @@ async function loadInvoiceManagement() {
 function renderInvoiceManagement() {
   invoiceManagementRows.replaceChildren();
   invoiceManagementEmptyState.hidden = currentInvoices.length > 0;
+  renderDashboard();
   for (const invoice of currentInvoices) {
     const row = document.createElement('tr');
     const activeCount = Number(invoice.active_item_count || 0);
@@ -2706,6 +2721,7 @@ function renderSales(sales, salesRange) {
     salesZonesList.append(zoneEl);
   }
   salesZonesList.append(saleZonePreview);
+  renderDashboard();
 }
 
 function syncProductEntryMode() {
@@ -3389,6 +3405,7 @@ function renderCreditZones() {
   creditSalesTotal.textContent = creditZones.length
     ? `Total des zones à crédit — Reste à payer : ${formatCurrencyTotals(creditZones, (z) => z.remaining, (z) => z.currency)}`
     : '';
+  renderDashboard();
 }
 
 let creditPreviewSummary = null;
@@ -3620,6 +3637,88 @@ function renderProducts() {
     row.append(actionCell);
     stockRows.append(row);
   }
+  renderDashboard();
+}
+
+function stockAlertSummary() {
+  const today = currentLubumbashiDate();
+  let expired = 0;
+  let expiry = 0;
+  let lowStock = 0;
+  for (const product of products) {
+    if (product.expiry) {
+      if (product.expiry < today) expired += 1;
+      else if (product.expiry <= addMonthsToDate(today, Number(product.expiry_alert_months) || 1)) expiry += 1;
+    }
+    if (Number(product.quantity) <= Number(product.threshold)) lowStock += 1;
+  }
+  return { expired, expiry, lowStock, total: expired + expiry + lowStock };
+}
+
+function renderDashboard() {
+  if (!dashboardProductsCount) return;
+  dashboardContext.textContent = `${company.name} · ${organisationName}`;
+  dashboardProductsCount.textContent = String(products.length);
+  dashboardStockMeta.textContent = `${products.length} produit(s) chargé(s)`;
+
+  const alerts = stockAlertSummary();
+  dashboardAlertsCount.textContent = String(alerts.total);
+  dashboardAlertsMeta.textContent = alerts.total
+    ? `Expirés ${alerts.expired} · Proches ${alerts.expiry} · Bas ${alerts.lowStock}`
+    : 'Aucune alerte';
+
+  dashboardSalesCount.textContent = String(currentSales.length);
+  dashboardSalesTotal.textContent = `Total : ${formatCurrencyTotals(currentSales, (sale) => sale.total_amount, (sale) => sale.currency)}`;
+
+  dashboardFinanceCount.textContent = String(currentFinanceSales.length);
+  dashboardFinanceTotal.textContent = `Total : ${formatCurrencyTotals(currentFinanceSales, (sale) => sale.total_amount, (sale) => sale.currency)}`;
+
+  dashboardInvoicesCount.textContent = String(currentInvoices.length);
+  dashboardInvoicesMeta.textContent = currentInvoices.length ? `${currentInvoices.length} facture(s) chargée(s)` : 'Ouvrir pour charger';
+
+  const remainingCredit = formatCurrencyTotals(creditZones, (zone) => zone.remaining, (zone) => zone.currency);
+  dashboardCreditCount.textContent = String(creditZones.length);
+  dashboardCreditTotal.textContent = `Reste : ${remainingCredit}`;
+
+  const financeCard = document.querySelector('#dashboard-finance-card');
+  if (financeCard) financeCard.hidden = !can('manage_finance');
+  const invoicesCard = document.querySelector('#dashboard-invoices-card');
+  if (invoicesCard) invoicesCard.hidden = !can('manage_invoices');
+  const creditCard = document.querySelector('#dashboard-credit-card');
+  if (creditCard) creditCard.hidden = !can('credit_sales');
+}
+
+for (const button of document.querySelectorAll('[data-dashboard-open]')) {
+  button.addEventListener('click', () => {
+    const target = button.dataset.dashboardOpen;
+    if (target === 'inventory') {
+      inventoryList.hidden = false;
+      inventoryTrash.hidden = true;
+      inventoryDialog.showModal();
+      return;
+    }
+    if (target === 'alerts') {
+      stockAlerts.hidden = false;
+      stockAlerts.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      renderStockAlerts();
+      return;
+    }
+    if (target === 'sales') {
+      document.querySelector('.sales-history')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (target === 'finance' && can('manage_finance')) {
+      openFinanceButton.click();
+      return;
+    }
+    if (target === 'invoices' && can('manage_invoices')) {
+      openInvoiceManagementButton.click();
+      return;
+    }
+    if (target === 'credit' && can('credit_sales')) {
+      openCreditSalesButton.click();
+    }
+  });
 }
 
 function renderStockAlerts() {
@@ -3660,6 +3759,7 @@ function renderStockAlerts() {
     stockAlertList.append(item);
   }
   stockAlerts.hidden = alerts.length === 0;
+  renderDashboard();
 }
 
 async function loadRestockProducts() {
@@ -3957,6 +4057,7 @@ function renderFinanceRows(sales, salesRange) {
     addCell(row, sale.sold_by_name || '—');
     financeRows.append(row);
   }
+  renderDashboard();
 }
 
 async function runFinanceFilter(seller, product) {
@@ -3973,7 +4074,6 @@ async function runFinanceFilter(seller, product) {
     return;
   }
   let totalQty = 0;
-  let totalAmount = 0;
   for (const sale of filtered) {
     const row = document.createElement('tr');
     addCell(row, formatSaleDateTime(sale.sold_at));
@@ -3984,12 +4084,11 @@ async function runFinanceFilter(seller, product) {
     addCell(row, sale.sold_by_name || '—');
     financeFilterRows.append(row);
     totalQty += Number(sale.quantity) || 0;
-    totalAmount += Number(sale.total_amount || 0);
   }
   financeFilterResult.textContent = product
     ? `« ${product} » vendu ${filtered.length} fois.`
     : `${filtered.length} vente(s) trouvée(s).`;
-  financeFilterTotal.textContent = `Quantité totale : ${totalQty} · Nombre de ventes : ${filtered.length} · Montant total : ${formatMoney(totalAmount, 'CDF')}`;
+  financeFilterTotal.textContent = `Quantité totale : ${totalQty} · Nombre de ventes : ${filtered.length} · Montant total : ${formatCurrencyTotals(filtered, (sale) => sale.total_amount, (sale) => sale.currency)}`;
 }
 
 function escapeHtml(text) {

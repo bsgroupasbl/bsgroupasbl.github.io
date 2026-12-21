@@ -168,6 +168,48 @@
         <ul class="stock-alert-list" id="stock-alert-list"></ul>
       </section>
 
+      <section class="dashboard-strip" id="dashboard-strip" aria-labelledby="dashboard-title">
+        <div class="stock-list-heading">
+          <div>
+            <p class="eyebrow">Vue d'ensemble</p>
+            <h2 id="dashboard-title">Tableau de bord</h2>
+          </div>
+          <p class="dashboard-context" id="dashboard-context"></p>
+        </div>
+        <div class="dashboard-grid">
+          <button class="dashboard-card" id="dashboard-stock-card" type="button" data-dashboard-open="inventory">
+            <span class="dashboard-card-label">Produits en stock</span>
+            <strong class="dashboard-card-value" id="dashboard-products-count">0</strong>
+            <span class="dashboard-card-meta" id="dashboard-stock-meta">Inventaire chargé</span>
+          </button>
+          <button class="dashboard-card" id="dashboard-alerts-card" type="button" data-dashboard-open="alerts">
+            <span class="dashboard-card-label">Alertes stock</span>
+            <strong class="dashboard-card-value" id="dashboard-alerts-count">0</strong>
+            <span class="dashboard-card-meta" id="dashboard-alerts-meta">Aucune alerte</span>
+          </button>
+          <button class="dashboard-card" id="dashboard-sales-card" type="button" data-dashboard-open="sales">
+            <span class="dashboard-card-label">Ventes (période)</span>
+            <strong class="dashboard-card-value" id="dashboard-sales-count">0</strong>
+            <span class="dashboard-card-meta" id="dashboard-sales-total">0 CDF</span>
+          </button>
+          <button class="dashboard-card" id="dashboard-finance-card" type="button" data-dashboard-open="finance">
+            <span class="dashboard-card-label">Finance (période)</span>
+            <strong class="dashboard-card-value" id="dashboard-finance-count">0</strong>
+            <span class="dashboard-card-meta" id="dashboard-finance-total">0 CDF</span>
+          </button>
+          <button class="dashboard-card" id="dashboard-invoices-card" type="button" data-dashboard-open="invoices">
+            <span class="dashboard-card-label">Factures</span>
+            <strong class="dashboard-card-value" id="dashboard-invoices-count">—</strong>
+            <span class="dashboard-card-meta" id="dashboard-invoices-meta">Ouvrir pour charger</span>
+          </button>
+          <button class="dashboard-card" id="dashboard-credit-card" type="button" data-dashboard-open="credit">
+            <span class="dashboard-card-label">Crédits / dettes</span>
+            <strong class="dashboard-card-value" id="dashboard-credit-count">0</strong>
+            <span class="dashboard-card-meta" id="dashboard-credit-total">Reste : 0 CDF</span>
+          </button>
+        </div>
+      </section>
+
       <div class="workspace-layout">
       <div class="workspace-content">
       <p class="app-message" id="inventory-message" role="status" aria-live="polite"></p>
@@ -551,7 +593,7 @@
         </div>
         <p class="app-message" id="finance-message" role="status" aria-live="polite"></p>
         <div class="sales-period-controls">
-          <button class="quiet-button" id="finance-filter-button" type="button" aria-expanded="false" aria-controls="finance-range-form">Choisir les dates</button>
+          <button class="quiet-button" id="finance-date-toggle-button" type="button" aria-expanded="false" aria-controls="finance-range-form">Choisir les dates</button>
           <form class="sales-range-form" id="finance-range-form" hidden>
             <label for="finance-date-start">Date de début
               <span class="sales-date-field">
@@ -602,7 +644,7 @@
             </label>
           </div>
           <div class="form-actions">
-            <button class="primary-button" id="finance-filter-button" type="button">Filtrer</button>
+            <button class="primary-button" id="finance-apply-filter-button" type="button">Filtrer</button>
             <button class="quiet-button" id="finance-reset-button" type="button">Réinitialiser</button>
           </div>
           <div class="finance-filter-result" id="finance-filter-result"></div>
