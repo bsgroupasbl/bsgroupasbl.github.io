@@ -1920,6 +1920,25 @@ async function showInventory(userId) {
     return;
   }
 
+  const workspaceCompanyKey = isAdminRole(data.role)
+    ? null
+    : (organisationKey === 'bs-team' ? 'team' : data.company);
+  if (workspaceCompanyKey) {
+    const { data: companyState, error: companyError } = await supabase
+      .from('companies')
+      .select('actif')
+      .eq('company_key', workspaceCompanyKey)
+      .maybeSingle();
+    if (companyError || !companyState || companyState.actif === false) {
+      await supabase.auth.signOut({ scope: 'local' });
+      sessionStorage.removeItem('bs_authenticated');
+      const message = 'Cette entreprise est désactivée. Contactez un administrateur.';
+      if (sessionLocked) showMessage(sessionRenewalMessage, message, true);
+      else showMessage(loginMessage, message, true);
+      return;
+    }
+  }
+
   activeUserId = userId;
   profile = data;
   await loadUserPermissions(userId);

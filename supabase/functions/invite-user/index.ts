@@ -61,14 +61,14 @@ async function resolveCompany(adminClient: ReturnType<typeof createClient>, raw:
     .select(columns)
     .eq('company_key', value)
     .maybeSingle();
-  if (byKey?.actif !== false) return byKey;
+  if (byKey) return byKey.actif === false ? null : byKey;
   const { data: byName } = await adminClient
     .from('companies')
     .select(columns)
     .ilike('nom', value)
     .limit(1)
     .maybeSingle();
-  if (byName?.actif !== false) return byName;
+  if (byName) return byName.actif === false ? null : byName;
   if (builtinCompanies.has(value.toLowerCase())) {
     return { company_key: value.toLowerCase(), nom: value, sous_compagnie_id: null, actif: true };
   }

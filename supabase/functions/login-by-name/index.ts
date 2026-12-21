@@ -43,14 +43,14 @@ async function resolveCompany(adminClient: ReturnType<typeof createClient>, raw:
     .select(columns)
     .eq('company_key', value)
     .maybeSingle();
-  if (byKey?.actif !== false) return byKey;
+  if (byKey) return byKey.actif === false ? null : byKey;
   const { data: byName } = await adminClient
     .from('companies')
     .select(columns)
     .ilike('nom', value)
     .limit(1)
     .maybeSingle();
-  if (byName?.actif !== false) return byName;
+  if (byName) return byName.actif === false ? null : byName;
   if (builtinCompanies.has(value.toLowerCase())) {
     return { company_key: value.toLowerCase(), nom: value, sous_compagnie_id: null, actif: true };
   }
@@ -164,6 +164,12 @@ Deno.serve(async (request: Request) => {
   } | undefined;
   if (!profile) {
     return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
+  }
+  if (!isAdminRole(profile.role) && profile.company) {
+    const profileCompany = await resolveCompany(adminClient, profile.company);
+    if (!profileCompany) {
+      return jsonResponse(request, { error: 'Cette entreprise est désactivée.' }, 403);
+    }
   }
 
   const { data: authUser, error: authUserError } = await adminClient.auth.admin.getUserById(profile.user_id);

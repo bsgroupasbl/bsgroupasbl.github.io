@@ -44,6 +44,12 @@ Apres toutes les migrations precedentes, executer `dynamic-companies-permissions
 
 Dans le formulaire d'invitation et la modification d'un utilisateur, cocher les acces a attribuer. Un administrateur conserve toujours tous les acces. Les autres comptes utilisent leurs choix enregistres, avec un defaut pour `Administrateur gestionnaire` et `Consultant`. Les boutons et les fonctions stock/ventes verifient ces acces cote serveur; redployer les trois Edge Functions apres modification.
 
+## Blocage des entreprises desactivees
+
+Apres `dynamic-companies-permissions.sql` et les scripts de facturation utilises (`currency-usd.sql`, `fix-invoice-management-company-ambiguity.sql`), executer `enforce-company-active.sql` dans le SQL Editor Supabase. Cette migration est relancable. Des qu'une entreprise passe `actif = false`, les comptes non administrateurs de cette entreprise perdent l'acces au stock, aux ventes, aux factures, a la corbeille et aux sous-compagnies, y compris avec une session deja ouverte ou une application PWA deja installee. Les administrateurs conservent l'acces pour reactiver l'entreprise dans « Gestion entreprise ».
+
+Redeployer ensuite `login-by-name`, `invite-user` et `manage-users` : les entreprises desactivees sont refusees a la connexion, a l'invitation et au changement d'emplacement, sans contournement pour les entreprises integrees.
+
 ## Deploiement des fonctions
 
 Dans le tableau de bord Supabase, **Edge Functions**, deployer les fonctions depuis leurs fichiers. Regler la validation JWT selon `config.toml` :
