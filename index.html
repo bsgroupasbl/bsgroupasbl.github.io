@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="BS GROUP">
-  <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest-bs-group.json">
+  <link rel="apple-touch-icon" href="icon-bs-group-192.png">
   <meta name="description" content="À Goma, BS GROUP a.s.b.l. réunit des entreprises et des ONG engagées dans l'entrepreneuriat, l'éducation, la santé et le développement communautaire en RDC.">
   <meta name="author" content="BS GROUP a.s.b.l.">
   <meta property="og:type" content="website">
@@ -46,6 +46,8 @@
         <div class="hero-actions">
           <a class="button button-primary" href="#activites">Découvrir nos activités <span aria-hidden="true">↘</span></a>
           <a class="text-link" href="#groupe">Comprendre notre modèle <span aria-hidden="true">→</span></a>
+          <button class="button button-primary" id="pwa-install-group-button" type="button">Installer BS GROUP</button>
+          <span class="pwa-install-status" id="pwa-install-group-status" role="status" aria-live="polite" style="font-size:13px;opacity:.8;"></span>
         </div>
       </div>
       <div class="hero-aside" aria-label="Présentation de BS GROUP">
@@ -342,6 +344,39 @@
         }).catch(function (error) {
           console.warn('Service worker non enregistré:', error);
         });
+      });
+    })();
+  </script>
+  <script>
+    (function () {
+      var button = document.getElementById('pwa-install-group-button');
+      var status = document.getElementById('pwa-install-group-status');
+      if (!button) return;
+      var deferredPrompt = null;
+      window.addEventListener('beforeinstallprompt', function (event) {
+        event.preventDefault();
+        deferredPrompt = event;
+      });
+      button.addEventListener('click', function () {
+        if (!deferredPrompt) {
+          if (status) status.textContent = "Utilisez le menu du navigateur > Ajouter à l'écran d'accueil.";
+          return;
+        }
+        deferredPrompt.prompt();
+        if (deferredPrompt.userChoice && typeof deferredPrompt.userChoice.then === 'function') {
+          deferredPrompt.userChoice.then(function (result) {
+            deferredPrompt = null;
+            button.disabled = result.outcome !== 'accepted';
+            if (status) status.textContent = result.outcome === 'accepted' ? 'Application installée.' : '';
+          });
+        } else {
+          deferredPrompt = null;
+        }
+      });
+      window.addEventListener('appinstalled', function () {
+        deferredPrompt = null;
+        button.disabled = true;
+        if (status) status.textContent = 'Application installée.';
       });
     })();
   </script>

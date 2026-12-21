@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bs-group-pwa-v2';
+const CACHE_NAME = 'bs-pwa-v3';
 const STATIC_ASSETS = [
   './',
   './stock.html',
@@ -12,9 +12,14 @@ const STATIC_ASSETS = [
   './loading.js',
   './auth-wave.js',
   './supabase-config.js',
-  './manifest.json',
+  './manifest-bs-group.json',
+  './manifest-bs-team.json',
   './icon-192.png',
   './icon-512.png',
+  './icon-bs-group-192.png',
+  './icon-bs-group-512.png',
+  './icon-bs-team-192.png',
+  './icon-bs-team-512.png',
   './BS TEAM.png',
   './logo bs group asbl.png',
   './whatsapp-logo.png'

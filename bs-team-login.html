@@ -7,9 +7,9 @@
   <meta name="theme-color" content="#17313a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="BS GROUP">
-  <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="BS TEAM">
+  <link rel="manifest" href="manifest-bs-team.json">
+  <link rel="apple-touch-icon" href="icon-bs-team-192.png">
   <title>BS TEAM · Connexion</title>
   <link rel="stylesheet" href="stock.css">
   <link rel="stylesheet" href="loading.css?v=loading-1">
@@ -43,6 +43,8 @@
           <button class="primary-button" id="login-submit-button" type="submit">Se connecter</button>
         </form>
         <p class="app-message" id="login-message" role="status" aria-live="polite"></p>
+        <button class="primary-button" id="pwa-install-team-button" type="button" style="margin-top:10px;background:transparent;color:#17313a;border:1px solid #17313a;">Installer BS TEAM</button>
+        <span class="pwa-install-status" id="pwa-install-team-status" role="status" aria-live="polite" style="display:block;margin-top:6px;font-size:13px;opacity:.8;"></span>
       </section>
     </div>
 
@@ -61,7 +63,17 @@
     import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
     import { withLoading } from './loading.js?v=loading-1';
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    const org = new URLSearchParams(window.location.search).get('org') || 'bs-team';
+    const params = new URLSearchParams(window.location.search);
+    const org = params.get('org') || 'bs-team';
+    const redirectExistingSession = async () => {
+      if (params.get('invite') === '1') return;
+      const { data, error } = await supabase.auth.getSession();
+      if (error || !data?.session) return;
+      sessionStorage.setItem('bs_authenticated', '1');
+      localStorage.setItem('bs_organisation', org);
+      window.location.replace('stock.html?org=' + encodeURIComponent(org) + '#dashboard-strip');
+    };
+    redirectExistingSession();
     const form = document.querySelector('#login-form');
     const btn = document.querySelector('#login-submit-button');
     const msg = document.querySelector('#login-message');
@@ -160,6 +172,39 @@
         }).catch(function (error) {
           console.warn('Service worker non enregistré:', error);
         });
+      });
+    })();
+  </script>
+  <script>
+    (function () {
+      var button = document.getElementById('pwa-install-team-button');
+      var status = document.getElementById('pwa-install-team-status');
+      if (!button) return;
+      var deferredPrompt = null;
+      window.addEventListener('beforeinstallprompt', function (event) {
+        event.preventDefault();
+        deferredPrompt = event;
+      });
+      button.addEventListener('click', function () {
+        if (!deferredPrompt) {
+          if (status) status.textContent = "Utilisez le menu du navigateur > Ajouter à l'écran d'accueil.";
+          return;
+        }
+        deferredPrompt.prompt();
+        if (deferredPrompt.userChoice && typeof deferredPrompt.userChoice.then === 'function') {
+          deferredPrompt.userChoice.then(function (result) {
+            deferredPrompt = null;
+            button.disabled = result.outcome !== 'accepted';
+            if (status) status.textContent = result.outcome === 'accepted' ? 'Application installée.' : '';
+          });
+        } else {
+          deferredPrompt = null;
+        }
+      });
+      window.addEventListener('appinstalled', function () {
+        deferredPrompt = null;
+        button.disabled = true;
+        if (status) status.textContent = 'Application installée.';
       });
     })();
   </script>

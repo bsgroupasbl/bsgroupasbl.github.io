@@ -1,0 +1,25 @@
+{
+  "id": "bs-group",
+  "name": "BS GROUP",
+  "short_name": "BS GROUP",
+  "description": "BS GROUP a.s.b.l. — espace public et informations du groupe",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f1e8",
+  "theme_color": "#17313a",
+  "icons": [
+    {
+      "src": "/icon-bs-group-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-bs-group-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

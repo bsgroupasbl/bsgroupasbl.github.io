@@ -1,21 +1,22 @@
 {
-  "name": "BS GROUP",
-  "short_name": "BS GROUP",
-  "description": "BS GROUP a.s.b.l. — espace public et gestion de stock",
-  "start_url": "./",
-  "scope": "./",
+  "id": "bs-team",
+  "name": "BS TEAM",
+  "short_name": "BS TEAM",
+  "description": "BS TEAM — espace entreprise privé",
+  "start_url": "/bs-team-login.html",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#f5f1e8",
   "theme_color": "#17313a",
   "icons": [
     {
-      "src": "./icon-192.png",
+      "src": "/icon-bs-team-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icon-512.png",
+      "src": "/icon-bs-team-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
