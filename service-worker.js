@@ -1,0 +1,99 @@
+const CACHE_NAME = 'bs-group-pwa-v2';
+const STATIC_ASSETS = [
+  './',
+  './stock.html',
+  './bs-team-login.html',
+  './index.html',
+  './admin.html',
+  './stock.css',
+  './stylle.css',
+  './loading.css',
+  './stock.js',
+  './loading.js',
+  './auth-wave.js',
+  './supabase-config.js',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './BS TEAM.png',
+  './logo bs group asbl.png',
+  './whatsapp-logo.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
+function isSupabaseRequest(url) {
+  return url.origin.includes('supabase.co')
+    || url.hostname.includes('supabase.co')
+    || url.pathname.includes('/functions/v1/')
+    || url.pathname.includes('/rest/v1/')
+    || url.pathname.includes('/auth/v1/');
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+
+  if (isSupabaseRequest(url)) {
+    event.respondWith(fetch(request));
+    return;
+  }
+
+  if (url.origin !== self.location.origin) {
+    event.respondWith(fetch(request));
+    return;
+  }
+
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      const cached = await caches.match(request, { ignoreSearch: true });
+      if (cached) return cached;
+      try {
+        const response = await fetch(request);
+        if (response && response.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          cache.put(request, response.clone());
+        }
+        return response;
+      } catch {
+        return caches.match('./index.html', { ignoreSearch: true }) || caches.match('./', { ignoreSearch: true }) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  event.respondWith((async () => {
+    const cached = await caches.match(request, { ignoreSearch: true });
+    if (cached) return cached;
+    try {
+      const response = await fetch(request);
+      if (response && response.ok) {
+        const cache = await caches.open(CACHE_NAME);
+        cache.put(request, response.clone());
+      }
+      return response;
+    } catch {
+      return Response.error();
+    }
+  })());
+});

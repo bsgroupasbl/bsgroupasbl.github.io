@@ -5,6 +5,12 @@
   <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#17313a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="BS GROUP">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <title>Gestion de stock | BS GROUP</title>
   <link rel="stylesheet" href="stock.css?v=company-search-1">
   <link rel="stylesheet" href="loading.css?v=loading-1">
@@ -821,6 +827,47 @@ function afficherSection(nom) {
   if (btn) btn.classList.add('active');
 }
 </script>
+  <div id="pwa-update-banner" hidden style="position:fixed;left:16px;right:16px;bottom:16px;z-index:10050;background:#17313a;color:#fff;padding:12px 14px;border-radius:10px;box-shadow:0 10px 28px rgba(15,30,34,.28);display:none;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font:14px/1.4 'Aptos','Segoe UI',sans-serif;">
+    <span>Nouvelle version disponible.</span>
+    <button id="pwa-update-button" type="button" style="background:#e5684b;color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit;">Nouvelle version disponible - Actualiser</button>
+  </div>
+  <script>
+    (function () {
+      if (!('serviceWorker' in navigator)) return;
+      var refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      });
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./service-worker.js').then(function (registration) {
+          function showUpdate(worker) {
+            var banner = document.getElementById('pwa-update-banner');
+            var button = document.getElementById('pwa-update-button');
+            if (!banner || !button || !worker) return;
+            banner.hidden = false;
+            banner.style.display = 'flex';
+            button.onclick = function () { worker.postMessage({ type: 'SKIP_WAITING' }); };
+          }
+          if (registration.waiting && navigator.serviceWorker.controller) {
+            showUpdate(registration.waiting);
+          }
+          registration.addEventListener('updatefound', function () {
+            var worker = registration.installing;
+            if (!worker) return;
+            worker.addEventListener('statechange', function () {
+              if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+                showUpdate(worker);
+              }
+            });
+          });
+        }).catch(function (error) {
+          console.warn('Service worker non enregistré:', error);
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
 
