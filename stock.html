@@ -118,10 +118,12 @@
             </svg>
           </button>
         </div>
-        <button class="primary-button" id="session-renewal-button" type="submit">Renouveler la session <span aria-hidden="true">→</span></button>
+        <div class="session-lock-actions">
+          <button class="primary-button" id="session-renewal-button" type="submit">Renouveler la session <span aria-hidden="true">→</span></button>
+          <button class="quiet-button" id="session-lock-logout-button" type="button">Fermer la session</button>
+        </div>
       </form>
       <button class="quiet-button" id="show-renewal-password-reset-button" type="button" hidden>Mot de passe oublié ? Contactez l'Administrateur </button>
-      <button class="quiet-button" id="session-lock-logout-button" type="button">Fermer la session</button>
       <p class="app-message" id="session-renewal-message" role="status" aria-live="polite"></p>
     </dialog>
     <section class="inventory-panel" id="inventory-panel" hidden aria-labelledby="inventory-title">

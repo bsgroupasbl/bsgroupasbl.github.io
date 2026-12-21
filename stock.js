@@ -989,16 +989,28 @@ passwordSetupForm.addEventListener('submit', async (event) => {
 
 async function logoutToOrganisationLogin() {
   redirectingAfterLogout = true;
-  const { error } = await supabase.auth.signOut();
-  if (error) {
-    redirectingAfterLogout = false;
-    showMessage(inventoryMessage, friendlyError(error), true);
-    showMessage(sessionRenewalMessage, friendlyError(error), true);
-    return;
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (data?.session) {
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
+      if (error) {
+        const message = String(error.message || '').toLowerCase();
+        if (!message.includes('refresh token')) throw error;
+      }
+    }
+  } catch (error) {
+    const message = String(error?.message || error || '').toLowerCase();
+    if (!message.includes('refresh token')) {
+      redirectingAfterLogout = false;
+      showMessage(inventoryMessage, friendlyError(error), true);
+      showMessage(sessionRenewalMessage, friendlyError(error), true);
+      return;
+    }
   }
   sessionStorage.removeItem('bs_authenticated');
   localStorage.removeItem('bs_organisation');
   localStorage.removeItem('bs_sous_compagnie');
+  try { localStorage.removeItem('sb-tclsepeveclkhmmwujqr-auth-token'); } catch {}
   window.location.replace(organisationKey === 'bs-team' ? 'bs-team-login.html?org=bs-team' : 'stock.html?org=bs-group');
 }
 
