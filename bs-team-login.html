@@ -44,7 +44,7 @@
           <button class="primary-button" id="login-submit-button" type="submit">Se connecter</button>
         </form>
         <p class="app-message" id="login-message" role="status" aria-live="polite"></p>
-        <button class="primary-button" id="pwa-install-team-button" type="button" style="margin-top:10px;background:transparent;color:#17313a;border:1px solid #17313a;">Installer BS TEAM</button>
+        <button class="primary-button" id="pwa-install-team-button" type="button" hidden style="margin-top:10px;background:transparent;color:#17313a;border:1px solid #17313a;">Installer BS TEAM</button>
         <span class="pwa-install-status" id="pwa-install-team-status" role="status" aria-live="polite" style="display:block;margin-top:6px;font-size:13px;opacity:.8;"></span>
       </section>
     </div>
@@ -181,22 +181,27 @@
       var button = document.getElementById('pwa-install-team-button');
       var status = document.getElementById('pwa-install-team-status');
       if (!button) return;
+      var params = new URLSearchParams(location.search);
+      var owner = localStorage.getItem('bs_install_owner') === '1' || params.get('install') === 'owner';
+      if (params.get('install') === 'owner') localStorage.setItem('bs_install_owner', '1');
+      if (params.get('install') === 'off') { localStorage.removeItem('bs_install_owner'); owner = false; }
       var deferredPrompt = null;
       window.addEventListener('beforeinstallprompt', function (event) {
         event.preventDefault();
         deferredPrompt = event;
+        if (owner) button.hidden = false;
       });
       button.addEventListener('click', function () {
+        if (!owner) return;
         if (!deferredPrompt) {
-          if (status) status.textContent = "Utilisez le menu du navigateur > Ajouter à l'écran d'accueil.";
+          if (status) status.textContent = "Utilisez le menu du navigateur > Ajouter ? l'?cran d'accueil.";
           return;
         }
         deferredPrompt.prompt();
         if (deferredPrompt.userChoice && typeof deferredPrompt.userChoice.then === 'function') {
           deferredPrompt.userChoice.then(function (result) {
             deferredPrompt = null;
-            button.disabled = result.outcome !== 'accepted';
-            if (status) status.textContent = result.outcome === 'accepted' ? 'Application installée.' : '';
+            if (status) status.textContent = result.outcome === 'accepted' ? 'Application install?e.' : '';
           });
         } else {
           deferredPrompt = null;
@@ -204,8 +209,9 @@
       });
       window.addEventListener('appinstalled', function () {
         deferredPrompt = null;
+        button.hidden = !owner;
         button.disabled = true;
-        if (status) status.textContent = 'Application installée.';
+        if (status) status.textContent = 'Application install?e.';
       });
     })();
   </script>
