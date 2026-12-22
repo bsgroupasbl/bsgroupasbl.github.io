@@ -50,6 +50,12 @@ Apres `dynamic-companies-permissions.sql` et les scripts de facturation utilises
 
 Redeployer ensuite `login-by-name`, `invite-user` et `manage-users` : les entreprises desactivees sont refusees a la connexion, a l'invitation et au changement d'emplacement, sans contournement pour les entreprises integrees.
 
+## Paiement partiel des ventes a credit
+
+Executer `credit-partial-payments.sql` dans le SQL Editor Supabase apres `dynamic-companies-permissions.sql` et `enforce-company-active.sql`. Cette migration est relancable et cree `public.credit_sales` (une ligne par vente a credit, avec `total_amount` et `paid_amount`) et `public.credit_payments` (historique des paiements avec date, montant, devise et auteur), ainsi que les fonctions `register_credit_sale` et `record_credit_payment`. Elle ne touche ni `public.sales` ni le stock : seul le montant paye de la vente existante est mis a jour, avec verification des droits `credit_sales` et de l'entreprise active. Les paiements sont aussi enregistres dans le stockage local et IndexedDB, puis synchronises automatiquement au retour de la connexion.
+
+Dans « Ventes à crédit validées », chaque vente non soldee propose « Payer tout » (vert) et « Paiement partiel » (orange). Le formulaire impose un montant strictement positif et inferieur ou egal au reste a payer, en USD. A remaining = 0, la vente passe « Payé » (badge vert) et quitte la liste des credits (cocher « Afficher les ventes payées » pour la retrouver) ; sinon elle reste dans la liste en « Partiellement payé » (badge orange) avec le nouveau reste et l'historique des paiements visible en cliquant sur la vente.
+
 ## Deploiement des fonctions
 
 Dans le tableau de bord Supabase, **Edge Functions**, deployer les fonctions depuis leurs fichiers. Regler la validation JWT selon `config.toml` :

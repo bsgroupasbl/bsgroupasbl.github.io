@@ -468,8 +468,29 @@ td:first-child { font-weight: bold; }
   .sale-cart .cart-hover-button { opacity: 1; }
 }
 .credit-sale-badge { color: #1a7f4b; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+.credit-show-paid-toggle { align-items: center; color: var(--muted); display: inline-flex; font-size: 0.82rem; gap: 8px; margin-bottom: 12px; }
 .credit-zone { border: 1px solid var(--line); margin-bottom: 18px; padding: 14px; }
+.credit-zone-status-badge { border-radius: 999px; display: inline-block; font-size: 0.74rem; font-weight: 700; margin-left: 8px; padding: 2px 9px; white-space: nowrap; }
+.credit-zone-status-badge.is-paid { background: #e6f4ec; color: #19683a; }
+.credit-zone-status-badge.is-partial { background: #fff0db; color: #b96a10; }
+.credit-zone-status-badge.is-unpaid { background: #fbe9e3; color: #b24932; }
+.credit-zone-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.credit-pay-full-button, .credit-pay-partial-button { border: 1px solid transparent; border-radius: 6px; cursor: pointer; font-weight: 700; min-height: 32px; padding: 5px 12px; }
+.credit-pay-full-button { background: #1a7f4b; color: #fff; }
+.credit-pay-full-button:hover { background: #14663c; }
+.credit-pay-partial-button { background: #e2a83f; color: #17313a; }
+.credit-pay-partial-button:hover { background: #cf952c; }
 .credit-zone-footer { font-size: 0.85rem; font-weight: 700; margin-top: 10px; }
+.credit-payment-history { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.credit-payment-history-title { font-size: 0.8rem; font-weight: 700; margin: 0 0 6px; }
+.credit-payment-history ul { list-style: none; margin: 0; padding: 0; }
+.credit-payment-history li { color: var(--muted); font-size: 0.8rem; padding: 2px 0; }
+.credit-payment-history .empty-state { font-size: 0.8rem; margin: 0; }
+.credit-payment-dialog { max-width: 520px; }
+.credit-payment-summary { background: var(--white); border: 1px solid var(--line); margin: 12px 0 16px; padding: 12px 14px; }
+.credit-payment-summary p { align-items: center; display: flex; font-size: 0.88rem; justify-content: space-between; margin: 4px 0; }
+.credit-payment-summary strong { color: var(--ink); }
+.credit-payment-dialog .form-actions { justify-content: flex-end; }
 .sale-zone { border: 1px solid var(--line); margin-bottom: 18px; padding: 14px; }
 .sale-zone-summary, .credit-zone-summary { align-items: center; background: transparent; border: 0; color: var(--ink); cursor: pointer; display: flex; font-weight: 700; gap: 12px; justify-content: space-between; padding: 4px 2px; text-align: left; width: 100%; }
 .sale-zone-summary:hover, .credit-zone-summary:hover { color: var(--coral); }

@@ -129,6 +129,10 @@ const PENDING_SALES_STORAGE_KEY = 'bs_pending_sales';
 const PENDING_SALES_LIMIT = 50;
 const CREDIT_ZONES_STORAGE_KEY = 'bs_credit_zones';
 const CREDIT_ZONES_LIMIT = 200;
+const CREDIT_DB_NAME = 'bs-group-credit';
+const CREDIT_DB_VERSION = 1;
+const PENDING_CREDIT_SALES_STORAGE_KEY = 'bs_pending_credit_sales';
+const PENDING_CREDIT_PAYMENTS_STORAGE_KEY = 'bs_pending_credit_payments';
 const RESTOCK_HISTORY_STORAGE_KEY = 'bs_restock_history';
 const RESTOCK_HISTORY_LIMIT = 300;
 
@@ -153,6 +157,62 @@ function writeLocalStorageArray(key, items, limit, messageElement, overflowMessa
   } catch {
     showMessage(messageElement, fallbackMessage, true);
     return false;
+  }
+}
+
+function generateUuid() {
+  if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function openCreditDatabase() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) {
+      reject(new Error('IndexedDB indisponible'));
+      return;
+    }
+    const request = indexedDB.open(CREDIT_DB_NAME, CREDIT_DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains('credit_sales')) db.createObjectStore('credit_sales', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('credit_payments')) db.createObjectStore('credit_payments', { keyPath: 'id' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function creditDbPut(storeName, value) {
+  const db = await openCreditDatabase();
+  try {
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction(storeName, 'readwrite');
+      transaction.objectStore(storeName).put(value);
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function creditDbGetAll(storeName) {
+  const db = await openCreditDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = db.transaction(storeName, 'readonly');
+      const request = transaction.objectStore(storeName).getAll();
+      request.onsuccess = () => resolve(request.result || []);
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
   }
 }
 
@@ -193,13 +253,24 @@ async function syncPendingSales() {
 
   for (const batch of pending) {
     try {
-      const { error } = await supabase.rpc('record_sales', {
+      const { data, error } = await supabase.rpc('record_sales', {
         p_items: batch.items
       });
       if (error) {
         remaining.push(batch);
       } else {
         syncedAny = true;
+        const batchId = data?.[0]?.sale_batch_id || null;
+        if (batchId && batch.createdAt) {
+          for (const zone of creditZones) {
+            if (zone.pendingBatchCreatedAt === batch.createdAt) {
+              zone.saleBatchId = batchId;
+              zone.pendingBatchCreatedAt = null;
+              void registerCreditSaleOnServer(zone);
+            }
+          }
+          saveCreditZones();
+        }
       }
     } catch {
       remaining.push(batch);
@@ -215,6 +286,7 @@ async function syncPendingSales() {
 
 window.addEventListener('online', () => {
   void syncPendingSales();
+  void syncPendingCreditPayments();
 });
 const salePriceCurrencyField = document.querySelector('#sale-price-currency-field');
 const saleUnitPriceInput = document.querySelector('#sale-unit-price');
@@ -343,6 +415,15 @@ creditZonePreview.hidden = true;
 const creditSalesEmpty = document.querySelector('#credit-sales-empty');
 const creditSalesTotal = document.querySelector('#credit-sales-total');
 const creditSalesMessage = document.querySelector('#credit-sales-message');
+const creditShowPaidCheckbox = document.querySelector('#credit-show-paid-checkbox');
+const creditPaymentDialog = document.querySelector('#credit-payment-dialog');
+const creditPaymentForm = document.querySelector('#credit-payment-form');
+const creditPaymentMessage = document.querySelector('#credit-payment-message');
+const creditPaymentTotal = document.querySelector('#credit-payment-total');
+const creditPaymentPaid = document.querySelector('#credit-payment-paid');
+const creditPaymentRemaining = document.querySelector('#credit-payment-remaining');
+const creditPaymentAmount = document.querySelector('#credit-payment-amount');
+const creditPaymentSubmitButton = document.querySelector('#credit-payment-submit-button');
 const creditSaleDialog = document.querySelector('#credit-sale-dialog');
 const creditSaleForm = document.querySelector('#credit-sale-form');
 const creditSaleMessage = document.querySelector('#credit-sale-message');
@@ -352,7 +433,7 @@ const creditClientPhoneInput = document.querySelector('#credit-client-phone');
 const creditZonePrintDialog = document.querySelector('#credit-zone-print-dialog');
 const creditZonePrintContent = document.querySelector('#credit-zone-print-content');
 const creditZonePrintConfirmButton = document.querySelector('#credit-zone-print-confirm-button');
-const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, financeDialog, creditSalesDialog, creditZonePrintDialog];
+const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, financeDialog, creditSalesDialog, creditPaymentDialog, creditZonePrintDialog];
 const deleteReasonForm = document.querySelector('#delete-reason-form');
 const deleteReasonTitle = document.querySelector('#delete-reason-title');
 const deleteReasonItemName = document.querySelector('#delete-reason-item-name');
@@ -421,10 +502,46 @@ let saleCart = [];
 let editingCartIndex = null;
 let creditCartIndex = null;
 
+function roundMoney(value) {
+  return Math.round((Number(value || 0) + Number.EPSILON) * 100) / 100;
+}
+
+function creditZoneRemaining(zone) {
+  return Math.max(0, roundMoney(Number(zone.totalDue) - Number(zone.paid)));
+}
+
+function creditZoneStatus(zone) {
+  if (creditZoneRemaining(zone) <= 0) return 'payé';
+  return Number(zone.paid) > 0 ? 'partiellement payé' : 'crédit';
+}
+
+function activeCreditZones() {
+  return creditZones.filter((zone) => creditZoneRemaining(zone) > 0);
+}
+
+function normalizeCreditZone(zone) {
+  const paid = roundMoney(zone.paid);
+  const totalDue = roundMoney(zone.totalDue);
+  return {
+    ...zone,
+    id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(zone.id || ''))
+      ? zone.id
+      : generateUuid(),
+    saleBatchId: zone.saleBatchId || null,
+    pendingBatchCreatedAt: zone.pendingBatchCreatedAt || null,
+    totalDue,
+    paid,
+    remaining: Math.max(0, roundMoney(totalDue - paid)),
+    statut: creditZoneStatus({ totalDue, paid }),
+    payments: Array.isArray(zone.payments) ? zone.payments : [],
+    updatedAt: zone.updatedAt || null
+  };
+}
+
 function loadCreditZones() {
   try {
     const zones = readLocalStorageArray(CREDIT_ZONES_STORAGE_KEY);
-    if (zones.length) return zones.slice(-CREDIT_ZONES_LIMIT);
+    if (zones.length) return zones.slice(-CREDIT_ZONES_LIMIT).map(normalizeCreditZone);
     const legacy = readLocalStorageArray('bs_credit_sales');
     return legacy.map((sale) => ({
       id: `zone-legacy-${sale.date}-${sale.time || ''}-${sale.article || ''}`,
@@ -448,7 +565,7 @@ function loadCreditZones() {
       paid: 0,
       remaining: sale.total,
       currency: sale.currency
-    })).slice(-CREDIT_ZONES_LIMIT);
+    })).slice(-CREDIT_ZONES_LIMIT).map(normalizeCreditZone);
   } catch {
     return [];
   }
@@ -466,7 +583,261 @@ function saveCreditZones() {
 
 let creditZones = loadCreditZones();
 
-function archiveCreditZone(items) {
+function queuePendingCreditSale(zone) {
+  const pending = readLocalStorageArray(PENDING_CREDIT_SALES_STORAGE_KEY)
+    .filter((item) => item.id !== zone.id);
+  pending.push({
+    id: zone.id,
+    saleBatchId: zone.saleBatchId || null,
+    client: zone.client || '',
+    phone: zone.phone || '',
+    user: zone.user || '',
+    totalDue: zone.totalDue,
+    paid: zone.paid,
+    currency: normalizeCurrency(zone.currency)
+  });
+  writeLocalStorageArray(PENDING_CREDIT_SALES_STORAGE_KEY, pending, CREDIT_ZONES_LIMIT, creditSalesMessage);
+}
+
+function queuePendingCreditPayment(zone, payment) {
+  const pending = readLocalStorageArray(PENDING_CREDIT_PAYMENTS_STORAGE_KEY)
+    .filter((item) => item.payment?.id !== payment.id);
+  pending.push({
+    zone: {
+      id: zone.id,
+      saleBatchId: zone.saleBatchId || null,
+      client: zone.client || '',
+      phone: zone.phone || '',
+      user: zone.user || '',
+      totalDue: zone.totalDue,
+      paid: zone.paid,
+      currency: normalizeCurrency(zone.currency)
+    },
+    payment
+  });
+  writeLocalStorageArray(PENDING_CREDIT_PAYMENTS_STORAGE_KEY, pending, CREDIT_ZONES_LIMIT, creditSalesMessage);
+}
+
+async function registerCreditSaleOnServer(zone, queueOnFailure = true) {
+  if (!supabase || !can('credit_sales') || !zone?.id) return false;
+  const payload = {
+    p_id: zone.id,
+    p_sale_batch_id: zone.saleBatchId || null,
+    p_company: companyKey || profile?.company || null,
+    p_client: zone.client || '',
+    p_phone: zone.phone || '',
+    p_sold_by_name: zone.user || '',
+    p_total_amount: zone.totalDue,
+    p_paid_amount: zone.paid,
+    p_currency: normalizeCurrency(zone.currency)
+  };
+  try {
+    const { error } = await supabase.rpc('register_credit_sale', payload);
+    if (!error) return true;
+    if (queueOnFailure && (!navigator.onLine || error.message?.includes('Failed to fetch'))) queuePendingCreditSale(zone);
+    return false;
+  } catch {
+    if (queueOnFailure) queuePendingCreditSale(zone);
+    return false;
+  }
+}
+
+async function syncPendingCreditSales() {
+  if (!supabase || !navigator.onLine || !can('credit_sales')) return;
+  const pending = readLocalStorageArray(PENDING_CREDIT_SALES_STORAGE_KEY);
+  if (pending.length === 0) return;
+  const remaining = [];
+  for (const sale of pending) {
+    const ok = await registerCreditSaleOnServer(sale, false);
+    if (!ok) remaining.push(sale);
+  }
+  writeLocalStorageArray(PENDING_CREDIT_SALES_STORAGE_KEY, remaining, CREDIT_ZONES_LIMIT, creditSalesMessage);
+}
+
+async function recordCreditPaymentOnServer(zone, payment, queueOnFailure = true) {
+  if (!supabase || !can('credit_sales')) return false;
+  const registered = await registerCreditSaleOnServer(zone, queueOnFailure);
+  if (!registered) return false;
+  try {
+    const { error } = await supabase.rpc('record_credit_payment', {
+      p_credit_sale_id: zone.id,
+      p_amount: payment.amount,
+      p_payment_id: payment.id,
+      p_currency: payment.currency || 'USD',
+      p_paid_by_name: payment.user || ''
+    });
+    if (!error) return true;
+    if (queueOnFailure && (!navigator.onLine || error.message?.includes('Failed to fetch'))) queuePendingCreditPayment(zone, payment);
+    return false;
+  } catch {
+    if (queueOnFailure) queuePendingCreditPayment(zone, payment);
+    return false;
+  }
+}
+
+async function syncPendingCreditPayments() {
+  if (!supabase || !navigator.onLine || !can('credit_sales')) return;
+  await syncPendingCreditSales();
+  const pending = readLocalStorageArray(PENDING_CREDIT_PAYMENTS_STORAGE_KEY);
+  if (pending.length === 0) return;
+  const remaining = [];
+  for (const entry of pending) {
+    const ok = await recordCreditPaymentOnServer(entry.zone, entry.payment, false);
+    if (!ok) remaining.push(entry);
+  }
+  writeLocalStorageArray(PENDING_CREDIT_PAYMENTS_STORAGE_KEY, remaining, CREDIT_ZONES_LIMIT, creditSalesMessage);
+  if (remaining.length < pending.length) await syncCreditSalesFromServer();
+}
+
+async function syncCreditSalesFromServer() {
+  if (!supabase || !navigator.onLine || !can('credit_sales')) return;
+  const [{ data: serverSales, error: salesError }, { data: serverPayments, error: paymentsError }] = await Promise.all([
+    supabase.from('credit_sales').select('*'),
+    supabase.from('credit_payments').select('*')
+  ]);
+  if (salesError || paymentsError || !Array.isArray(serverSales)) return;
+
+  const paymentsBySale = new Map();
+  for (const payment of serverPayments || []) {
+    if (!paymentsBySale.has(payment.credit_sale_id)) paymentsBySale.set(payment.credit_sale_id, []);
+    paymentsBySale.get(payment.credit_sale_id).push(payment);
+  }
+
+  let changed = false;
+  for (const serverSale of serverSales) {
+    let zone = creditZones.find((item) => item.id === serverSale.id);
+    if (!zone && serverSale.sale_batch_id) {
+      zone = creditZones.find((item) => item.saleBatchId === serverSale.sale_batch_id);
+      if (zone) {
+        zone.id = serverSale.id;
+        changed = true;
+      }
+    }
+    const serverPaid = roundMoney(serverSale.paid_amount);
+    const serverPayments = (paymentsBySale.get(serverSale.id) || []).map((payment) => ({
+      id: payment.id,
+      date: String(payment.paid_at || '').slice(0, 10),
+      time: String(payment.paid_at || '').slice(11, 16),
+      amount: roundMoney(payment.amount),
+      currency: payment.currency || 'USD',
+      user: payment.paid_by_name || ''
+    }));
+
+    if (!zone) {
+      zone = normalizeCreditZone({
+        id: serverSale.id,
+        saleBatchId: serverSale.sale_batch_id || null,
+        date: String(serverSale.created_at || '').slice(0, 10),
+        time: String(serverSale.created_at || '').slice(11, 16),
+        client: serverSale.client || '',
+        phone: serverSale.phone || '',
+        user: serverSale.sold_by_name || '',
+        lines: [],
+        totalDue: serverSale.total_amount,
+        paid: serverPaid,
+        currency: serverSale.currency || 'CDF',
+        payments: serverPayments,
+        updatedAt: serverSale.updated_at || null
+      });
+      creditZones.push(zone);
+      changed = true;
+      void creditDbPut('credit_sales', zone);
+      continue;
+    }
+
+    if (serverPaid > Number(zone.paid) || (serverSale.sale_batch_id && !zone.saleBatchId)) {
+      zone.saleBatchId = serverSale.sale_batch_id || zone.saleBatchId || null;
+      zone.totalDue = roundMoney(serverSale.total_amount);
+      zone.paid = Math.max(roundMoney(zone.paid), serverPaid);
+      zone.remaining = creditZoneRemaining(zone);
+      zone.statut = creditZoneStatus(zone);
+      zone.updatedAt = serverSale.updated_at || null;
+      const known = new Set((zone.payments || []).map((payment) => payment.id));
+      for (const payment of serverPayments) {
+        if (!known.has(payment.id)) zone.payments.push(payment);
+      }
+      changed = true;
+      void creditDbPut('credit_sales', zone);
+    }
+  }
+
+  if (changed) {
+    saveCreditZones();
+    if (creditSalesDialog.open || salesZonesList.childElementCount) {
+      renderCreditZones();
+      renderSales(currentSales, activeSalesRange);
+    }
+  }
+}
+
+async function applyCreditPayment(zoneIndex, amount, messageElement) {
+  const zone = creditZones[zoneIndex];
+  if (!zone) return false;
+  const remaining = creditZoneRemaining(zone);
+  const value = roundMoney(amount);
+  if (!Number.isFinite(Number(amount)) || Number(amount) <= 0 || value <= 0) {
+    showMessage(messageElement, 'Le montant payé doit être supérieur à 0.', true);
+    return false;
+  }
+  if (value > remaining) {
+    showMessage(messageElement, `Le montant ne peut pas dépasser le reste à payer (${formatMoney(remaining, zone.currency)}).`, true);
+    return false;
+  }
+
+  const now = new Date();
+  const payment = {
+    id: generateUuid(),
+    date: now.toLocaleDateString('en-CA', { timeZone: 'Africa/Lubumbashi' }),
+    time: now.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Lubumbashi', hour: '2-digit', minute: '2-digit' }),
+    amount: value,
+    currency: 'USD',
+    user: profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Utilisateur'
+  };
+  const previous = {
+    paid: zone.paid,
+    remaining: zone.remaining,
+    statut: zone.statut,
+    updatedAt: zone.updatedAt,
+    payments: [...(zone.payments || [])]
+  };
+
+  zone.paid = roundMoney(Number(zone.paid) + value);
+  zone.remaining = creditZoneRemaining(zone);
+  zone.statut = creditZoneStatus(zone);
+  zone.updatedAt = now.toISOString();
+  zone.payments = [...(zone.payments || []), payment];
+
+  if (!saveCreditZones()) {
+    Object.assign(zone, previous);
+    return false;
+  }
+
+  try {
+    await creditDbPut('credit_sales', { ...zone });
+    await creditDbPut('credit_payments', { ...payment, credit_sale_id: zone.id });
+  } catch {}
+
+  if (supabase && can('credit_sales')) {
+    creditPaymentSubmitButton.disabled = true;
+    const synced = await recordCreditPaymentOnServer(zone, payment);
+    creditPaymentSubmitButton.disabled = false;
+    if (!synced && navigator.onLine) {
+      showMessage(messageElement, 'Paiement enregistré localement ; la synchronisation sera réessayée automatiquement.', true);
+    }
+  }
+
+  renderCreditZones();
+  renderSales(currentSales, activeSalesRange);
+  showMessage(
+    messageElement,
+    zone.statut === 'payé'
+      ? 'Vente entièrement payée.'
+      : `Paiement de ${formatMoney(value, 'USD')} enregistré. Reste à payer : ${formatMoney(zone.remaining, zone.currency)}.`
+  );
+  return true;
+}
+
+function archiveCreditZone(items, saleBatchId = null, pendingBatchCreatedAt = null) {
   if (!items.some((item) => item.credit)) return false;
   if (creditZones.length >= CREDIT_ZONES_LIMIT) {
     showMessage(creditSalesMessage, 'Trop de crédits enregistrés. Archivez les anciens avant d’en ajouter un nouveau.', true);
@@ -494,8 +865,10 @@ function archiveCreditZone(items) {
     };
   });
   const firstCredit = items.find((item) => item.credit);
-  creditZones.push({
-    id: `zone-${Date.now()}`,
+  const zone = normalizeCreditZone({
+    id: generateUuid(),
+    saleBatchId,
+    pendingBatchCreatedAt,
     date: now.toLocaleDateString('en-CA', { timeZone: 'Africa/Lubumbashi' }),
     time: now.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Lubumbashi', hour: '2-digit', minute: '2-digit' }),
     client: firstCredit?.clientName || '',
@@ -505,9 +878,16 @@ function archiveCreditZone(items) {
     totalDue,
     paid,
     remaining,
-    currency: items[0]?.currency || 'CDF'
+    currency: items[0]?.currency || 'CDF',
+    payments: []
   });
-  return saveCreditZones();
+  creditZones.push(zone);
+  const saved = saveCreditZones();
+  if (saved) {
+    void creditDbPut('credit_sales', zone);
+    void registerCreditSaleOnServer(zone);
+  }
+  return saved;
 }
 let currentSales = [];
 let currentInvoices = [];
@@ -1435,17 +1815,18 @@ saleSubmitButton.addEventListener('click', async () => {
   saleSubmitButton.disabled = true;
 
   if (!navigator.onLine) {
+    const createdAt = new Date().toISOString();
     const pending = getPendingSales();
     pending.push({
       items: saleItems,
-      createdAt: new Date().toISOString()
+      createdAt
     });
     if (!savePendingSales(pending)) {
       saleAddButton.disabled = false;
       saleSubmitButton.disabled = false;
       return;
     }
-    archiveCreditZone(saleCart);
+    archiveCreditZone(saleCart, null, createdAt);
     clearSaleCart();
     resetSaleForm();
     await loadProducts();
@@ -1454,16 +1835,17 @@ saleSubmitButton.addEventListener('click', async () => {
   }
 
   showMessage(saleMessage, 'Enregistrement de la vente…');
-  const { error } = await supabase.rpc('record_sales', {
+  const { data: savedSales, error } = await supabase.rpc('record_sales', {
     p_items: saleItems
   });
   if (error) {
     // If request failed due to connection issue / timeout, fallback to pending queue
     if (!navigator.onLine || error.message?.includes('Failed to fetch') || error.message?.includes('NetworkError')) {
+      const createdAt = new Date().toISOString();
       const pending = getPendingSales();
       pending.push({
         items: saleItems,
-        createdAt: new Date().toISOString()
+        createdAt
       });
       if (!savePendingSales(pending)) {
         saleAddButton.disabled = false;
@@ -1471,7 +1853,7 @@ saleSubmitButton.addEventListener('click', async () => {
         renderSaleCart();
         return;
       }
-      archiveCreditZone(saleCart);
+      archiveCreditZone(saleCart, null, createdAt);
       clearSaleCart();
       resetSaleForm();
       await loadProducts();
@@ -1485,7 +1867,7 @@ saleSubmitButton.addEventListener('click', async () => {
     return;
   }
 
-  archiveCreditZone(saleCart);
+  archiveCreditZone(saleCart, savedSales?.[0]?.sale_batch_id || null);
   clearSaleCart();
   resetSaleForm();
   const [, salesRefreshed] = await Promise.all([loadProducts(), loadSales()]);
@@ -2002,6 +2384,8 @@ async function showInventory(userId) {
   updatePendingSalesBanner();
   if (navigator.onLine) {
     void syncPendingSales();
+    void syncPendingCreditPayments();
+    void syncCreditSalesFromServer();
   }
   await Promise.all([loadProducts(), loadSales()]);
 }
@@ -2674,6 +3058,35 @@ function renderInvoiceManagement() {
   }
 }
 
+function creditStatusByBatchId() {
+  const statuses = new Map();
+  for (const zone of creditZones) {
+    if (!zone.saleBatchId) continue;
+    const status = creditZoneStatus(zone);
+    const rank = status === 'payé' ? 2 : status === 'partiellement payé' ? 1 : 0;
+    if ((statuses.get(zone.saleBatchId)?.rank || 0) < rank) {
+      statuses.set(zone.saleBatchId, { rank, status });
+    }
+  }
+  return statuses;
+}
+
+function createCreditStatusBadge(status) {
+  const badge = document.createElement('span');
+  badge.className = 'credit-zone-status-badge';
+  if (status === 'payé') {
+    badge.classList.add('is-paid');
+    badge.textContent = 'Payé';
+  } else if (status === 'partiellement payé') {
+    badge.classList.add('is-partial');
+    badge.textContent = 'Partiellement payé';
+  } else {
+    badge.classList.add('is-unpaid');
+    badge.textContent = 'Crédit';
+  }
+  return badge;
+}
+
 function renderSales(sales, salesRange) {
   currentSales = sales;
   salesZonesList.replaceChildren();
@@ -2692,6 +3105,7 @@ function renderSales(sales, salesRange) {
     if (!zones.has(sale.sale_batch_id)) zones.set(sale.sale_batch_id, []);
     zones.get(sale.sale_batch_id).push(sale);
   }
+  const creditStatuses = creditStatusByBatchId();
 
   for (const [batchId, zoneSales] of zones) {
     const firstSale = zoneSales[0];
@@ -2704,7 +3118,11 @@ function renderSales(sales, salesRange) {
     summary.dataset.action = 'toggle-sale-zone';
     summary.dataset.id = batchId;
     summary.setAttribute('aria-expanded', 'false');
-    summary.textContent = `${formatSaleDateTime(firstSale.sold_at)} · Validé par : ${firstSale.sold_by_name || '—'} · Total : ${formatCurrencyTotals(zoneSales, (s) => s.total_amount, (s) => s.currency)}`;
+    const summaryText = document.createElement('span');
+    summaryText.textContent = `${formatSaleDateTime(firstSale.sold_at)} · Validé par : ${firstSale.sold_by_name || '—'} · Total : ${formatCurrencyTotals(zoneSales, (s) => s.total_amount, (s) => s.currency)}`;
+    summary.append(summaryText);
+    const creditStatus = creditStatuses.get(batchId)?.status;
+    if (creditStatus) summary.append(createCreditStatusBadge(creditStatus));
     zoneEl.append(summary);
 
     const detail = document.createElement('div');
@@ -3373,10 +3791,20 @@ function renderCreditZones() {
   creditZonesList.replaceChildren();
   creditZonePreview.replaceChildren();
   creditZonePreview.hidden = true;
-  creditSalesEmpty.hidden = creditZones.length > 0;
-  creditZones.forEach((zone, zoneIndex) => {
+  const showPaid = Boolean(creditShowPaidCheckbox?.checked);
+  const visibleZones = creditZones
+    .map((zone, zoneIndex) => ({ zone, zoneIndex }))
+    .filter(({ zone }) => showPaid || creditZoneRemaining(zone) > 0);
+  creditSalesEmpty.hidden = visibleZones.length > 0;
+  creditSalesEmpty.textContent = showPaid
+    ? 'Aucune vente à crédit enregistrée.'
+    : 'Aucune vente à crédit en cours.';
+
+  for (const { zone, zoneIndex } of visibleZones) {
     const zoneEl = document.createElement('article');
     zoneEl.className = 'credit-zone';
+    const remaining = creditZoneRemaining(zone);
+    const status = creditZoneStatus(zone);
 
     const displayDate = /^\d{4}-\d{2}-\d{2}$/.test(zone.date) ? formatDateOnly(zone.date) : zone.date;
     const summary = document.createElement('button');
@@ -3385,7 +3813,9 @@ function renderCreditZones() {
     summary.dataset.action = 'toggle-credit-zone';
     summary.dataset.id = String(zoneIndex);
     summary.setAttribute('aria-expanded', 'false');
-    summary.textContent = `${displayDate}${zone.time ? ` à ${zone.time}` : ''} · Client : ${zone.client || '—'}${zone.phone ? ` · Tél. : ${zone.phone}` : ''}`;
+    const summaryText = document.createElement('span');
+    summaryText.textContent = `${displayDate}${zone.time ? ` à ${zone.time}` : ''} · Client : ${zone.client || '—'}${zone.phone ? ` · Tél. : ${zone.phone}` : ''}`;
+    summary.append(summaryText, createCreditStatusBadge(status));
     zoneEl.append(summary);
 
     const detail = document.createElement('div');
@@ -3394,8 +3824,18 @@ function renderCreditZones() {
 
     const detailHeader = document.createElement('div');
     detailHeader.className = 'credit-zone-detail-header';
+    const actions = document.createElement('div');
+    actions.className = 'credit-zone-actions';
+    if (remaining > 0) {
+      const payFullButton = createActionButton('Payer tout', 'pay-full-credit-zone', String(zoneIndex), `Payer tout le reste de la vente du ${displayDate}`);
+      payFullButton.classList.add('credit-pay-full-button');
+      const payPartialButton = createActionButton('Paiement partiel', 'pay-partial-credit-zone', String(zoneIndex), `Enregistrer un paiement partiel pour la vente du ${displayDate}`);
+      payPartialButton.classList.add('credit-pay-partial-button');
+      actions.append(payFullButton, payPartialButton);
+    }
     const printButton = createActionButton('Imprimer', 'print-credit-zone', String(zoneIndex), `Imprimer la zone du ${displayDate}`);
-    detailHeader.append(printButton);
+    actions.append(printButton);
+    detailHeader.append(actions);
     detail.append(detailHeader);
 
     const tableScroll = document.createElement('div');
@@ -3426,19 +3866,45 @@ function renderCreditZones() {
 
     const footer = document.createElement('div');
     footer.className = 'credit-zone-footer';
-    footer.textContent = `Total à payer : ${formatMoney(zone.totalDue, zone.currency)} · Payé : ${formatMoney(zone.paid, zone.currency)} · Reste à payer : ${formatMoney(zone.remaining, zone.currency)}`;
+    footer.textContent = `Total : ${formatMoney(zone.totalDue, zone.currency)} · Payé : ${formatMoney(zone.paid, zone.currency)} · Reste : ${formatMoney(remaining, zone.currency)}`;
     detail.append(footer);
+
+    const history = document.createElement('div');
+    history.className = 'credit-payment-history';
+    const historyTitle = document.createElement('p');
+    historyTitle.className = 'credit-payment-history-title';
+    historyTitle.textContent = 'Historique des paiements';
+    history.append(historyTitle);
+    const payments = zone.payments || [];
+    if (payments.length) {
+      const list = document.createElement('ul');
+      for (const payment of [...payments].reverse()) {
+        const item = document.createElement('li');
+        const displayPaymentDate = /^\d{4}-\d{2}-\d{2}$/.test(payment.date) ? formatDateOnly(payment.date) : payment.date;
+        item.textContent = `${displayPaymentDate}${payment.time ? ` à ${payment.time}` : ''} · ${formatMoney(payment.amount, payment.currency || 'USD')}${payment.user ? ` · ${payment.user}` : ''}`;
+        list.append(item);
+      }
+      history.append(list);
+    } else {
+      const empty = document.createElement('p');
+      empty.className = 'empty-state';
+      empty.textContent = 'Aucun paiement enregistré.';
+      history.append(empty);
+    }
+    detail.append(history);
     zoneEl.append(detail);
 
     creditZonesList.append(zoneEl);
-  });
+  }
   creditZonesList.append(creditZonePreview);
-  creditSalesTotal.textContent = creditZones.length
-    ? `Total des zones à crédit — Reste à payer : ${formatCurrencyTotals(creditZones, (z) => z.remaining, (z) => z.currency)}`
+  const activeZones = activeCreditZones();
+  creditSalesTotal.textContent = activeZones.length
+    ? `Total des crédits en cours — Reste à payer : ${formatCurrencyTotals(activeZones, (z) => creditZoneRemaining(z), (z) => z.currency)}`
     : '';
   renderDashboard();
 }
 
+let activeCreditPaymentZoneIndex = null;
 let creditPreviewSummary = null;
 let creditPreviewFollowing = false;
 
@@ -3489,8 +3955,28 @@ creditZonesList.addEventListener('click', (event) => {
     if (!willOpen && creditPreviewSummary === button) hideCreditZonePreview();
     return;
   }
+  const zoneIndex = Number(button.dataset.id);
+  if (button.dataset.action === 'pay-full-credit-zone' || button.dataset.action === 'pay-partial-credit-zone') {
+    const zone = creditZones[zoneIndex];
+    if (!zone || !can('credit_sales')) return;
+    if (button.dataset.action === 'pay-full-credit-zone') {
+      void applyCreditPayment(zoneIndex, creditZoneRemaining(zone), creditSalesMessage);
+      return;
+    }
+    activeCreditPaymentZoneIndex = zoneIndex;
+    const remaining = creditZoneRemaining(zone);
+    creditPaymentTotal.textContent = formatMoney(zone.totalDue, zone.currency);
+    creditPaymentPaid.textContent = formatMoney(zone.paid, zone.currency);
+    creditPaymentRemaining.textContent = formatMoney(remaining, zone.currency);
+    creditPaymentAmount.value = '';
+    creditPaymentAmount.max = String(remaining);
+    showMessage(creditPaymentMessage, '');
+    creditPaymentDialog.showModal();
+    creditPaymentAmount.focus();
+    return;
+  }
   if (button.dataset.action !== 'print-credit-zone') return;
-  const zone = creditZones[Number(button.dataset.id)];
+  const zone = creditZones[zoneIndex];
   if (!zone) return;
   const logoUrl = './logo%20bs%20group%20asbl.png';
   const displayDate = /^\d{4}-\d{2}-\d{2}$/.test(zone.date) ? formatDateOnly(zone.date) : zone.date;
@@ -3608,6 +4094,34 @@ creditZonePrintConfirmButton.addEventListener('click', () => {
   printDocumentContent(creditZonePrintContent);
 });
 
+creditPaymentForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (activeCreditPaymentZoneIndex === null) return;
+  const raw = creditPaymentAmount.value.trim();
+  const amount = Number(raw);
+  if (!raw || !Number.isFinite(amount) || amount <= 0) {
+    showMessage(creditPaymentMessage, 'Le montant payé doit être supérieur à 0.', true);
+    creditPaymentAmount.focus();
+    return;
+  }
+  const zone = creditZones[activeCreditPaymentZoneIndex];
+  if (!zone) return;
+  const remaining = creditZoneRemaining(zone);
+  if (amount > remaining) {
+    showMessage(creditPaymentMessage, `Le montant ne peut pas dépasser le reste à payer (${formatMoney(remaining, zone.currency)}).`, true);
+    creditPaymentAmount.focus();
+    return;
+  }
+  const ok = await applyCreditPayment(activeCreditPaymentZoneIndex, amount, creditPaymentMessage);
+  if (ok) {
+    activeCreditPaymentZoneIndex = null;
+    creditPaymentDialog.close();
+    showMessage(creditSalesMessage, creditPaymentMessage.textContent, creditPaymentMessage.classList.contains('is-error'));
+  }
+});
+
+creditShowPaidCheckbox.addEventListener('change', renderCreditZones);
+
 function clearSaleCart() {
   saleCart = [];
   editingCartIndex = null;
@@ -3707,8 +4221,9 @@ function renderDashboard() {
   dashboardInvoicesCount.textContent = String(currentInvoices.length);
   dashboardInvoicesMeta.textContent = currentInvoices.length ? `${currentInvoices.length} facture(s) chargée(s)` : 'Ouvrir pour charger';
 
-  const remainingCredit = formatCurrencyTotals(creditZones, (zone) => zone.remaining, (zone) => zone.currency);
-  dashboardCreditCount.textContent = String(creditZones.length);
+  const activeCredits = activeCreditZones();
+  const remainingCredit = formatCurrencyTotals(activeCredits, (zone) => creditZoneRemaining(zone), (zone) => zone.currency);
+  dashboardCreditCount.textContent = String(activeCredits.length);
   dashboardCreditTotal.textContent = `Reste : ${remainingCredit}`;
 
   const financeCard = document.querySelector('#dashboard-finance-card');

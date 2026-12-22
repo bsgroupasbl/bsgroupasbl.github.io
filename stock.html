@@ -674,9 +674,36 @@
           <div><p class="eyebrow">Ventes à crédit</p><h2 id="credit-sales-title">Ventes à crédit validées</h2></div>
         </div>
         <p class="app-message" id="credit-sales-message" role="status" aria-live="polite"></p>
+        <label class="credit-show-paid-toggle"><input id="credit-show-paid-checkbox" type="checkbox"> Afficher les ventes payées</label>
         <div id="credit-zones-list"></div>
         <p class="empty-state" id="credit-sales-empty">Aucune vente à crédit enregistrée.</p>
         <p class="finance-filter-result" id="credit-sales-total"></p>
+      </section>
+      </dialog>
+
+      <dialog class="workspace-dialog credit-payment-dialog" id="credit-payment-dialog" aria-labelledby="credit-payment-title">
+      <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer cette fenêtre">Fermer <span aria-hidden="true">×</span></button>
+      <section class="credit-payment-panel" aria-labelledby="credit-payment-title">
+        <div class="stock-list-heading">
+          <div><p class="eyebrow">Vente à crédit</p><h2 id="credit-payment-title">Paiement partiel</h2></div>
+        </div>
+        <p class="app-message" id="credit-payment-message" role="status" aria-live="polite"></p>
+        <div class="credit-payment-summary">
+          <p><span>Total à payer</span><strong id="credit-payment-total"></strong></p>
+          <p><span>Déjà payé</span><strong id="credit-payment-paid"></strong></p>
+          <p><span>Reste à payer</span><strong id="credit-payment-remaining"></strong></p>
+        </div>
+        <form id="credit-payment-form">
+          <div class="form-grid">
+            <label for="credit-payment-amount">Montant payé maintenant (USD) *
+              <input id="credit-payment-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+            </label>
+          </div>
+          <div class="form-actions">
+            <button class="quiet-button" type="button" data-dialog-close>Annuler</button>
+            <button class="primary-button" id="credit-payment-submit-button" type="submit">Valider <span aria-hidden="true">→</span></button>
+          </div>
+        </form>
       </section>
       </dialog>
 
