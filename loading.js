@@ -18,8 +18,7 @@ export function beginLoading(message = DEFAULT_MESSAGE) {
     visibleSince = Date.now();
     showTimer = window.setTimeout(() => {
       if (activeLoads.size === 0) return;
-      overlay.hidden = false;
-      document.body.classList.add('app-loading-active');
+      showOverlay();
     }, SHOW_DELAY_MS);
   }
 
@@ -40,8 +39,7 @@ export function beginLoading(message = DEFAULT_MESSAGE) {
       : Math.max(0, MINIMUM_VISIBLE_MS - (Date.now() - visibleSince));
     hideTimer = window.setTimeout(() => {
       if (activeLoads.size > 0) return;
-      overlay.hidden = true;
-      document.body.classList.remove('app-loading-active');
+      hideOverlay();
     }, hideDelay);
   };
 }
@@ -74,8 +72,20 @@ function updateMessage() {
   overlay.querySelector('.app-loading-message').textContent = message;
 }
 
+function showOverlay() {
+  if (!overlay.open) overlay.showModal();
+  overlay.hidden = false;
+  document.body.classList.add('app-loading-active');
+}
+
+function hideOverlay() {
+  overlay.hidden = true;
+  document.body.classList.remove('app-loading-active');
+  if (overlay.open) overlay.close();
+}
+
 function createOverlay() {
-  const loadingOverlay = document.createElement('div');
+  const loadingOverlay = document.createElement('dialog');
   loadingOverlay.className = 'app-loading-overlay';
   loadingOverlay.hidden = true;
   loadingOverlay.setAttribute('aria-hidden', 'false');
@@ -94,6 +104,7 @@ function createOverlay() {
   message.setAttribute('aria-atomic', 'true');
   message.textContent = DEFAULT_MESSAGE;
 
+  loadingOverlay.addEventListener('cancel', (event) => event.preventDefault());
   content.append(spinner, message);
   loadingOverlay.append(content);
   document.body.append(loadingOverlay);

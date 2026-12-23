@@ -50,6 +50,10 @@ Apres `dynamic-companies-permissions.sql` et les scripts de facturation utilises
 
 Redeployer ensuite `login-by-name`, `invite-user` et `manage-users` : les entreprises desactivees sont refusees a la connexion, a l'invitation et au changement d'emplacement, sans contournement pour les entreprises integrees.
 
+## Reparation de l'isolation des entreprises
+
+Ne plus relancer `dynamic-companies-permissions.sql` sur une base deja mise a jour : ce script plus ancien ecrase les fonctions et les policies installees par `enforce-company-active.sql` et `credit-partial-payments.sql`. Pour reparer une base qui a ete ecrasee ou dont les donnees BS TEAM utilisent encore `company = 'team'`, executer `repair-company-isolation.sql` en dernier. Ce script est relancable et non destructif : il rapproche `companies` et `sous_compagnies`, rattache chaque compte, article, vente et credit a la bonne `company_key`, restaure les verifications d'entreprise active, propage `sous_compagnie_id` dans `sales` et preserve les acces personnalises lors des changements de role. Redeployer ensuite les trois Edge Functions. Un compte invite qui n'a pas confirme son adresse peut etre active par un administrateur via « Definir le mot de passe », qui confirme aussi l'e-mail.
+
 ## Paiement partiel des ventes a credit
 
 Executer `credit-partial-payments.sql` dans le SQL Editor Supabase apres `dynamic-companies-permissions.sql` et `enforce-company-active.sql`. Cette migration est relancable et cree `public.credit_sales` (une ligne par vente a credit, avec `total_amount` et `paid_amount`) et `public.credit_payments` (historique des paiements avec date, montant, devise et auteur), ainsi que les fonctions `register_credit_sale` et `record_credit_payment`. Elle ne touche ni `public.sales` ni le stock : seul le montant paye de la vente existante est mis a jour, avec verification des droits `credit_sales` et de l'entreprise active. Les paiements sont aussi enregistres dans le stockage local et IndexedDB, puis synchronises automatiquement au retour de la connexion.

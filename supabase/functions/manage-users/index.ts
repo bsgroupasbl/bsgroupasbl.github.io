@@ -328,7 +328,8 @@ Deno.serve(async (request: Request) => {
       if (!check.allowed) return jsonResponse(request, { error: check.error }, 409);
     }
     const { error } = await adminClient.auth.admin.updateUserById(userId, {
-      ban_duration: payload.active ? 'none' : '876000h'
+      ban_duration: payload.active ? 'none' : '876000h',
+      ...(payload.active ? { email_confirm: true } : {})
     });
     if (error) return jsonResponse(request, { error: `Le statut du compte n’a pas pu être modifié : ${error.message}` }, 400);
     return jsonResponse(request, { success: true });
@@ -337,7 +338,7 @@ Deno.serve(async (request: Request) => {
   if (payload.action === 'set-password') {
     const password = typeof payload.password === 'string' ? payload.password : '';
     if (password.length < 8 || password.length > 256) return jsonResponse(request, { error: 'Le mot de passe doit contenir entre 8 et 256 caractères.' }, 400);
-    const { error } = await adminClient.auth.admin.updateUserById(userId, { password });
+    const { error } = await adminClient.auth.admin.updateUserById(userId, { password, email_confirm: true });
     if (error) return jsonResponse(request, { error: `Le mot de passe n’a pas pu être modifié : ${error.message}` }, 400);
     return jsonResponse(request, { success: true });
   }

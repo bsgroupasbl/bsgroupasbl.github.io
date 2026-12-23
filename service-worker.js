@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bs-pwa-v7';
+const CACHE_NAME = 'bs-pwa-v9';
 const STATIC_ASSETS = [
   './',
   './stock.html',
@@ -26,9 +26,12 @@ const STATIC_ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll(STATIC_ASSETS);
+    await cache.add('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm').catch(() => {});
+    await cache.add('https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js').catch(() => {});
+  })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -61,6 +64,24 @@ self.addEventListener('fetch', (event) => {
 
   if (isSupabaseRequest(url)) {
     event.respondWith(fetch(request));
+    return;
+  }
+
+  if (url.hostname === 'cdn.jsdelivr.net') {
+    event.respondWith((async () => {
+      const cached = await caches.match(request);
+      if (cached) return cached;
+      try {
+        const response = await fetch(request);
+        if (response && response.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          cache.put(request, response.clone());
+        }
+        return response;
+      } catch {
+        return cached || Response.error();
+      }
+    })());
     return;
   }
 

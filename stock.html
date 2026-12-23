@@ -15,14 +15,15 @@
   <title>Gestion de stock | BS GROUP</title>
   <link rel="stylesheet" href="stock.css?v=company-search-1">
   <link rel="stylesheet" href="loading.css?v=loading-1">
-  <script type="module" src="stock.js?v=company-search-1"></script>
+  <script type="module" src="stock.js?v=company-scope-2"></script>
   <script defer src="auth-wave.js?v=4"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script>
-    emailjs.init("Nq0YSbj2WGZWCY9Ri");
+    if (window.emailjs) emailjs.init("Nq0YSbj2WGZWCY9Ri");
   </script>
 </head>
 <body>
+  <div id="offline-banner" hidden style="position:fixed;top:0;left:0;right:0;z-index:10060;background:#e2a83f;color:#17313a;padding:8px 14px;text-align:center;font:600 13px/1.4 'Aptos','Segoe UI',sans-serif;">Mode hors-ligne : les ventes sont enregistrées localement et synchronisées dès le retour de la connexion.</div>
   <main class="app-shell">
     <header class="app-header">
       <a class="wordmark" href="index.html">BS GROUP <span>/ Gestion interne</span></a>
@@ -63,6 +64,7 @@
             <button class="primary-button" id="login-submit-button" type="submit">Se connecter</button>
           </form>
           <button class="quiet-button" id="show-password-reset-button" type="button" hidden>Mot de passe oublié ? Contactez l'Administrateur </button>
+          <button class="quiet-button" id="offline-resume-button" type="button" hidden>Continuer hors-ligne</button>
           <p class="app-message" id="login-message" role="status" aria-live="polite"></p>
         </section>
 

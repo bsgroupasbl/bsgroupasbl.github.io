@@ -17,6 +17,7 @@
   <script defer src="auth-wave.js?v=4"></script>
 </head>
 <body>
+  <div id="offline-banner" hidden style="position:fixed;top:0;left:0;right:0;z-index:10060;background:#e2a83f;color:#17313a;padding:8px 14px;text-align:center;font:600 13px/1.4 'Aptos','Segoe UI',sans-serif;">Mode hors-ligne : utilisez votre session locale enregistrée sur cet appareil.</div>
   <main class="auth-screen" aria-label="Authentification">
     <div class="auth-form-side">
       <a class="auth-back-link" href="index.html#activites"><span aria-hidden="true">←</span> Retour au site</a>
@@ -43,6 +44,7 @@
           <input id="company-name" name="sous_compagnie" autocomplete="organization" placeholder="Nom de la boutique" required>
           <button class="primary-button" id="login-submit-button" type="submit">Se connecter</button>
         </form>
+        <button class="primary-button" id="offline-resume-team-button" type="button" hidden style="margin-top:10px;background:transparent;color:#17313a;border:1px solid #17313a;">Continuer hors-ligne</button>
         <p class="app-message" id="login-message" role="status" aria-live="polite"></p>
         <button class="primary-button" id="pwa-install-team-button" type="button" hidden style="margin-top:10px;background:transparent;color:#17313a;border:1px solid #17313a;">Installer BS TEAM</button>
         <span class="pwa-install-status" id="pwa-install-team-status" role="status" aria-live="polite" style="display:block;margin-top:6px;font-size:13px;opacity:.8;"></span>
@@ -82,6 +84,34 @@
     const pwd = document.querySelector('#password');
     const companyInput = document.querySelector('#company-name');
     companyInput.value = localStorage.getItem('bs_sous_compagnie') || '';
+    const offlineBanner = document.querySelector('#offline-banner');
+    const offlineResumeButton = document.querySelector('#offline-resume-team-button');
+    const hasOfflineProfile = () => {
+      try {
+        const cached = JSON.parse(localStorage.getItem('bs_offline_profile_v2')
+          || localStorage.getItem('bs_offline_profile') || 'null');
+        return Boolean(cached && cached.organisationKey === 'bs-team');
+      } catch {
+        return false;
+      }
+    };
+    const syncOfflineState = () => {
+      offlineBanner.hidden = navigator.onLine;
+      offlineResumeButton.hidden = navigator.onLine || !hasOfflineProfile();
+      if (!navigator.onLine) {
+        msg.textContent = 'Hors-ligne : la connexion par mot de passe nécessite Internet. '
+          + (hasOfflineProfile() ? 'Utilisez « Continuer hors-ligne ».' : 'Aucune session locale enregistrée sur cet appareil.');
+      }
+    };
+    syncOfflineState();
+    window.addEventListener('offline', syncOfflineState);
+    window.addEventListener('online', syncOfflineState);
+    offlineResumeButton.addEventListener('click', () => {
+      if (!hasOfflineProfile()) return;
+      sessionStorage.setItem('bs_authenticated', '1');
+      localStorage.setItem('bs_organisation', 'bs-team');
+      window.location.replace('stock.html?org=bs-team');
+    });
 
     toggle.addEventListener('click', () => {
       const show = pwd.type === 'password';
@@ -90,6 +120,11 @@
     });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!navigator.onLine) {
+        msg.textContent = 'Hors-ligne : la connexion par mot de passe nécessite Internet.'
+          + (hasOfflineProfile() ? ' Utilisez « Continuer hors-ligne ».' : '');
+        return;
+      }
       btn.disabled = true;
       msg.textContent = 'Connexion en cours…';
       try {

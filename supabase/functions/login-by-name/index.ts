@@ -10,7 +10,7 @@ const allowedOrigins = new Set([
   'http://localhost:5501',
   'http://127.0.0.1:5501'
 ]);
-const builtinCompanies = new Set(['print', 'cafe', 'pharma', 'tech', 'team']);
+const builtinCompanies = new Set(['print', 'cafe', 'pharma', 'tech']);
 
 function isAdminRole(value: string) {
   const normalized = String(value || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
@@ -183,6 +183,12 @@ Deno.serve(async (request: Request) => {
 
   const { data: login, error: loginError } = await loginClient.auth.signInWithPassword({ email, password });
   if (loginError || !login.session) {
+    if (loginError?.code === 'email_not_confirmed'
+      || String(loginError?.message || '').toLowerCase().includes('email not confirmed')) {
+      return jsonResponse(request, {
+        error: 'Ce compte n’a pas encore été confirmé. Demandez à un administrateur de définir son mot de passe.'
+      }, 403);
+    }
     return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
   }
 

@@ -39,8 +39,6 @@ const organisationKey = searchParams.get('org') || localStorage.getItem('bs_orga
 const organisationName = organisationKey === 'bs-team' ? 'BS TEAM' : organisationKey === 'all' ? 'ALL' : 'BS GROUP';
 localStorage.setItem('bs_organisation', organisationKey);
 if (organisationKey === 'bs-team') {
-  const teamName = localStorage.getItem('bs_sous_compagnie') || 'BS TEAM';
-  companies.team = { name: teamName, invoiceDescription: 'VENTE DE PRODUITS ET SERVICES', pharma: false };
   const wordmark = document.querySelector('.app-header .wordmark');
   if (wordmark?.firstChild) wordmark.firstChild.textContent = 'BS TEAM ';
   const brandEyebrow = document.querySelector('.auth-form-side .auth-brand-eyebrow');
@@ -58,6 +56,8 @@ const storedCompany = localStorage.getItem('bs_company');
 let companyKey = companies[requestedCompany] ? requestedCompany : companies[storedCompany] ? storedCompany : 'print';
 let company = companies[companyKey];
 
+const offlineBanner = document.querySelector('#offline-banner');
+const offlineResumeButton = document.querySelector('#offline-resume-button');
 const loginPanel = document.querySelector('#login-panel');
 const sessionLockDialog = document.querySelector('#session-lock-dialog');
 const sessionRenewalForm = document.querySelector('#session-renewal-form');
@@ -133,6 +133,11 @@ const CREDIT_DB_NAME = 'bs-group-credit';
 const CREDIT_DB_VERSION = 1;
 const PENDING_CREDIT_SALES_STORAGE_KEY = 'bs_pending_credit_sales';
 const PENDING_CREDIT_PAYMENTS_STORAGE_KEY = 'bs_pending_credit_payments';
+const OFFLINE_COMPANIES_STORAGE_KEY = 'bs_offline_companies';
+const OFFLINE_PROFILE_STORAGE_KEY = 'bs_offline_profile_v2';
+const OFFLINE_PERMISSIONS_STORAGE_KEY = 'bs_offline_permissions_v2';
+const OFFLINE_PRODUCTS_STORAGE_KEY = 'bs_offline_products_v2';
+const OFFLINE_SALES_STORAGE_KEY = 'bs_offline_sales_v2';
 const RESTOCK_HISTORY_STORAGE_KEY = 'bs_restock_history';
 const RESTOCK_HISTORY_LIMIT = 300;
 
@@ -158,6 +163,35 @@ function writeLocalStorageArray(key, items, limit, messageElement, overflowMessa
     showMessage(messageElement, fallbackMessage, true);
     return false;
   }
+}
+
+function writeOfflineCache(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readOfflineCache(key, fallback = null) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function isOfflineNetworkError(error) {
+  if (!navigator.onLine) return true;
+  if (!error) return false;
+  return error.status === 0
+    || /failed to fetch|networkerror|network request failed|fetch failed|load failed/i.test(String(error.message || error));
+}
+
+function offlineScope() {
+  return `${organisationKey}:${companyKey}`;
 }
 
 function generateUuid() {
@@ -284,9 +318,19 @@ async function syncPendingSales() {
   }
 }
 
+function syncOfflineBanner() {
+  if (offlineBanner) offlineBanner.hidden = navigator.onLine;
+}
+
+syncOfflineBanner();
+window.addEventListener('offline', syncOfflineBanner);
 window.addEventListener('online', () => {
+  syncOfflineBanner();
   void syncPendingSales();
   void syncPendingCreditPayments();
+  if (profile) {
+    void Promise.all([loadCompanyDirectory(true), loadProducts(), loadSales()]);
+  }
 });
 const salePriceCurrencyField = document.querySelector('#sale-price-currency-field');
 const saleUnitPriceInput = document.querySelector('#sale-unit-price');
@@ -516,7 +560,7 @@ function creditZoneStatus(zone) {
 }
 
 function activeCreditZones() {
-  return creditZones.filter((zone) => creditZoneRemaining(zone) > 0);
+  return creditZones.filter((zone) => (!zone.company || zone.company === companyKey) && creditZoneRemaining(zone) > 0);
 }
 
 function normalizeCreditZone(zone) {
@@ -529,6 +573,7 @@ function normalizeCreditZone(zone) {
       : generateUuid(),
     saleBatchId: zone.saleBatchId || null,
     pendingBatchCreatedAt: zone.pendingBatchCreatedAt || null,
+    company: zone.company || null,
     totalDue,
     paid,
     remaining: Math.max(0, roundMoney(totalDue - paid)),
@@ -692,7 +737,7 @@ async function syncPendingCreditPayments() {
 async function syncCreditSalesFromServer() {
   if (!supabase || !navigator.onLine || !can('credit_sales')) return;
   const [{ data: serverSales, error: salesError }, { data: serverPayments, error: paymentsError }] = await Promise.all([
-    supabase.from('credit_sales').select('*'),
+    supabase.from('credit_sales').select('*').eq('company', companyKey),
     supabase.from('credit_payments').select('*')
   ]);
   if (salesError || paymentsError || !Array.isArray(serverSales)) return;
@@ -727,6 +772,7 @@ async function syncCreditSalesFromServer() {
       zone = normalizeCreditZone({
         id: serverSale.id,
         saleBatchId: serverSale.sale_batch_id || null,
+        company: serverSale.company || companyKey,
         date: String(serverSale.created_at || '').slice(0, 10),
         time: String(serverSale.created_at || '').slice(11, 16),
         client: serverSale.client || '',
@@ -869,6 +915,7 @@ function archiveCreditZone(items, saleBatchId = null, pendingBatchCreatedAt = nu
     id: generateUuid(),
     saleBatchId,
     pendingBatchCreatedAt,
+    company: companyKey,
     date: now.toLocaleDateString('en-CA', { timeZone: 'Africa/Lubumbashi' }),
     time: now.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Lubumbashi', hour: '2-digit', minute: '2-digit' }),
     client: firstCredit?.clientName || '',
@@ -1262,6 +1309,26 @@ sessionRenewalForm.addEventListener('submit', async (event) => {
   await authenticate(sessionRenewalForm, sessionRenewalButton, sessionRenewalMessage, 'Vérification des identifiants…');
 });
 
+offlineResumeButton?.addEventListener('click', async () => {
+  const cached = readOfflineCache(OFFLINE_PROFILE_STORAGE_KEY);
+  if (!cached || cached.organisationKey !== organisationKey) {
+    showMessage(loginMessage, 'Aucune session locale enregistrée pour cet appareil.', true);
+    return;
+  }
+  if (sessionLockDialog.open) sessionLockDialog.close();
+  sessionLocked = false;
+  lockedUserId = undefined;
+  sessionStorage.setItem('bs_authenticated', '1');
+  await enterWorkspace({
+    company: cached.company,
+    sous_compagnie_id: cached.sous_compagnie_id || null,
+    role: cached.role,
+    first_name: cached.first_name,
+    last_name: cached.last_name
+  }, cached.userId);
+  showMessage(inventoryMessage, 'Mode hors-ligne : les données affichées proviennent de cet appareil.');
+});
+
 togglePasswordVisibilityButton.addEventListener('click', () => {
   const showPassword = passwordInput.type === 'password';
   passwordInput.type = showPassword ? 'text' : 'password';
@@ -1600,43 +1667,43 @@ cancelEditButton.addEventListener('click', cancelEdit);
 
 productForm.addEventListener('input', syncProductEntryMode);
 stockIntakeAddButton.addEventListener('click', prefillProductFormFromSale);
-async function getMySousCompagnieId() {
-  if (isAdminRole(profile?.role) && organisationKey !== 'bs-team') return null;
-  const scName = localStorage.getItem('bs_sous_compagnie');
-  if (!scName) return null;
-  const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
-  return sc?.id ?? null;
+async function resolveBsTeamCompanyKey(profileData = profile) {
+  if (organisationKey !== 'bs-team') return null;
+  let sousCompagnieId = profileData?.sous_compagnie_id || null;
+  if (!sousCompagnieId) {
+    const scName = localStorage.getItem('bs_sous_compagnie');
+    if (scName) {
+      const { data: sc } = await supabase
+        .from('sous_compagnies')
+        .select('id')
+        .ilike('nom', scName)
+        .maybeSingle();
+      sousCompagnieId = sc?.id || null;
+    }
+  }
+  if (!sousCompagnieId) return null;
+  const cachedKey = Object.entries(companies)
+    .find(([, value]) => value.sousCompagnieId === sousCompagnieId)?.[0];
+  if (cachedKey) return cachedKey;
+  const { data } = await supabase
+    .from('companies')
+    .select('company_key')
+    .eq('sous_compagnie_id', sousCompagnieId)
+    .eq('actif', true)
+    .limit(1);
+  return data?.[0]?.company_key || null;
 }
 
-let bsTeamSousCompagnieIds = [];
-async function getBsTeamSousCompagnieIds() {
-  if (bsTeamSousCompagnieIds.length) return bsTeamSousCompagnieIds;
-  const { data } = await supabase.from('sous_compagnies').select('id').eq('compagnie_mere', 'BS TEAM');
-  bsTeamSousCompagnieIds = (data || []).map((row) => row.id);
-  return bsTeamSousCompagnieIds;
+async function getMySousCompagnieId() {
+  if (isAdminRole(profile?.role) && organisationKey !== 'bs-team') return null;
+  const key = await resolveBsTeamCompanyKey();
+  return key ? (companies[key]?.sousCompagnieId || null) : null;
 }
 
 async function applyCompanyScope(query, companyValue) {
-  if (isAdminRole(profile?.role) && organisationKey === 'bs-team') {
-    const ids = await getBsTeamSousCompagnieIds();
-    if (ids.length) return query.in('sous_compagnie_id', ids);
-    return query.eq('company', '__aucune__');
-  }
-  if (organisationKey === 'bs-team' || !isAdminRole(profile?.role)) {
-    const scName = localStorage.getItem('bs_sous_compagnie');
-    if (scName) {
-      const { data: sc } = await supabase.from('sous_compagnies').select('id').ilike('nom', scName).maybeSingle();
-      if (sc?.id) {
-        if (organisationKey === 'bs-team') return query.eq('sous_compagnie_id', sc.id);
-        return query.or(`sous_compagnie_id.eq.${sc.id},sous_compagnie_id.is.null`);
-      }
-      if (organisationKey === 'bs-team') return query.eq('company', '__aucune__');
-      return query.eq('company', companyValue);
-    }
-    if (organisationKey === 'bs-team') return query.eq('company', '__aucune__');
-    return query.eq('company', companyValue);
-  }
-  return query;
+  const key = companyValue || companyKey;
+  if (!key) return query.eq('company', '__aucune__');
+  return query.eq('company', key);
 }
 
 productForm.addEventListener('submit', async (event) => {
@@ -2200,12 +2267,20 @@ async function initialize() {
         .select('role')
         .eq('user_id', session.user.id)
         .maybeSingle();
-      if (profileError || !sessionProfile) {
+      if (profileError && isOfflineNetworkError(profileError)) {
+        const cached = readOfflineCache(OFFLINE_PROFILE_STORAGE_KEY);
+        if (cached && cached.userId === session.user.id) {
+          await showInventory(session.user.id);
+        } else {
+          showMessage(loginMessage, 'Hors-ligne : aucune session locale enregistrée sur cet appareil.', true);
+          showLogin();
+        }
+      } else if (profileError || !sessionProfile) {
         await supabase.auth.signOut({ scope: 'local' });
         sessionStorage.removeItem('bs_authenticated');
         const message = profileError
           ? friendlyError(profileError)
-          : 'Aucun r�le n�est attribu� � ce compte.';
+          : 'Aucun rôle n’est attribué à ce compte.';
         showMessage(loginMessage, message, true);
         showLogin();
       } else {
@@ -2234,6 +2309,17 @@ async function initialize() {
 }
 
 async function authenticate(form, button, message, pendingMessage) {
+  if (!navigator.onLine) {
+    const cached = readOfflineCache(OFFLINE_PROFILE_STORAGE_KEY);
+    showMessage(message, 'Connexion impossible hors-ligne. '
+      + (cached && cached.organisationKey === organisationKey
+        ? 'Utilisez « Continuer hors-ligne » pour reprendre votre session locale.'
+        : 'Reconnectez-vous une fois la connexion Internet rétablie pour activer le mode hors-ligne.'), true);
+    if (offlineResumeButton) {
+      offlineResumeButton.hidden = !cached || cached.organisationKey !== organisationKey;
+    }
+    return;
+  }
   button.disabled = true;
   showMessage(message, pendingMessage);
   const formData = new FormData(form);
@@ -2255,6 +2341,17 @@ async function authenticate(form, button, message, pendingMessage) {
   });
   button.disabled = false;
   if (error || !data?.session) {
+    if (isOfflineNetworkError(error)) {
+      const cached = readOfflineCache(OFFLINE_PROFILE_STORAGE_KEY);
+      showMessage(message, 'Connexion au serveur impossible. '
+        + (cached && cached.organisationKey === organisationKey
+          ? 'Utilisez « Continuer hors-ligne » pour reprendre votre session locale.'
+          : 'Réessayez dès que la connexion Internet est rétablie.'), true);
+      if (offlineResumeButton) {
+        offlineResumeButton.hidden = !cached || cached.organisationKey !== organisationKey;
+      }
+      return;
+    }
     if (showPasswordResetButton) showPasswordResetButton.hidden = false;
     if (sessionLocked && showRenewalPasswordResetButton) showRenewalPasswordResetButton.hidden = false;
     showMessage(message, data?.error || await loginFunctionErrorMessage(error), true);
@@ -2264,6 +2361,7 @@ async function authenticate(form, button, message, pendingMessage) {
   if (showPasswordResetButton) showPasswordResetButton.hidden = true;
   if (showRenewalPasswordResetButton) showRenewalPasswordResetButton.hidden = true;
   if (!sessionLocked) companyKey = selectedCompany;
+  if (organisationKey === 'bs-group') localStorage.removeItem('bs_sous_compagnie');
   const { error: sessionError } = await supabase.auth.setSession(data.session);
   if (sessionError) {
     showMessage(message, friendlyError(sessionError), true);
@@ -2288,11 +2386,29 @@ async function showInventory(userId) {
     return;
   }
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('profiles')
-    .select('company, role, first_name, last_name')
+    .select('company, sous_compagnie_id, role, first_name, last_name')
     .eq('user_id', userId)
     .maybeSingle();
+  if (error && isOfflineNetworkError(error)) {
+    const cached = readOfflineCache(OFFLINE_PROFILE_STORAGE_KEY);
+    if (cached && cached.userId === userId) {
+      data = {
+        company: cached.company,
+        sous_compagnie_id: cached.sous_compagnie_id || null,
+        role: cached.role,
+        first_name: cached.first_name,
+        last_name: cached.last_name
+      };
+      error = null;
+    } else {
+      const message = 'Hors-ligne : aucune session locale enregistrée sur cet appareil. Connectez-vous avec une connexion Internet pour initialiser le mode hors-ligne.';
+      if (sessionLocked) showMessage(sessionRenewalMessage, message, true);
+      else showMessage(loginMessage, message, true);
+      return;
+    }
+  }
   if (error || !data) {
     const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
     const message = error ? friendlyError(error) : 'Aucun rôle n’est attribué à ce compte.';
@@ -2304,14 +2420,14 @@ async function showInventory(userId) {
 
   const workspaceCompanyKey = isAdminRole(data.role)
     ? null
-    : (organisationKey === 'bs-team' ? 'team' : data.company);
+    : (organisationKey === 'bs-team' ? await resolveBsTeamCompanyKey(data) : data.company);
   if (workspaceCompanyKey) {
     const { data: companyState, error: companyError } = await supabase
       .from('companies')
       .select('actif')
       .eq('company_key', workspaceCompanyKey)
       .maybeSingle();
-    if (companyError || !companyState || companyState.actif === false) {
+    if (!isOfflineNetworkError(companyError) && (companyError || !companyState || companyState.actif === false)) {
       await supabase.auth.signOut({ scope: 'local' });
       sessionStorage.removeItem('bs_authenticated');
       const message = 'Cette entreprise est désactivée. Contactez un administrateur.';
@@ -2321,11 +2437,29 @@ async function showInventory(userId) {
     }
   }
 
+  await enterWorkspace(data, userId);
+}
+
+async function enterWorkspace(data, userId) {
   activeUserId = userId;
   profile = data;
+  writeOfflineCache(OFFLINE_PROFILE_STORAGE_KEY, {
+    userId,
+    company: data.company,
+    sous_compagnie_id: data.sous_compagnie_id || null,
+    role: data.role,
+    first_name: data.first_name,
+    last_name: data.last_name,
+    organisationKey
+  });
   await loadUserPermissions(userId);
-  if (organisationKey === 'bs-team') companyKey = 'team';
-  else if (!isAdminRole(profile.role)) companyKey = profile.company;
+  if (organisationKey === 'bs-team') {
+    companyKey = (await resolveBsTeamCompanyKey())
+      || (isAdminRole(profile.role) ? null : profile.company)
+      || companyKey;
+  } else if (!isAdminRole(profile.role)) {
+    companyKey = profile.company;
+  }
   if (companyKey && !companies[companyKey]) {
     await hydrateCompanies([companyKey]);
     if (!companies[companyKey]) {
@@ -2341,19 +2475,19 @@ async function showInventory(userId) {
       }));
     }
   }
-  if (organisationKey === 'bs-team' && !companySelect.querySelector('option[value="team"]')) {
-    const teamOption = document.createElement('option');
-    teamOption.value = 'team';
-    teamOption.textContent = companies.team.name;
-    companySelect.append(teamOption);
+  if (organisationKey === 'bs-team' && !companies[companyKey]) {
+    companyKey = Object.entries(companies)
+      .find(([, value]) => String(value.compagnieMere) === 'BS TEAM')?.[0]
+      || companyKey;
   }
   companySelect.value = companyKey;
+  if (!companySelect.value && companySelect.options.length) companyKey = companySelect.value;
   syncCompanyDisplay();
   loginPanel.hidden = true;
   passwordResetPanel.hidden = true;
   passwordSetupPanel.hidden = true;
   inventoryPanel.hidden = false;
-  companySwitcher.hidden = !can('switch_company') || organisationKey === 'bs-team';
+  companySwitcher.hidden = !can('switch_company') || (organisationKey === 'bs-team' && !isAdminRole(profile?.role));
   inviteUserPanel.hidden = !can('manage_users');
   productForm.hidden = !can('edit_stock');
   openStockEntryButton.hidden = !can('edit_stock');
@@ -2441,6 +2575,10 @@ function showLogin() {
   inventoryPanel.hidden = true;
   loginPanel.hidden = false;
   loginForm.reset();
+  if (offlineResumeButton) {
+    const cached = readOfflineCache(OFFLINE_PROFILE_STORAGE_KEY);
+    offlineResumeButton.hidden = navigator.onLine || !cached || cached.organisationKey !== organisationKey;
+  }
   products = [];
   stockRows.replaceChildren();
   trashRows.replaceChildren();
@@ -2643,8 +2781,14 @@ function closeWorkspaceDialogs() {
 }
 
 function syncCompanyDisplay() {
-  company = companies[companyKey] || companies.print;
-  companyKey = companies[companyKey] ? companyKey : 'print';
+  if (!companies[companyKey]) {
+    const fallback = organisationKey === 'bs-team'
+      ? Object.entries(companies).find(([key, value]) => key !== 'team' && String(value.compagnieMere) === 'BS TEAM' && value.actif !== false)?.[0]
+      : Object.keys(companies).find((key) => key !== 'team' && companies[key]?.actif !== false) || 'print';
+    if (fallback) companyKey = fallback;
+  }
+  company = companies[companyKey] || Object.values(companies).find((value) => value?.actif !== false) || companies.print;
+  companyKey = companies[companyKey] ? companyKey : Object.keys(companies).find((key) => companies[key] === company) || 'print';
   localStorage.setItem('bs_company', companyKey);
   document.querySelector('#inventory-company').textContent = company.name;
   document.querySelector('#batch-field').hidden = !company.pharma;
@@ -2695,8 +2839,10 @@ async function hydrateCompanies(keys) {
 }
 
 function companySelectAllows(key, value, options) {
-  if (!options.all && key === 'team' && organisationKey !== 'bs-team') return false;
+  if (key === 'team') return false;
   if (value.actif === false && key !== options.selected) return false;
+  if (organisationKey === 'bs-group' && String(value.compagnieMere || 'BS GROUP') === 'BS TEAM') return false;
+  if (organisationKey === 'bs-team' && String(value.compagnieMere || '') !== 'BS TEAM') return false;
   if (typeof options.filter === 'function') return options.filter(key, value);
   return true;
 }
@@ -2809,8 +2955,17 @@ async function loadCompanyDirectory(force = false) {
     .limit(COMPANY_DIRECTORY_LIMIT);
   if (organisationKey !== 'all') query = query.eq('compagnie_mere', organisationName);
   const { data, error } = await query;
-  if (error) return;
-  await hydrateCompanies([requestedCompany, storedCompany, companyKey]);
+  if (error || !data) {
+    const cached = readOfflineCache(OFFLINE_COMPANIES_STORAGE_KEY, []);
+    const records = Array.isArray(cached) ? cached : [];
+    if (records.length) {
+      companyDirectoryLoaded = true;
+      applyCompanyRecords(records);
+    }
+    return;
+  }
+  writeOfflineCache(OFFLINE_COMPANIES_STORAGE_KEY, data);
+  if (navigator.onLine) await hydrateCompanies([requestedCompany, storedCompany, companyKey]);
   companyDirectoryLoaded = true;
   applyCompanyRecords(data);
 }
@@ -2822,8 +2977,14 @@ async function loadUserPermissions(userId) {
     .from('user_permissions')
     .select('permission_key, allowed')
     .eq('user_id', userId);
-  if (error) return;
-  for (const row of data || []) {
+  let rows = data;
+  if (error || !rows) {
+    const cached = readOfflineCache(`${OFFLINE_PERMISSIONS_STORAGE_KEY}:${userId}`, []);
+    rows = Array.isArray(cached) ? cached : [];
+  } else {
+    writeOfflineCache(`${OFFLINE_PERMISSIONS_STORAGE_KEY}:${userId}`, rows);
+  }
+  for (const row of rows || []) {
     if (permissionKeys.includes(row.permission_key)) userPermissions.set(row.permission_key, Boolean(row.allowed));
   }
 }
@@ -2877,7 +3038,7 @@ async function loadProducts() {
   showMessage(inventoryMessage, 'Chargement du stock…');
   let query = supabase
     .from('inventory')
-    .select('id, name, sku, quantity, unit, unit_price, price_currency, threshold, batch, expiry, expiry_alert_months, sous_compagnie_id')
+    .select('id, company, name, sku, quantity, unit, unit_price, price_currency, threshold, batch, expiry, expiry_alert_months, sous_compagnie_id')
     .is('deleted_at', null)
     .order('name');
   query = await applyCompanyScope(query, companyKey);
@@ -2887,6 +3048,22 @@ async function loadProducts() {
       sessionStorage.removeItem('bs_authenticated');
       await supabase.auth.signOut({ scope: 'local' });
       showLogin();
+      return false;
+    }
+    if (isOfflineNetworkError(error)) {
+      const cached = readOfflineCache(`${OFFLINE_PRODUCTS_STORAGE_KEY}:${offlineScope()}`);
+      if (cached && Array.isArray(cached.items) && (!cached.company || cached.company === companyKey) && requestId === productsLoadRequestId) {
+        products = cached.items.filter((item) => !item.company || item.company === companyKey);
+        showMessage(inventoryMessage, 'Mode hors-ligne : stock affiché depuis le cache de cet appareil.');
+        syncProductEntryMode();
+        populateSaleProducts();
+        renderStockAlerts();
+        renderProducts();
+        return true;
+      }
+      if (requestId === productsLoadRequestId) {
+        showMessage(inventoryMessage, 'Mode hors-ligne : aucun stock enregistré localement pour cet emplacement.', true);
+      }
       return false;
     }
     if (requestId === productsLoadRequestId) {
@@ -2900,6 +3077,7 @@ async function loadProducts() {
   }
   if (requestId !== productsLoadRequestId) return false;
   products = data || [];
+  writeOfflineCache(`${OFFLINE_PRODUCTS_STORAGE_KEY}:${offlineScope()}`, { company: companyKey, items: products });
   showMessage(inventoryMessage, '');
   syncProductEntryMode();
   populateSaleProducts();
@@ -2979,6 +3157,16 @@ async function loadSales() {
         showLogin();
         return false;
       }
+      if (isOfflineNetworkError(error)) {
+        const cached = readOfflineCache(`${OFFLINE_SALES_STORAGE_KEY}:${offlineScope()}`);
+        if (cached && Array.isArray(cached.items) && (!cached.company || cached.company === companyKey) && requestId === salesLoadRequestId) {
+          const cachedSales = cached.items.filter((row) => (!row.company || row.company === companyKey)
+            && (!row.sold_at || (row.sold_at >= salesRange.start && row.sold_at < salesRange.end)));
+          renderSales(cachedSales, salesRange);
+          showMessage(saleMessage, 'Mode hors-ligne : ventes affichées depuis le cache de cet appareil.');
+          return true;
+        }
+      }
       const schemaColumns = ['sold_by_name', 'sale_batch_id', 'batch_position'];
       const message = schemaColumns.some((column) => error.message?.includes(column))
         ? `Mise à jour SQL requise (supabase/upgrade-companies-sales.sql) : ${error.message}`
@@ -2991,6 +3179,7 @@ async function loadSales() {
     if (!data || data.length < pageSize) break;
   }
 
+  writeOfflineCache(`${OFFLINE_SALES_STORAGE_KEY}:${offlineScope()}`, { company: companyKey, items: sales, range: salesRange });
   renderSales(sales, salesRange);
   showMessage(saleMessage, '');
   return true;
@@ -3794,7 +3983,8 @@ function renderCreditZones() {
   const showPaid = Boolean(creditShowPaidCheckbox?.checked);
   const visibleZones = creditZones
     .map((zone, zoneIndex) => ({ zone, zoneIndex }))
-    .filter(({ zone }) => showPaid || creditZoneRemaining(zone) > 0);
+    .filter(({ zone }) => (!zone.company || zone.company === companyKey)
+      && (showPaid || creditZoneRemaining(zone) > 0));
   creditSalesEmpty.hidden = visibleZones.length > 0;
   creditSalesEmpty.textContent = showPaid
     ? 'Aucune vente à crédit enregistrée.'
