@@ -559,8 +559,26 @@ function creditZoneStatus(zone) {
   return Number(zone.paid) > 0 ? 'partiellement payé' : 'crédit';
 }
 
+function migrateCreditZonesToCompany() {
+  if (!companyKey) return false;
+  let changed = false;
+  for (const zone of creditZones) {
+    if (zone.company) continue;
+    if (zone.saleBatchId && currentSales.some((sale) => sale.sale_batch_id === zone.saleBatchId)) {
+      zone.company = companyKey;
+      changed = true;
+    }
+  }
+  if (changed) saveCreditZones();
+  return changed;
+}
+
+function creditZoneMatchesCompany(zone) {
+  return zone?.company === companyKey;
+}
+
 function activeCreditZones() {
-  return creditZones.filter((zone) => (!zone.company || zone.company === companyKey) && creditZoneRemaining(zone) > 0);
+  return creditZones.filter((zone) => creditZoneMatchesCompany(zone) && creditZoneRemaining(zone) > 0);
 }
 
 function normalizeCreditZone(zone) {
@@ -791,7 +809,11 @@ async function syncCreditSalesFromServer() {
       continue;
     }
 
-    if (serverPaid > Number(zone.paid) || (serverSale.sale_batch_id && !zone.saleBatchId)) {
+    const shouldUpdate = serverPaid > Number(zone.paid)
+      || (serverSale.sale_batch_id && !zone.saleBatchId)
+      || (!zone.company && (serverSale.company || companyKey));
+    if (shouldUpdate) {
+      zone.company = serverSale.company || zone.company || companyKey;
       zone.saleBatchId = serverSale.sale_batch_id || zone.saleBatchId || null;
       zone.totalDue = roundMoney(serverSale.total_amount);
       zone.paid = Math.max(roundMoney(zone.paid), serverPaid);
@@ -3181,9 +3203,12 @@ async function loadSales() {
 
   writeOfflineCache(`${OFFLINE_SALES_STORAGE_KEY}:${offlineScope()}`, { company: companyKey, items: sales, range: salesRange });
   renderSales(sales, salesRange);
+  currentSales = sales;
+  migrateCreditZonesToCompany();
   showMessage(saleMessage, '');
   return true;
 }
+  renderCreditZones();
 
 async function loadInvoiceManagement() {
   const requestId = ++invoicesLoadRequestId;
@@ -3250,9 +3275,9 @@ function renderInvoiceManagement() {
 function creditStatusByBatchId() {
   const statuses = new Map();
   for (const zone of creditZones) {
-    if (!zone.saleBatchId) continue;
+    if (!zone.saleBatchId || !creditZoneMatchesCompany(zone)) continue;
     const status = creditZoneStatus(zone);
-    const rank = status === 'payé' ? 2 : status === 'partiellement payé' ? 1 : 0;
+    const rank = status === 'payAc' ? 2 : status === 'partiellement payAc' ? 1 : 0;
     if ((statuses.get(zone.saleBatchId)?.rank || 0) < rank) {
       statuses.set(zone.saleBatchId, { rank, status });
     }
@@ -3278,6 +3303,7 @@ function createCreditStatusBadge(status) {
 
 function renderSales(sales, salesRange) {
   currentSales = sales;
+  migrateCreditZonesToCompany();
   salesZonesList.replaceChildren();
   saleZonePreview.replaceChildren();
   saleZonePreview.hidden = true;
@@ -3983,7 +4009,7 @@ function renderCreditZones() {
   const showPaid = Boolean(creditShowPaidCheckbox?.checked);
   const visibleZones = creditZones
     .map((zone, zoneIndex) => ({ zone, zoneIndex }))
-    .filter(({ zone }) => (!zone.company || zone.company === companyKey)
+    .filter(({ zone }) => creditZoneMatchesCompany(zone)
       && (showPaid || creditZoneRemaining(zone) > 0));
   creditSalesEmpty.hidden = visibleZones.length > 0;
   creditSalesEmpty.textContent = showPaid
