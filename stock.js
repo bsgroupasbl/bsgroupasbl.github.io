@@ -3276,9 +3276,12 @@ function creditStatusByBatchId() {
   const statuses = new Map();
   for (const zone of creditZones) {
     if (!zone.saleBatchId || !creditZoneMatchesCompany(zone)) continue;
-    const status = creditZoneStatus(zone);
-    const rank = status === 'payAc' ? 2 : status === 'partiellement payAc' ? 1 : 0;
-    if ((statuses.get(zone.saleBatchId)?.rank || 0) < rank) {
+    const remaining = creditZoneRemaining(zone);
+    const paid = Number(zone.paid) > 0;
+    const rank = remaining <= 0 ? 2 : (paid ? 1 : 0);
+    const status = remaining <= 0 ? 'paye' : (paid ? 'partiel' : 'credit');
+    const existing = statuses.get(zone.saleBatchId);
+    if (!existing || rank >= existing.rank) {
       statuses.set(zone.saleBatchId, { rank, status });
     }
   }
@@ -3288,10 +3291,10 @@ function creditStatusByBatchId() {
 function createCreditStatusBadge(status) {
   const badge = document.createElement('span');
   badge.className = 'credit-zone-status-badge';
-  if (status === 'payé') {
+  if (status === 'paye' || status === 'payé') {
     badge.classList.add('is-paid');
     badge.textContent = 'Payé';
-  } else if (status === 'partiellement payé') {
+  } else if (status === 'partiel' || String(status).startsWith('partiellement')) {
     badge.classList.add('is-partial');
     badge.textContent = 'Partiellement payé';
   } else {
@@ -3926,8 +3929,7 @@ function normalizeProductName(value) {
 function renderSaleCart() {
   saleCartSection.hidden = saleCart.length === 0;
   saleCartRows.replaceChildren();
-  const normalItems = saleCart.filter((item) => !item.credit);
-  saleSubmitButton.disabled = normalItems.length === 0 || !profile;
+  saleSubmitButton.disabled = saleCart.length === 0 || !profile;
   let total = 0;
 
   saleCart.forEach((item, index) => {
