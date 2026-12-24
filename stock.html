@@ -13,9 +13,9 @@
   <link rel="manifest" href="manifest-bs-team.json">
   <link rel="apple-touch-icon" href="icon-bs-team-192.png">
   <title>Gestion de stock | BS GROUP</title>
-  <link rel="stylesheet" href="stock.css?v=company-search-5">
+  <link rel="stylesheet" href="stock.css?v=company-search-6">
   <link rel="stylesheet" href="loading.css?v=loading-2">
-  <script type="module" src="stock.js?v=company-scope-4"></script>
+  <script type="module" src="stock.js?v=company-scope-5"></script>
   <script defer src="auth-wave.js?v=4"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script>
@@ -176,7 +176,18 @@
 
       <section class="stock-alerts" id="stock-alerts" aria-labelledby="stock-alerts-title" aria-live="polite" hidden>
         <h2 id="stock-alerts-title">Alertes de stock</h2>
-        <ul class="stock-alert-list" id="stock-alert-list"></ul>
+        <div class="stock-alerts-grid">
+          <section class="stock-alerts-column" aria-labelledby="stock-alerts-stock-title">
+            <h3 class="stock-alerts-column-title" id="stock-alerts-stock-title">Alertes stock <span class="stock-alerts-count" id="stock-alerts-stock-count">0</span></h3>
+            <ul class="stock-alert-list" id="stock-alert-list"></ul>
+            <p class="stock-alerts-empty" id="stock-alerts-stock-empty" hidden>Aucune alerte de stock.</p>
+          </section>
+          <section class="stock-alerts-column" aria-labelledby="stock-alerts-expiry-title">
+            <h3 class="stock-alerts-column-title" id="stock-alerts-expiry-title">Alertes date d'expiration <span class="stock-alerts-count" id="stock-alerts-expiry-count">0</span></h3>
+            <ul class="stock-alert-list" id="stock-alert-expiry-list"></ul>
+            <p class="stock-alerts-empty" id="stock-alerts-expiry-empty" hidden>Aucune alerte de date d'expiration.</p>
+          </section>
+        </div>
       </section>
 
       <section class="dashboard-strip" id="dashboard-strip" aria-labelledby="dashboard-title">

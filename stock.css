@@ -118,6 +118,11 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .inventory-session-actions { align-items: end; display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
 .stock-alerts { background: linear-gradient(135deg, #fff5e8, #fffdf8); border: 1px solid rgba(226, 168, 63, 0.5); border-left: 4px solid var(--coral); border-radius: 6px; margin-top: 20px; padding: 16px 18px; }
 .stock-alerts h2 { font-family: var(--sans); font-size: 1rem; font-weight: bold; margin: 0 0 10px; }
+.stock-alerts-grid { display: grid; gap: 14px; }
+.stock-alerts-column { min-width: 0; }
+.stock-alerts-column-title { align-items: center; display: flex; font-family: var(--sans); font-size: 0.86rem; font-weight: bold; gap: 8px; margin: 0 0 8px; }
+.stock-alerts-count { background: var(--ink); border-radius: 999px; color: var(--white); font-size: 0.72rem; font-weight: normal; padding: 1px 8px; }
+.stock-alerts-empty { color: var(--muted); font-size: 0.78rem; margin: 4px 0 0; }
 .stock-alert-list { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
 .stock-alert { background: rgba(255, 253, 248, 0.9); border-left: 3px solid var(--gold); border-radius: 3px; font-size: 0.85rem; padding: 10px 12px; }
 .stock-alert-expiry { border-left-color: var(--gold); }
@@ -556,6 +561,12 @@ td:first-child { font-weight: bold; }
   .sales-panel, .sales-history { width: 100%; }
 
   .stock-alerts { margin-bottom: 10px; }
+  .stock-alerts-grid { gap: 16px; grid-template-columns: 1fr 1fr; }
+  .stock-alerts h2 { font-size: 0.92rem; margin-bottom: 8px; }
+  .stock-alerts-column-title { font-size: 0.8rem; margin-bottom: 6px; }
+  .stock-alert-list { gap: 6px; }
+  .stock-alert { font-size: 0.76rem; line-height: 1.25; padding: 6px 10px; }
+  .stock-alert-expired { background: #fdeee9; border-left-color: #c0392b; color: #8e2417; }
   .dashboard-strip { margin: 0 auto 14px; padding: 12px 14px; width: 100%; }
   .dashboard-strip .stock-list-heading { align-items: end; margin-bottom: 10px; }
   .dashboard-strip .eyebrow { margin-bottom: 4px; }

@@ -491,6 +491,11 @@ const loginMessage = document.querySelector('#login-message');
 const inventoryMessage = document.querySelector('#inventory-message');
 const stockAlerts = document.querySelector('#stock-alerts');
 const stockAlertList = document.querySelector('#stock-alert-list');
+const stockAlertExpiryList = document.querySelector('#stock-alert-expiry-list');
+const stockAlertsStockCount = document.querySelector('#stock-alerts-stock-count');
+const stockAlertsExpiryCount = document.querySelector('#stock-alerts-expiry-count');
+const stockAlertsStockEmpty = document.querySelector('#stock-alerts-stock-empty');
+const stockAlertsExpiryEmpty = document.querySelector('#stock-alerts-expiry-empty');
 const setupMessage = document.querySelector('#setup-message');
 const productFormTitle = document.querySelector('#product-form-title');
 const productSubmitButton = document.querySelector('#product-submit-button');
@@ -2606,6 +2611,7 @@ function showLogin() {
   trashRows.replaceChildren();
   trashEmptyState.hidden = true;
   stockAlertList.replaceChildren();
+  stockAlertExpiryList.replaceChildren();
   stockAlerts.hidden = true;
   salesZonesList.replaceChildren();
   saleZonePreview.replaceChildren();
@@ -3056,6 +3062,7 @@ async function loadProducts() {
   const requestId = ++productsLoadRequestId;
   stockAlerts.hidden = true;
   stockAlertList.replaceChildren();
+  stockAlertExpiryList.replaceChildren();
   showMessage(inventoryMessage, 'Chargement du stock…');
   let query = supabase
     .from('inventory')
@@ -4486,21 +4493,26 @@ for (const button of document.querySelectorAll('[data-dashboard-open]')) {
 
 function renderStockAlerts() {
   stockAlertList.replaceChildren();
+  stockAlertExpiryList.replaceChildren();
   const today = currentLubumbashiDate();
-  const alerts = [];
+  const stockItems = [];
+  const expiredItems = [];
+  const expiryItems = [];
 
   for (const product of products) {
     if (product.expiry) {
       if (product.expiry < today) {
-        alerts.push({
+        expiredItems.push({
           type: 'expired',
+          expiry: product.expiry,
           message: `Date d’expiration dépassée : ${product.name} — Quantité : ${product.quantity} ${product.unit} — Expiré le ${formatDateOnly(product.expiry)}.`
         });
       } else {
         const alertMonths = Number(product.expiry_alert_months) || 1;
         if (product.expiry <= addMonthsToDate(today, alertMonths)) {
-          alerts.push({
+          expiryItems.push({
             type: 'expiry',
+            expiry: product.expiry,
             message: `Date d’expiration proche : ${product.name} — Quantité : ${product.quantity} ${product.unit} — Expire le ${formatDateOnly(product.expiry)}.`
           });
         }
@@ -4508,20 +4520,35 @@ function renderStockAlerts() {
     }
 
     if (Number(product.quantity) <= Number(product.threshold)) {
-      alerts.push({
+      stockItems.push({
         type: 'low-stock',
         message: `Presque à court de stock : ${product.name} — Quantité : ${product.quantity} ${product.unit}.`
       });
     }
   }
 
-  for (const alert of alerts) {
+  expiredItems.sort((a, b) => String(a.expiry).localeCompare(String(b.expiry)));
+  expiryItems.sort((a, b) => String(a.expiry).localeCompare(String(b.expiry)));
+
+  for (const alert of stockItems) {
     const item = document.createElement('li');
     item.className = `stock-alert stock-alert-${alert.type}`;
     item.textContent = alert.message;
     stockAlertList.append(item);
   }
-  stockAlerts.hidden = alerts.length === 0;
+  const allExpiryAlerts = [...expiredItems, ...expiryItems];
+  for (const alert of allExpiryAlerts) {
+    const item = document.createElement('li');
+    item.className = `stock-alert stock-alert-${alert.type}`;
+    item.textContent = alert.message;
+    stockAlertExpiryList.append(item);
+  }
+
+  if (stockAlertsStockCount) stockAlertsStockCount.textContent = String(stockItems.length);
+  if (stockAlertsExpiryCount) stockAlertsExpiryCount.textContent = String(allExpiryAlerts.length);
+  if (stockAlertsStockEmpty) stockAlertsStockEmpty.hidden = stockItems.length > 0;
+  if (stockAlertsExpiryEmpty) stockAlertsExpiryEmpty.hidden = allExpiryAlerts.length > 0;
+  stockAlerts.hidden = stockItems.length === 0 && allExpiryAlerts.length === 0;
   renderDashboard();
 }
 
