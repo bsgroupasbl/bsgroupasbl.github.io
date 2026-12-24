@@ -555,6 +555,7 @@ td:first-child { font-weight: bold; }
   .workspace-content { width: 100%; }
   .sales-panel, .sales-history { width: 100%; }
 
+  .stock-alerts { margin-bottom: 10px; }
   .dashboard-strip { margin: 0 auto 14px; padding: 12px 14px; width: 100%; }
   .dashboard-strip .stock-list-heading { align-items: end; margin-bottom: 10px; }
   .dashboard-strip .eyebrow { margin-bottom: 4px; }
