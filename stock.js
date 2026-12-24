@@ -758,7 +758,7 @@ async function syncPendingCreditPayments() {
 }
 
 async function syncCreditSalesFromServer() {
-  if (!supabase || !navigator.onLine || !can('credit_sales')) return;
+  if (!supabase || !navigator.onLine || !canViewCreditSales()) return;
   const [{ data: serverSales, error: salesError }, { data: serverPayments, error: paymentsError }] = await Promise.all([
     supabase.from('credit_sales').select('*').eq('company', companyKey),
     supabase.from('credit_payments').select('*')
@@ -2522,7 +2522,7 @@ async function enterWorkspace(data, userId) {
   openFinanceButton.hidden = !can('manage_finance');
   openTrashButton.hidden = !can('manage_trash');
   openInvoiceManagementButton.hidden = !can('manage_invoices');
-  openCreditSalesButton.hidden = !can('credit_sales');
+  openCreditSalesButton.hidden = !canViewCreditSales();
   openRestockButton.hidden = !can('restock');
   if (!sessionLocked) {
     inventoryList.hidden = false;
@@ -2839,6 +2839,10 @@ function can(permission) {
   if (isAdminRole(profile.role)) return true;
   if (userPermissions.has(permission)) return userPermissions.get(permission) === true;
   return Boolean(defaultRolePermissions[profile.role]?.has(permission));
+}
+
+function canViewCreditSales() {
+  return can('credit_sales') || normalizeRole(profile?.role) === 'viewer';
 }
 
 function cacheCompanyRecords(records) {
@@ -4050,7 +4054,7 @@ function renderCreditZones() {
     detailHeader.className = 'credit-zone-detail-header';
     const actions = document.createElement('div');
     actions.className = 'credit-zone-actions';
-    if (remaining > 0) {
+    if (remaining > 0 && can('credit_sales')) {
       const payFullButton = createActionButton('Payer tout', 'pay-full-credit-zone', String(zoneIndex), `Payer tout le reste de la vente du ${displayDate}`);
       payFullButton.classList.add('credit-pay-full-button');
       const payPartialButton = createActionButton('Paiement partiel', 'pay-partial-credit-zone', String(zoneIndex), `Enregistrer un paiement partiel pour la vente du ${displayDate}`);
@@ -4455,7 +4459,7 @@ function renderDashboard() {
   const invoicesCard = document.querySelector('#dashboard-invoices-card');
   if (invoicesCard) invoicesCard.hidden = !can('manage_invoices');
   const creditCard = document.querySelector('#dashboard-credit-card');
-  if (creditCard) creditCard.hidden = !can('credit_sales');
+  if (creditCard) creditCard.hidden = !canViewCreditSales();
 }
 
 for (const button of document.querySelectorAll('[data-dashboard-open]')) {
@@ -4485,7 +4489,7 @@ for (const button of document.querySelectorAll('[data-dashboard-open]')) {
       openInvoiceManagementButton.click();
       return;
     }
-    if (target === 'credit' && can('credit_sales')) {
+    if (target === 'credit' && canViewCreditSales()) {
       openCreditSalesButton.click();
     }
   });
