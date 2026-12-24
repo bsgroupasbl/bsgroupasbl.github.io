@@ -129,6 +129,45 @@ using (
   and public.is_company_consultant(company)
 );
 
+-- Align inventory INSERT/UPDATE policies with dynamic-companies-permissions /
+-- repair-company-isolation so permission-based access (edit_stock) works for
+-- users explicitly granted edit_stock, while default consultants
+-- (edit_stock = false) remain strictly read-only.
+drop policy if exists "Managers can add company inventory" on public.inventory;
+create policy "Managers can add company inventory"
+on public.inventory for insert to authenticated
+with check (
+  (select public.current_company_access_allowed())
+  and deleted_at is null
+  and (select public.current_user_has_permission('edit_stock'))
+  and (
+    (select public.current_profile_role()) = 'admin'
+    or company = (select public.current_profile_company())
+  )
+);
+
+drop policy if exists "Managers can update company inventory" on public.inventory;
+create policy "Managers can update company inventory"
+on public.inventory for update to authenticated
+using (
+  (select public.current_company_access_allowed())
+  and deleted_at is null
+  and (select public.current_user_has_permission('edit_stock'))
+  and (
+    (select public.current_profile_role()) = 'admin'
+    or company = (select public.current_profile_company())
+  )
+)
+with check (
+  (select public.current_company_access_allowed())
+  and deleted_at is null
+  and (select public.current_user_has_permission('edit_stock'))
+  and (
+    (select public.current_profile_role()) = 'admin'
+    or company = (select public.current_profile_company())
+  )
+);
+
 -- credit_sales: preserve existing policy for admin and credit_sales permission
 -- holders, and add general read-only SELECT policy for consultants of the company.
 drop policy if exists "Consultants can read their company credit sales" on public.credit_sales;
