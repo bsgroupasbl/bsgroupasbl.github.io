@@ -546,3 +546,54 @@ td:first-child { font-weight: bold; }
   80%  { border-top-color: #8e38a8; border-right-color: #e85d2a; border-bottom-color: #f2a538; border-left-color: #4aa84f; }
   100% { border-top-color: #e85d2a; border-right-color: #f2a538; border-bottom-color: #4aa84f; border-left-color: #3484b7; }
 }
+
+@media (min-width: 1024px) {
+  .app-shell { margin: 0 auto; max-width: 1600px; padding: 20px 24px; width: 100%; }
+  .inventory-panel { width: 100%; }
+  .inventory-main { flex: 1 1 auto; width: 100%; }
+  .workspace-layout { display: block; width: 100%; }
+  .workspace-content { width: 100%; }
+  .sales-panel, .sales-history { width: 100%; }
+
+  .dashboard-strip { margin: 0 auto 20px; padding: 16px; width: 100%; }
+  .dashboard-grid { gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dashboard-card { gap: 4px; min-height: 0; padding: 16px; }
+  .dashboard-card-label { font-size: 0.68rem; }
+  .dashboard-card-value { font-size: 1.35rem; }
+  .dashboard-card-meta { font-size: 0.74rem; }
+
+  #restock-dialog {
+    box-sizing: border-box;
+    inset-block: 50% auto;
+    margin: 0 auto;
+    max-width: 1100px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    transform: translateY(-50%);
+    width: min(1100px, calc(100vw - 48px));
+  }
+  #restock-history-view { max-width: 100%; width: 100%; }
+  #restock-history-view .stock-list-heading {
+    align-items: end;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: space-between;
+    width: 100%;
+  }
+  #restock-history-view .stock-list-heading > div { min-width: 0; }
+  #restock-history-view .stock-list-actions {
+    align-items: end;
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: flex-end;
+    max-width: 100%;
+    min-width: 0;
+  }
+  #restock-history-view .stock-list-actions label { display: grid; gap: 5px; min-width: 0; }
+  #restock-history-view #restock-history-back-button { flex: 0 0 auto; white-space: nowrap; }
+  #restock-history-view .table-scroll { overflow-x: hidden; width: 100%; }
+  #restock-history-view table { min-width: 0; table-layout: auto; width: 100%; }
+}
