@@ -2237,9 +2237,9 @@ trashRows.addEventListener('click', async (event) => {
 
   button.disabled = true;
   const restoreBySource = {
-    stock: ['restore_inventory_item', { p_inventory_id: button.dataset.id }],
-    sale: ['restore_cancelled_sale', { p_sale_id: button.dataset.id }],
-    invoice: ['restore_sales_invoice', { p_sale_batch_id: button.dataset.id }]
+    stock: ['restore_inventory_item', { p_inventory_id: button.dataset.id, p_company: companyKey }],
+    sale: ['restore_cancelled_sale', { p_sale_id: button.dataset.id, p_company: companyKey }],
+    invoice: ['restore_sales_invoice', { p_sale_batch_id: button.dataset.id, p_company: companyKey }]
   };
   const [rpcName, rpcArguments] = restoreBySource[button.dataset.source] || [];
   if (!rpcName) {
@@ -2952,7 +2952,6 @@ function applyCompanyRecords(records) {
     selected: requestedCompany || (profile ? '' : storedCompany) || ''
   };
   populateCompanySelect(loginCompanySelect, loginOptions);
-  setupCompanySearch(loginCompanySelect, () => ({ ...loginOptions, selected: loginCompanySelect.value }));
   const companyFilter = companyDirectoryFilter;
   const switcherOptions = { selected: companyKey, filter: companyFilter };
   populateCompanySelect(companySelect, switcherOptions);
@@ -3112,7 +3111,7 @@ async function loadInventoryTrash() {
   trashRows.replaceChildren();
   trashEmptyState.hidden = true;
   showMessage(trashMessage, 'Chargement de la corbeille…');
-  const { data, error } = await supabase.rpc('get_all_trash');
+  const { data, error } = await supabase.rpc('get_all_trash', { p_company: companyKey });
   if (error) {
     showMessage(trashMessage, salesManagementErrorMessage(error), true);
     return false;
@@ -3205,10 +3204,10 @@ async function loadSales() {
   renderSales(sales, salesRange);
   currentSales = sales;
   migrateCreditZonesToCompany();
+  renderCreditZones();
   showMessage(saleMessage, '');
   return true;
 }
-  renderCreditZones();
 
 async function loadInvoiceManagement() {
   const requestId = ++invoicesLoadRequestId;

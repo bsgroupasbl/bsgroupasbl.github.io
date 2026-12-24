@@ -270,7 +270,9 @@ begin
 end;
 $$;
 
-create or replace function public.restore_inventory_item(p_inventory_id uuid)
+drop function if exists public.restore_inventory_item(uuid);
+
+create or replace function public.restore_inventory_item(p_inventory_id uuid, p_company text default null)
 returns void
 language plpgsql
 security definer
@@ -299,11 +301,16 @@ begin
     raise exception using errcode = '42501', message = 'Seul l administrateur peut restaurer un article.';
   end if;
 
+  if p_company is not null and not public.company_access_allowed(p_company) then
+    raise exception using errcode = '42501', message = 'Acces refuse pour cette entreprise.';
+  end if;
+
   select deleted_at
   into v_deleted_at
   from public.inventory
   where id = p_inventory_id
     and deleted_at is not null
+    and (p_company is null or company = p_company)
   for update;
 
   if not found then
@@ -358,10 +365,10 @@ $$;
 
 revoke all on function public.soft_delete_inventory_item(uuid, text) from public, anon;
 revoke all on function public.get_inventory_trash() from public, anon;
-revoke all on function public.restore_inventory_item(uuid) from public, anon;
+revoke all on function public.restore_inventory_item(uuid, text) from public, anon;
 grant execute on function public.soft_delete_inventory_item(uuid, text) to authenticated;
 grant execute on function public.get_inventory_trash() to authenticated;
-grant execute on function public.restore_inventory_item(uuid) to authenticated;
+grant execute on function public.restore_inventory_item(uuid, text) to authenticated;
 
 notify pgrst, 'reload schema';
 

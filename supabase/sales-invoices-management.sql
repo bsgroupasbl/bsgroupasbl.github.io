@@ -228,7 +228,9 @@ begin
 end;
 $$;
 
-create or replace function public.restore_cancelled_sale(p_sale_id uuid)
+drop function if exists public.restore_cancelled_sale(uuid);
+
+create or replace function public.restore_cancelled_sale(p_sale_id uuid, p_company text default null)
 returns void
 language plpgsql
 security definer
@@ -257,11 +259,16 @@ begin
     raise exception using errcode = '42501', message = 'Seul l administrateur peut restaurer une vente.';
   end if;
 
+  if p_company is not null and not public.company_access_allowed(p_company) then
+    raise exception using errcode = '42501', message = 'Acces refuse pour cette entreprise.';
+  end if;
+
   select *
   into v_sale
   from public.sales
   where id = p_sale_id
     and voided_at is not null
+    and (p_company is null or company = p_company)
   for update;
 
   if not found then
@@ -423,7 +430,9 @@ begin
 end;
 $$;
 
-create or replace function public.restore_sales_invoice(p_sale_batch_id uuid)
+drop function if exists public.restore_sales_invoice(uuid);
+
+create or replace function public.restore_sales_invoice(p_sale_batch_id uuid, p_company text default null)
 returns void
 language plpgsql
 security definer
@@ -452,10 +461,15 @@ begin
     raise exception using errcode = '42501', message = 'Seul l administrateur peut restaurer une facture.';
   end if;
 
+  if p_company is not null and not public.company_access_allowed(p_company) then
+    raise exception using errcode = '42501', message = 'Acces refuse pour cette entreprise.';
+  end if;
+
   perform 1
   from public.sales
   where sale_batch_id = p_sale_batch_id
     and invoice_archived_at is not null
+    and (p_company is null or company = p_company)
   for update;
 
   if not found then
@@ -619,7 +633,9 @@ begin
 end;
 $$;
 
-create or replace function public.get_all_trash()
+drop function if exists public.get_all_trash();
+
+create or replace function public.get_all_trash(p_company text default null)
 returns table (
   source text,
   company text,
@@ -644,6 +660,10 @@ begin
 
   if (select public.current_profile_role()) is distinct from 'admin' then
     raise exception using errcode = '42501', message = 'Seul l administrateur peut consulter la corbeille.';
+  end if;
+
+  if p_company is null or not public.company_access_allowed(p_company) then
+    raise exception using errcode = '42501', message = 'Acces refuse pour cette entreprise.';
   end if;
 
   return query
@@ -705,28 +725,28 @@ begin
           and s.invoice_archived_at = l.deleted_at
       )
   ) as items
+  where items.company = p_company
   order by case items.source when 'stock' then 1 when 'sale' then 2 else 3 end,
-           items.company,
            items.deleted_at desc;
 end;
 $$;
 
 revoke all on function public.cancel_sale_line(uuid, text) from public, anon;
-revoke all on function public.restore_cancelled_sale(uuid) from public, anon;
+revoke all on function public.restore_cancelled_sale(uuid, text) from public, anon;
 revoke all on function public.archive_sales_invoice(uuid, text) from public, anon;
-revoke all on function public.restore_sales_invoice(uuid) from public, anon;
+revoke all on function public.restore_sales_invoice(uuid, text) from public, anon;
 revoke all on function public.get_invoice_management() from public, anon;
 revoke all on function public.prepare_invoice_number_for_print(uuid) from public, anon;
-revoke all on function public.get_all_trash() from public, anon;
+revoke all on function public.get_all_trash(text) from public, anon;
 revoke all on function public.get_or_assign_invoice_number(uuid) from public, anon, authenticated;
 
 grant execute on function public.cancel_sale_line(uuid, text) to authenticated;
-grant execute on function public.restore_cancelled_sale(uuid) to authenticated;
+grant execute on function public.restore_cancelled_sale(uuid, text) to authenticated;
 grant execute on function public.archive_sales_invoice(uuid, text) to authenticated;
-grant execute on function public.restore_sales_invoice(uuid) to authenticated;
+grant execute on function public.restore_sales_invoice(uuid, text) to authenticated;
 grant execute on function public.get_invoice_management() to authenticated;
 grant execute on function public.prepare_invoice_number_for_print(uuid) to authenticated;
-grant execute on function public.get_all_trash() to authenticated;
+grant execute on function public.get_all_trash(text) to authenticated;
 
 notify pgrst, 'reload schema';
 
