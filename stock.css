@@ -554,8 +554,26 @@ td:first-child { font-weight: bold; }
 
 @media (min-width: 1024px) {
   .app-shell { margin: 0 auto; max-width: 1600px; padding: 20px 24px; width: 100%; }
-  .inventory-panel { width: 100%; }
-  .inventory-main { flex: 1 1 auto; width: 100%; }
+  .inventory-panel { overflow: visible; padding: 8px 0 40px; width: 100%; }
+  .inventory-main { flex: 1 1 auto; overflow: visible; width: 100%; }
+  .inventory-heading {
+    align-items: center;
+    background: #fbf8f2;
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 4px 14px rgba(23, 49, 58, 0.06);
+    gap: 16px;
+    padding: 8px 12px;
+    position: sticky;
+    top: 0;
+    z-index: 60;
+  }
+  .inventory-heading .eyebrow { font-size: 0.62rem; margin-bottom: 2px; }
+  .inventory-heading h1 { font-size: 1.4rem; line-height: 1.1; margin-bottom: 2px; }
+  .inventory-heading .inventory-subtitle { font-size: 0.74rem; }
+  .inventory-heading .user-role { font-size: 0.72rem; margin-top: 2px; }
+  .inventory-heading .workspace-menu-toggle { font-size: 1.2rem; height: 36px; width: 36px; }
+  .inventory-heading .quiet-button { min-height: 34px; padding: 6px 10px; }
+  .inventory-heading .company-switcher select { min-height: 34px; padding: 6px 10px; }
   .workspace-layout { display: block; width: 100%; }
   .workspace-content { width: 100%; }
   .sales-panel, .sales-history { width: 100%; }
