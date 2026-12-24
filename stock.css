@@ -555,12 +555,15 @@ td:first-child { font-weight: bold; }
   .workspace-content { width: 100%; }
   .sales-panel, .sales-history { width: 100%; }
 
-  .dashboard-strip { margin: 0 auto 20px; padding: 16px; width: 100%; }
-  .dashboard-grid { gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .dashboard-card { gap: 4px; min-height: 0; padding: 16px; }
-  .dashboard-card-label { font-size: 0.68rem; }
-  .dashboard-card-value { font-size: 1.35rem; }
-  .dashboard-card-meta { font-size: 0.74rem; }
+  .dashboard-strip { margin: 0 auto 14px; padding: 12px 14px; width: 100%; }
+  .dashboard-strip .stock-list-heading { align-items: end; margin-bottom: 10px; }
+  .dashboard-strip .eyebrow { margin-bottom: 4px; }
+  .dashboard-strip h2 { font-size: 1.2rem; }
+  .dashboard-grid { gap: 12px; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; grid-template-columns: none; }
+  .dashboard-card { gap: 2px; min-height: 0; min-width: 0; padding: 10px 12px; width: 100%; }
+  .dashboard-card-label { font-size: 0.62rem; letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dashboard-card-value { font-size: 1.15rem; line-height: 1.05; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dashboard-card-meta { font-size: 0.68rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   #restock-dialog {
     box-sizing: border-box;
