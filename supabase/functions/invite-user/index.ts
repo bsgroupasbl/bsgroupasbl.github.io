@@ -15,7 +15,8 @@ const permissionKeys = new Set([
   'edit_stock', 'create_sale', 'credit_sales', 'view_inventory', 'view_sales',
   'print_invoice', 'restock', 'manage_users', 'manage_companies', 'manage_finance',
   'manage_trash', 'manage_invoices', 'switch_company', 'delete_sale',
-  'delete_invoice', 'restore_sale', 'restore_invoice'
+  'delete_invoice', 'restore_sale', 'restore_invoice',
+  'create_expense', 'view_expenses'
 ]);
 
 function getCorsHeaders(origin: string | null) {

@@ -453,6 +453,23 @@ const restockPrintConfirmButton = document.querySelector('#restock-print-confirm
 const openCreditSalesButton = document.querySelector('#open-credit-sales-button');
 const creditSalesDialog = document.querySelector('#credit-sales-dialog');
 const creditZonesList = document.querySelector('#credit-zones-list');
+const openExpensesButton = document.querySelector('#open-expenses-button');
+const expensesDialog = document.querySelector('#expenses-dialog');
+const expenseForm = document.querySelector('#expense-form');
+const expenseFormMessage = document.querySelector('#expense-form-message');
+const expensesListMessage = document.querySelector('#expenses-list-message');
+const expensesRows = document.querySelector('#expenses-rows');
+const expenseDateInput = document.querySelector('#expense-date');
+const expenseSubmitButton = document.querySelector('#expense-submit-button');
+const expenseAddPendingButton = document.querySelector('#expense-add-pending-button');
+const expensesPendingRows = document.querySelector('#expenses-pending-rows');
+const expensesPendingTotal = document.querySelector('#expenses-pending-total');
+const expensesPendingMessage = document.querySelector('#expenses-pending-message');
+const expenseDateStartInput = document.querySelector('#expense-date-start');
+const expenseDateEndInput = document.querySelector('#expense-date-end');
+const expenseDateStartPicker = document.querySelector('#expense-date-start-picker');
+const expenseDateEndPicker = document.querySelector('#expense-date-end-picker');
+let pendingExpenses = [];
 const creditZonePreview = document.createElement('div');
 creditZonePreview.className = 'credit-zone-preview';
 creditZonePreview.hidden = true;
@@ -477,7 +494,7 @@ const creditClientPhoneInput = document.querySelector('#credit-client-phone');
 const creditZonePrintDialog = document.querySelector('#credit-zone-print-dialog');
 const creditZonePrintContent = document.querySelector('#credit-zone-print-content');
 const creditZonePrintConfirmButton = document.querySelector('#credit-zone-print-confirm-button');
-const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, financeDialog, creditSalesDialog, creditPaymentDialog, creditZonePrintDialog];
+const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, financeDialog, creditSalesDialog, expensesDialog, creditPaymentDialog, creditZonePrintDialog];
 const deleteReasonForm = document.querySelector('#delete-reason-form');
 const deleteReasonTitle = document.querySelector('#delete-reason-title');
 const deleteReasonItemName = document.querySelector('#delete-reason-item-name');
@@ -520,7 +537,9 @@ const permissionLabels = {
   delete_sale: 'Supprimer une vente',
   delete_invoice: 'Supprimer une facture',
   restore_sale: 'Restaurer une vente',
-  restore_invoice: 'Restaurer une facture'
+  restore_invoice: 'Restaurer une facture',
+  create_expense: 'Enregistrer une dépense',
+  view_expenses: 'Consulter les dépenses'
 };
 const permissionKeys = Object.keys(permissionLabels);
 const defaultRolePermissions = {
@@ -1003,6 +1022,10 @@ financeEndInput.value = todayCalendarDate;
 financeStartPicker.value = todayValue;
 financeEndPicker.value = todayValue;
 let activeFinanceRange = dateSalesRange(todayCalendarDate, todayCalendarDate);
+expenseDateStartInput.value = todayCalendarDate;
+expenseDateEndInput.value = todayCalendarDate;
+expenseDateStartPicker.value = todayValue;
+expenseDateEndPicker.value = todayValue;
 
 for (const [button, dialog] of [
   [openStockEntryButton, stockEntryDialog],
@@ -1893,6 +1916,183 @@ openCreditSalesButton.addEventListener('click', () => {
   showMessage(creditSalesMessage, '');
   creditSalesDialog.showModal();
 });
+
+function resetExpenseForm() {
+  expenseForm.reset();
+  expenseForm.elements.currency.value = 'USD';
+  expenseDateInput.value = currentLubumbashiDate();
+  showMessage(expenseFormMessage, '');
+}
+
+function readExpenseForm() {
+  const motif = String(expenseForm.elements.motif.value || '').trim();
+  const amount = Number(expenseForm.elements.amount.value);
+  const currency = String(expenseForm.elements.currency.value || 'USD');
+  const expenseDate = String(expenseForm.elements.expense_date.value || '');
+
+  if (!motif) {
+    showMessage(expenseFormMessage, 'Indiquez le motif de la dépense.', true);
+    return null;
+  }
+  if (!Number.isFinite(amount) || amount <= 0) {
+    showMessage(expenseFormMessage, 'Le montant doit être supérieur à 0.', true);
+    return null;
+  }
+  if (currency !== 'USD' && currency !== 'CDF') {
+    showMessage(expenseFormMessage, 'Choisissez une devise valide (USD ou CDF).', true);
+    return null;
+  }
+  if (!expenseDate) {
+    showMessage(expenseFormMessage, 'Indiquez la date de la dépense.', true);
+    return null;
+  }
+
+  return {
+    company: companyKey,
+    motif,
+    amount: roundMoney(amount),
+    currency,
+    expense_date: expenseDate
+  };
+}
+
+function renderPendingExpenses() {
+  expensesPendingRows.replaceChildren();
+  showMessage(expensesPendingMessage, '');
+  if (pendingExpenses.length === 0) {
+    expensesPendingTotal.textContent = '';
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const [index, item] of pendingExpenses.entries()) {
+    const row = document.createElement('div');
+    row.className = 'expense-row';
+    row.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: var(--white); border: 1px solid var(--line); border-radius: 4px;';
+
+    const info = document.createElement('div');
+    const amount = Number(item.amount || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 });
+    info.innerHTML = `<strong>${escapeHtml(item.expense_date)}</strong> — ${escapeHtml(item.motif)} : <strong>${amount} ${escapeHtml(item.currency)}</strong>`;
+    row.append(info);
+
+    const removeButton = document.createElement('button');
+    removeButton.className = 'quiet-button';
+    removeButton.type = 'button';
+    removeButton.textContent = 'Retirer';
+    removeButton.addEventListener('click', () => {
+      pendingExpenses.splice(index, 1);
+      renderPendingExpenses();
+    });
+    row.append(removeButton);
+    frag.append(row);
+  }
+  expensesPendingRows.append(frag);
+
+  const totals = { USD: 0, CDF: 0 };
+  for (const item of pendingExpenses) {
+    if (totals[item.currency] !== undefined) totals[item.currency] += Number(item.amount || 0);
+  }
+  const parts = Object.entries(totals)
+    .filter(([, total]) => total > 0)
+    .map(([currency, total]) => `${total.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} ${currency}`);
+  expensesPendingTotal.textContent = parts.length ? `Total en attente : ${parts.join(' · ')}` : '';
+}
+
+function expensePeriodRange() {
+  const start = parseDateInput(expenseDateStartInput.value);
+  const end = parseDateInput(expenseDateEndInput.value);
+  if (!start || !end || end < start) return null;
+  return { start: toDateInputValue(start), end: toDateInputValue(end) };
+}
+
+function printExpenseReceipt(item) {
+  const logoUrl = './logo%20bs%20group%20asbl.png';
+  const companyName = companies[item.company]?.name || item.company || '';
+  const amount = Number(item.amount || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 });
+  const currency = item.currency || 'USD';
+  const source = document.createElement('div');
+  source.innerHTML = `
+    <div style="text-align:center;margin-bottom:20px">
+      <img src="${escapeHtml(logoUrl)}" alt="BS GROUP" style="max-height:80px;margin-bottom:10px">
+      <h2 style="margin:5px 0">Reçu de dépense</h2>
+    </div>
+    <p><strong>Entreprise :</strong> ${escapeHtml(companyName)}</p>
+    <p><strong>Motif :</strong> ${escapeHtml(item.motif || '')}</p>
+    <p><strong>Montant :</strong> ${amount} ${escapeHtml(currency)}</p>
+    <p><strong>Date :</strong> ${escapeHtml(item.expense_date || '')}</p>
+    <p><strong>Enregistré par :</strong> ${escapeHtml(item.created_by_name || '—')}</p>
+  `;
+  printDocumentContent(source);
+}
+
+for (const [textInput, datePicker] of [
+  [expenseDateStartInput, expenseDateStartPicker],
+  [expenseDateEndInput, expenseDateEndPicker]
+]) {
+  textInput.addEventListener('input', () => {
+    const date = parseDateInput(textInput.value);
+    datePicker.value = date ? toDateInputValue(date) : '';
+    void loadCompanyExpenses();
+  });
+  datePicker.addEventListener('change', () => {
+    const [year, month, day] = datePicker.value.split('-').map(Number);
+    textInput.value = year && month && day
+      ? formatCalendarDate(new Date(year, month - 1, day))
+      : '';
+    void loadCompanyExpenses();
+  });
+}
+
+openExpensesButton.addEventListener('click', () => {
+  if (!canViewExpenses()) return;
+  expenseForm.hidden = !canCreateExpense();
+  if (!expensesDialog.open) {
+    resetExpenseForm();
+    showMessage(expensesListMessage, '');
+    expensesDialog.showModal();
+  }
+  void loadCompanyExpenses();
+});
+
+expenseAddPendingButton.addEventListener('click', () => {
+  if (!canCreateExpense()) return;
+  const expense = readExpenseForm();
+  if (!expense) return;
+  pendingExpenses.push(expense);
+  resetExpenseForm();
+  renderPendingExpenses();
+});
+
+expenseForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!canCreateExpense() || !supabase || !companyKey) return;
+
+  let records;
+  if (pendingExpenses.length > 0) {
+    records = pendingExpenses;
+  } else {
+    const expense = readExpenseForm();
+    if (!expense) return;
+    records = [expense];
+  }
+
+  expenseSubmitButton.disabled = true;
+  showMessage(expenseFormMessage, 'Enregistrement des dépenses…');
+  const { error } = await supabase.from('expenses').insert(records);
+  expenseSubmitButton.disabled = false;
+
+  if (error) {
+    showMessage(expenseFormMessage, friendlyError(error), true);
+    return;
+  }
+
+  pendingExpenses = [];
+  renderPendingExpenses();
+  resetExpenseForm();
+  showMessage(expenseFormMessage, 'Dépense(s) enregistrée(s) avec succès.');
+  await loadCompanyExpenses();
+});
+
 saleSubmitButton.addEventListener('click', async () => {
   const saleItems = saleCart.map((item) => ({
     inventory_id: item.inventoryId,
@@ -2523,6 +2723,8 @@ async function enterWorkspace(data, userId) {
   openTrashButton.hidden = !can('manage_trash');
   openInvoiceManagementButton.hidden = !can('manage_invoices');
   openCreditSalesButton.hidden = !canViewCreditSales();
+  openExpensesButton.hidden = !canViewExpenses();
+  expenseForm.hidden = !canCreateExpense();
   openRestockButton.hidden = !can('restock');
   if (!sessionLocked) {
     inventoryList.hidden = false;
@@ -2843,6 +3045,111 @@ function can(permission) {
 
 function canViewCreditSales() {
   return can('credit_sales') || normalizeRole(profile?.role) === 'viewer';
+}
+
+function canViewExpenses() {
+  if (!profile) return false;
+  if (isAdminRole(profile.role)) return true;
+  return userPermissions.get('view_expenses') === true || userPermissions.get('create_expense') === true;
+}
+
+function canCreateExpense() {
+  if (!profile) return false;
+  if (isAdminRole(profile.role)) return true;
+  return userPermissions.get('create_expense') === true;
+}
+
+function canManageFinanceOrAdmin() {
+  if (!profile) return false;
+  if (isAdminRole(profile.role)) return true;
+  return userPermissions.get('manage_finance') === true;
+}
+
+async function loadCompanyExpenses() {
+  if (!supabase || !companyKey) return;
+  const range = expensePeriodRange();
+  if (!range) {
+    showMessage(expensesListMessage, 'Choisissez des dates valides et vérifiez que la date de début ne dépasse pas la date de fin.', true);
+    return;
+  }
+  expensesListMessage.textContent = 'Chargement des dépenses…';
+  expensesRows.replaceChildren();
+
+  const { data, error } = await supabase
+    .from('expenses')
+    .select('*')
+    .eq('company', companyKey)
+    .gte('expense_date', range.start)
+    .lte('expense_date', range.end)
+    .order('expense_date', { ascending: false })
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    expensesListMessage.textContent = `Erreur de chargement des dépenses : ${error.message}`;
+    return;
+  }
+
+  expensesListMessage.textContent = '';
+  if (!data || data.length === 0) {
+    expensesRows.innerHTML = '<p class="empty-state">Aucune dépense enregistrée pour cette entreprise.</p>';
+    return;
+  }
+
+  const canDelete = canManageFinanceOrAdmin();
+  const frag = document.createDocumentFragment();
+
+  for (const item of data) {
+    const row = document.createElement('div');
+    row.className = 'expense-row';
+    row.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: var(--white); border: 1px solid var(--line); border-radius: 4px;';
+    
+    const info = document.createElement('div');
+    const dateFormatted = item.expense_date || '';
+    const motif = item.motif || '';
+    const amount = Number(item.amount || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 });
+    const currency = item.currency || 'USD';
+    const author = item.created_by_name ? ` (par ${escapeHtml(item.created_by_name)})` : '';
+
+    info.innerHTML = `<strong>${dateFormatted}</strong> — ${escapeHtml(motif)} : <strong>${amount} ${currency}</strong><span style="font-size: 0.8rem; color: var(--muted);">${author}</span>`;
+    row.append(info);
+
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display: flex; gap: 8px; align-items: center;';
+
+    const printBtn = document.createElement('button');
+    printBtn.className = 'quiet-button';
+    printBtn.type = 'button';
+    printBtn.textContent = 'Imprimer';
+    printBtn.addEventListener('click', () => printExpenseReceipt(item));
+    actions.append(printBtn);
+
+    if (canDelete) {
+      const delBtn = document.createElement('button');
+      delBtn.className = 'quiet-button';
+      delBtn.textContent = 'Supprimer';
+      delBtn.style.color = '#a63e2a';
+      delBtn.addEventListener('click', async () => {
+        if (!confirm(`Supprimer la dépense "${motif}" (${amount} ${currency}) ?`)) return;
+        expensesListMessage.textContent = 'Suppression en cours…';
+        const { error: delError } = await supabase
+          .from('expenses')
+          .delete()
+          .eq('id', item.id);
+
+        if (delError) {
+          expensesListMessage.textContent = `Erreur lors de la suppression : ${delError.message}`;
+          return;
+        }
+        expensesListMessage.textContent = 'Dépense supprimée avec succès.';
+        await loadCompanyExpenses();
+      });
+      actions.append(delBtn);
+    }
+
+    row.append(actions);
+    frag.append(row);
+  }
+  expensesRows.append(frag);
 }
 
 function cacheCompanyRecords(records) {
