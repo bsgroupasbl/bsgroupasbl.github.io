@@ -353,18 +353,18 @@ const salesRangeForm = document.querySelector('#sales-range-form');
 const salesFilterButton = document.querySelector('#sales-filter-button');
 const salesPeriodLabel = document.querySelector('#sales-period-label');
 const salesPeriodTotal = document.querySelector('#sales-period-total');
-const salesExpensesSummaryButton = document.querySelector('#sales-expenses-summary-button');
-const salesExpensesLabel = document.querySelector('#sales-expenses-label');
-const salesExpensesAmounts = document.querySelector('#sales-expenses-amounts');
-const salesExchangeRateInput = document.querySelector('#sales-exchange-rate');
-const salesExchangeRateSaveButton = document.querySelector('#sales-exchange-rate-save-button');
-const salesExchangeRateMessage = document.querySelector('#sales-exchange-rate-message');
-const salesCashTotal = document.querySelector('#sales-cash-total');
-const salesCashDetail = document.querySelector('#sales-cash-detail');
-const salesExpensesDetailDialog = document.querySelector('#sales-expenses-detail-dialog');
-const salesExpensesDetailLabel = document.querySelector('#sales-expenses-detail-label');
-const salesExpensesDetailRows = document.querySelector('#sales-expenses-detail-rows');
-const salesExpensesDetailTotal = document.querySelector('#sales-expenses-detail-total');
+const financeExpensesSummaryButton = document.querySelector('#finance-expenses-summary-button');
+const financeExpensesLabel = document.querySelector('#finance-expenses-label');
+const financeExpensesAmounts = document.querySelector('#finance-expenses-amounts');
+const financeExchangeRateInput = document.querySelector('#finance-exchange-rate');
+const financeExchangeRateMessage = document.querySelector('#finance-exchange-rate-message');
+const financeCashTotal = document.querySelector('#finance-cash-total');
+const financeTotalUsd = document.querySelector('#finance-total-usd');
+const financeCashDetail = document.querySelector('#finance-cash-detail');
+const financeExpensesDetailDialog = document.querySelector('#finance-expenses-detail-dialog');
+const financeExpensesDetailLabel = document.querySelector('#finance-expenses-detail-label');
+const financeExpensesDetailRows = document.querySelector('#finance-expenses-detail-rows');
+const financeExpensesDetailTotal = document.querySelector('#finance-expenses-detail-total');
 const stockEntryDialog = document.querySelector('#stock-entry-dialog');
 const stockIntakeAlert = document.querySelector('#stock-intake-alert');
 const stockIntakeAlertMessage = document.querySelector('#stock-intake-alert-message');
@@ -506,7 +506,7 @@ const creditClientPhoneInput = document.querySelector('#credit-client-phone');
 const creditZonePrintDialog = document.querySelector('#credit-zone-print-dialog');
 const creditZonePrintContent = document.querySelector('#credit-zone-print-content');
 const creditZonePrintConfirmButton = document.querySelector('#credit-zone-print-confirm-button');
-const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, financeDialog, creditSalesDialog, expensesDialog, salesExpensesDetailDialog, creditPaymentDialog, creditZonePrintDialog];
+const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, financeDialog, creditSalesDialog, expensesDialog, financeExpensesDetailDialog, creditPaymentDialog, creditZonePrintDialog];
 const deleteReasonForm = document.querySelector('#delete-reason-form');
 const deleteReasonTitle = document.querySelector('#delete-reason-title');
 const deleteReasonItemName = document.querySelector('#delete-reason-item-name');
@@ -1029,9 +1029,9 @@ salesEndInput.value = todayCalendarDate;
 salesStartPicker.value = todayValue;
 salesEndPicker.value = todayValue;
 let activeSalesRange = dateSalesRange(todayCalendarDate, todayCalendarDate);
-let currentSalesPeriodExpenses = [];
+let currentFinanceExpenses = [];
 let currentExchangeRate = null;
-let currentSalesPeriodDates = null;
+let currentFinancePeriodDates = null;
 financeStartInput.value = todayCalendarDate;
 financeEndInput.value = todayCalendarDate;
 financeStartPicker.value = todayValue;
@@ -2105,6 +2105,7 @@ expenseForm.addEventListener('submit', async (event) => {
   resetExpenseForm();
   showMessage(expenseFormMessage, 'Dépense(s) enregistrée(s) avec succès.');
   await loadCompanyExpenses();
+  void loadFinance();
 });
 
 saleSubmitButton.addEventListener('click', async () => {
@@ -3478,9 +3479,9 @@ async function loadInventoryTrash() {
   return true;
 }
 
-function salesPeriodCalendarDates(salesRange) {
-  const startDate = new Date(salesRange.start);
-  const endDate = new Date(new Date(salesRange.end).getTime() - 1);
+function financePeriodCalendarDates(financeRange) {
+  const startDate = new Date(financeRange.start);
+  const endDate = new Date(new Date(financeRange.end).getTime() - 1);
   return { start: toDateInputValue(startDate), end: toDateInputValue(endDate) };
 }
 
@@ -3488,125 +3489,130 @@ function cachedExchangeRate() {
   return Number(localStorage.getItem(`bs_usd_to_cdf_rate:${offlineScope()}`)) || null;
 }
 
-function renderSalesPeriodSummary() {
-  const totals = { USD: 0, CDF: 0 };
-  for (const expense of currentSalesPeriodExpenses) {
+function renderFinancePeriodSummary() {
+  const expenseTotals = { USD: 0, CDF: 0 };
+  for (const expense of currentFinanceExpenses) {
     const currency = normalizeCurrency(expense.currency);
-    if (totals[currency] !== undefined) totals[currency] += Number(expense.amount || 0);
+    if (expenseTotals[currency] !== undefined) expenseTotals[currency] += Number(expense.amount || 0);
   }
-  salesExpensesAmounts.textContent = `${formatMoney(totals.USD, 'USD')} / ${formatMoney(totals.CDF, 'CDF')}`;
-  salesExpensesDetailTotal.textContent = formatCurrencyTotals(
-    currentSalesPeriodExpenses,
+  financeExpensesAmounts.textContent = `${formatMoney(expenseTotals.CDF, 'CDF')} / ${formatMoney(expenseTotals.USD, 'USD')}`;
+  financeExpensesDetailTotal.textContent = formatCurrencyTotals(
+    currentFinanceExpenses,
     (expense) => expense.amount,
     (expense) => expense.currency
   );
 
   const canEditRate = canManageFinanceOrAdmin();
-  salesExchangeRateInput.readOnly = !canEditRate;
-  salesExchangeRateSaveButton.hidden = !canEditRate;
-  if (document.activeElement !== salesExchangeRateInput) {
-    salesExchangeRateInput.value = currentExchangeRate ? String(currentExchangeRate) : '';
+  financeExchangeRateInput.readOnly = !canEditRate;
+  if (document.activeElement !== financeExchangeRateInput) {
+    financeExchangeRateInput.value = currentExchangeRate ? String(currentExchangeRate) : '';
   }
 
   const salesTotals = { CDF: 0, USD: 0 };
-  for (const sale of currentSales) {
+  for (const sale of currentFinanceSales) {
     const currency = normalizeCurrency(sale.currency);
     if (salesTotals[currency] !== undefined) salesTotals[currency] += Number(sale.total_amount || 0);
   }
-  const salesTotalFormatted = formatCurrencyTotals(currentSales, (sale) => sale.total_amount, (sale) => sale.currency);
-  const rate = Number(salesExchangeRateInput.value);
+  const salesTotalFormatted = formatCurrencyTotals(
+    currentFinanceSales,
+    (sale) => sale.total_amount,
+    (sale) => sale.currency
+  );
+  const rate = Number(financeExchangeRateInput.value);
   if (!Number.isFinite(rate) || rate <= 0) {
-    salesCashTotal.textContent = salesTotalFormatted;
-    salesCashDetail.textContent = 'Saisissez le taux du jour (1 USD = … CDF) pour estimer le total en caisse.';
+    financeCashTotal.textContent = salesTotalFormatted;
+    financeTotalUsd.textContent = '—';
+    financeCashDetail.textContent = 'Saisissez le taux du jour (1 USD = … CDF) pour calculer le total caisse et le montant total en USD.';
     return;
   }
 
-  const expensesInCdf = totals.CDF + totals.USD * rate;
-  const expensesInUsd = totals.USD + totals.CDF / rate;
+  const expensesInCdf = expenseTotals.CDF + expenseTotals.USD * rate;
+  const expensesInUsd = expenseTotals.USD + expenseTotals.CDF / rate;
   const salesInCdf = salesTotals.CDF + salesTotals.USD * rate;
   const salesInUsd = salesTotals.USD + salesTotals.CDF / rate;
-  const salesInUsdOnly = salesTotals.CDF === 0 && salesTotals.USD > 0;
-  const cashTotal = salesInUsdOnly ? salesInUsd - expensesInUsd : salesInCdf - expensesInCdf;
-  const cashCurrency = salesInUsdOnly ? 'USD' : 'CDF';
-  salesCashTotal.textContent = formatMoney(cashTotal, cashCurrency);
-  salesCashDetail.textContent = `Ventes ${salesTotalFormatted} − Dépenses ${formatMoney(totals.USD, 'USD')} + ${formatMoney(totals.CDF, 'CDF')} au taux 1 USD = ${rate.toLocaleString('fr-CD', { maximumFractionDigits: 4 })} CDF (≈ ${formatMoney(expensesInUsd, 'USD')} de dépenses estimées, ${formatMoney(expensesInCdf, 'CDF')}).`;
+  const cashInCdf = salesInCdf - expensesInCdf;
+  const cashInUsd = salesInUsd - expensesInUsd;
+  financeCashTotal.textContent = formatMoney(cashInCdf, 'CDF');
+  financeTotalUsd.textContent = formatMoney(cashInUsd, 'USD');
+  const rateLabel = rate.toLocaleString('fr-CD', { maximumFractionDigits: 4 });
+  financeCashDetail.textContent = `Ventes ${formatMoney(salesTotals.CDF, 'CDF')} + ${formatMoney(salesTotals.USD, 'USD')} − Dépenses ${formatMoney(expenseTotals.CDF, 'CDF')} + ${formatMoney(expenseTotals.USD, 'USD')} au taux 1 USD = ${rateLabel} CDF (dépenses estimées ${formatMoney(expensesInUsd, 'USD')}).`;
 }
 
-async function loadSalesPeriodSummary(salesRange) {
-  const requestId = salesLoadRequestId;
-  const salesCompany = companyKey;
-  currentSalesPeriodDates = salesPeriodCalendarDates(salesRange);
-  const periodLabel = salesRange.label.replace(/^Ventes/, 'Dépenses');
-  salesExpensesLabel.textContent = periodLabel;
-  salesExpensesDetailLabel.textContent = periodLabel;
+async function loadFinancePeriodSummary(financeRange) {
+  const requestId = financeLoadRequestId;
+  const financeCompany = companyKey;
+  currentFinancePeriodDates = financePeriodCalendarDates(financeRange);
+  const periodLabel = financeRange.label.replace(/^Ventes/, 'Dépenses');
+  financeExpensesLabel.textContent = periodLabel;
+  financeExpensesDetailLabel.textContent = periodLabel;
   currentExchangeRate = cachedExchangeRate();
   if (!supabase) {
-    renderSalesPeriodSummary();
+    renderFinancePeriodSummary();
     return;
   }
 
   const [expensesResult, rateResult] = await Promise.all([
     supabase.from('expenses')
       .select('id, company, motif, amount, currency, expense_date, created_by_name')
-      .eq('company', companyKey)
-      .gte('expense_date', currentSalesPeriodDates.start)
-      .lte('expense_date', currentSalesPeriodDates.end)
+      .eq('company', financeCompany)
+      .gte('expense_date', currentFinancePeriodDates.start)
+      .lte('expense_date', currentFinancePeriodDates.end)
       .order('expense_date', { ascending: false })
       .order('created_at', { ascending: false }),
     supabase.from('company_exchange_rates')
       .select('company, usd_to_cdf_rate, updated_at, updated_by_name')
-      .eq('company', companyKey)
+      .eq('company', financeCompany)
       .maybeSingle()
   ]);
 
-  if (requestId !== salesLoadRequestId || salesCompany !== companyKey) return;
+  if (requestId !== financeLoadRequestId || financeCompany !== companyKey) return;
   if (expensesResult.error) {
-    showMessage(salesExchangeRateMessage, `Erreur de chargement des dépenses : ${expensesResult.error.message}`, true);
+    showMessage(financeExchangeRateMessage, `Erreur de chargement des dépenses : ${expensesResult.error.message}`, true);
   } else {
-    currentSalesPeriodExpenses = expensesResult.data || [];
+    currentFinanceExpenses = expensesResult.data || [];
   }
   if (!rateResult.error && Number(rateResult.data?.usd_to_cdf_rate) > 0) {
     currentExchangeRate = Number(rateResult.data.usd_to_cdf_rate);
     localStorage.setItem(`bs_usd_to_cdf_rate:${offlineScope()}`, String(currentExchangeRate));
   }
-  renderSalesPeriodSummary();
+  renderFinancePeriodSummary();
 }
 
-salesExchangeRateInput.addEventListener('input', () => {
-  renderSalesPeriodSummary();
+financeExchangeRateInput.addEventListener('input', () => {
+  renderFinancePeriodSummary();
 });
 
-salesExchangeRateSaveButton.addEventListener('click', async () => {
+financeExchangeRateInput.addEventListener('change', async () => {
   if (!canManageFinanceOrAdmin() || !supabase || !companyKey) return;
-  const rate = Number(salesExchangeRateInput.value);
+  const rate = Number(financeExchangeRateInput.value);
   if (!Number.isFinite(rate) || rate <= 0) {
-    showMessage(salesExchangeRateMessage, 'Saisissez un taux supérieur à 0 (1 USD = … CDF).', true);
+    if (financeExchangeRateInput.value) {
+      showMessage(financeExchangeRateMessage, 'Saisissez un taux supérieur à 0 (1 USD = … CDF).', true);
+    }
     return;
   }
-  salesExchangeRateSaveButton.disabled = true;
-  showMessage(salesExchangeRateMessage, 'Enregistrement du taux…');
+  showMessage(financeExchangeRateMessage, 'Enregistrement du taux…');
   const { error } = await supabase
     .from('company_exchange_rates')
     .upsert({ company: companyKey, usd_to_cdf_rate: rate }, { onConflict: 'company' });
-  salesExchangeRateSaveButton.disabled = false;
   if (error) {
-    showMessage(salesExchangeRateMessage, friendlyError(error), true);
+    showMessage(financeExchangeRateMessage, friendlyError(error), true);
     return;
   }
   currentExchangeRate = rate;
   localStorage.setItem(`bs_usd_to_cdf_rate:${offlineScope()}`, String(rate));
-  showMessage(salesExchangeRateMessage, 'Taux du jour enregistré.');
-  renderSalesPeriodSummary();
+  showMessage(financeExchangeRateMessage, 'Taux du jour enregistré.');
+  renderFinancePeriodSummary();
 });
 
-salesExpensesSummaryButton.addEventListener('click', () => {
-  salesExpensesDetailRows.replaceChildren();
-  salesExpensesDetailLabel.textContent = salesExpensesLabel.textContent;
-  if (currentSalesPeriodExpenses.length === 0) {
-    salesExpensesDetailRows.innerHTML = '<p class="empty-state">Aucune dépense sur cette période.</p>';
+financeExpensesSummaryButton.addEventListener('click', () => {
+  financeExpensesDetailRows.replaceChildren();
+  financeExpensesDetailLabel.textContent = financeExpensesLabel.textContent;
+  if (currentFinanceExpenses.length === 0) {
+    financeExpensesDetailRows.innerHTML = '<p class="empty-state">Aucune dépense sur cette période.</p>';
   } else {
     const frag = document.createDocumentFragment();
-    for (const expense of currentSalesPeriodExpenses) {
+    for (const expense of currentFinanceExpenses) {
       const row = document.createElement('div');
       row.className = 'expense-row';
       row.style.cssText = 'display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; background: var(--white); border: 1px solid var(--line); border-radius: 4px;';
@@ -3617,9 +3623,9 @@ salesExpensesSummaryButton.addEventListener('click', () => {
       row.append(info);
       frag.append(row);
     }
-    salesExpensesDetailRows.append(frag);
+    financeExpensesDetailRows.append(frag);
   }
-  salesExpensesDetailDialog.showModal();
+  financeExpensesDetailDialog.showModal();
 });
 
 async function loadSales() {
@@ -3661,7 +3667,6 @@ async function loadSales() {
           const cachedSales = cached.items.filter((row) => (!row.company || row.company === companyKey)
             && (!row.sold_at || (row.sold_at >= salesRange.start && row.sold_at < salesRange.end)));
           renderSales(cachedSales, salesRange);
-          void loadSalesPeriodSummary(salesRange);
           showMessage(saleMessage, 'Mode hors-ligne : ventes affichées depuis le cache de cet appareil.');
           return true;
         }
@@ -3680,7 +3685,6 @@ async function loadSales() {
 
   writeOfflineCache(`${OFFLINE_SALES_STORAGE_KEY}:${offlineScope()}`, { company: companyKey, items: sales, range: salesRange });
   renderSales(sales, salesRange);
-  void loadSalesPeriodSummary(salesRange);
   currentSales = sales;
   migrateCreditZonesToCompany();
   renderCreditZones();
@@ -5309,6 +5313,7 @@ async function loadFinance(financeRange = activeFinanceRange) {
 
   currentFinanceSales = sales;
   renderFinanceRows(sales, salesRange);
+  void loadFinancePeriodSummary(salesRange);
   showMessage(financeMessage, '');
   return true;
 }
