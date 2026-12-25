@@ -353,6 +353,18 @@ const salesRangeForm = document.querySelector('#sales-range-form');
 const salesFilterButton = document.querySelector('#sales-filter-button');
 const salesPeriodLabel = document.querySelector('#sales-period-label');
 const salesPeriodTotal = document.querySelector('#sales-period-total');
+const salesExpensesSummaryButton = document.querySelector('#sales-expenses-summary-button');
+const salesExpensesLabel = document.querySelector('#sales-expenses-label');
+const salesExpensesAmounts = document.querySelector('#sales-expenses-amounts');
+const salesExchangeRateInput = document.querySelector('#sales-exchange-rate');
+const salesExchangeRateSaveButton = document.querySelector('#sales-exchange-rate-save-button');
+const salesExchangeRateMessage = document.querySelector('#sales-exchange-rate-message');
+const salesCashTotal = document.querySelector('#sales-cash-total');
+const salesCashDetail = document.querySelector('#sales-cash-detail');
+const salesExpensesDetailDialog = document.querySelector('#sales-expenses-detail-dialog');
+const salesExpensesDetailLabel = document.querySelector('#sales-expenses-detail-label');
+const salesExpensesDetailRows = document.querySelector('#sales-expenses-detail-rows');
+const salesExpensesDetailTotal = document.querySelector('#sales-expenses-detail-total');
 const stockEntryDialog = document.querySelector('#stock-entry-dialog');
 const stockIntakeAlert = document.querySelector('#stock-intake-alert');
 const stockIntakeAlertMessage = document.querySelector('#stock-intake-alert-message');
@@ -494,7 +506,7 @@ const creditClientPhoneInput = document.querySelector('#credit-client-phone');
 const creditZonePrintDialog = document.querySelector('#credit-zone-print-dialog');
 const creditZonePrintContent = document.querySelector('#credit-zone-print-content');
 const creditZonePrintConfirmButton = document.querySelector('#credit-zone-print-confirm-button');
-const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, financeDialog, creditSalesDialog, expensesDialog, creditPaymentDialog, creditZonePrintDialog];
+const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, financeDialog, creditSalesDialog, expensesDialog, salesExpensesDetailDialog, creditPaymentDialog, creditZonePrintDialog];
 const deleteReasonForm = document.querySelector('#delete-reason-form');
 const deleteReasonTitle = document.querySelector('#delete-reason-title');
 const deleteReasonItemName = document.querySelector('#delete-reason-item-name');
@@ -1017,6 +1029,9 @@ salesEndInput.value = todayCalendarDate;
 salesStartPicker.value = todayValue;
 salesEndPicker.value = todayValue;
 let activeSalesRange = dateSalesRange(todayCalendarDate, todayCalendarDate);
+let currentSalesPeriodExpenses = [];
+let currentExchangeRate = null;
+let currentSalesPeriodDates = null;
 financeStartInput.value = todayCalendarDate;
 financeEndInput.value = todayCalendarDate;
 financeStartPicker.value = todayValue;
@@ -3463,6 +3478,150 @@ async function loadInventoryTrash() {
   return true;
 }
 
+function salesPeriodCalendarDates(salesRange) {
+  const startDate = new Date(salesRange.start);
+  const endDate = new Date(new Date(salesRange.end).getTime() - 1);
+  return { start: toDateInputValue(startDate), end: toDateInputValue(endDate) };
+}
+
+function cachedExchangeRate() {
+  return Number(localStorage.getItem(`bs_usd_to_cdf_rate:${offlineScope()}`)) || null;
+}
+
+function renderSalesPeriodSummary() {
+  const totals = { USD: 0, CDF: 0 };
+  for (const expense of currentSalesPeriodExpenses) {
+    const currency = normalizeCurrency(expense.currency);
+    if (totals[currency] !== undefined) totals[currency] += Number(expense.amount || 0);
+  }
+  salesExpensesAmounts.textContent = `${formatMoney(totals.USD, 'USD')} / ${formatMoney(totals.CDF, 'CDF')}`;
+  salesExpensesDetailTotal.textContent = formatCurrencyTotals(
+    currentSalesPeriodExpenses,
+    (expense) => expense.amount,
+    (expense) => expense.currency
+  );
+
+  const canEditRate = canManageFinanceOrAdmin();
+  salesExchangeRateInput.readOnly = !canEditRate;
+  salesExchangeRateSaveButton.hidden = !canEditRate;
+  if (document.activeElement !== salesExchangeRateInput) {
+    salesExchangeRateInput.value = currentExchangeRate ? String(currentExchangeRate) : '';
+  }
+
+  const salesTotals = { CDF: 0, USD: 0 };
+  for (const sale of currentSales) {
+    const currency = normalizeCurrency(sale.currency);
+    if (salesTotals[currency] !== undefined) salesTotals[currency] += Number(sale.total_amount || 0);
+  }
+  const salesTotalFormatted = formatCurrencyTotals(currentSales, (sale) => sale.total_amount, (sale) => sale.currency);
+  const rate = Number(salesExchangeRateInput.value);
+  if (!Number.isFinite(rate) || rate <= 0) {
+    salesCashTotal.textContent = salesTotalFormatted;
+    salesCashDetail.textContent = 'Saisissez le taux du jour (1 USD = … CDF) pour estimer le total en caisse.';
+    return;
+  }
+
+  const expensesInCdf = totals.CDF + totals.USD * rate;
+  const expensesInUsd = totals.USD + totals.CDF / rate;
+  const salesInCdf = salesTotals.CDF + salesTotals.USD * rate;
+  const salesInUsd = salesTotals.USD + salesTotals.CDF / rate;
+  const salesInUsdOnly = salesTotals.CDF === 0 && salesTotals.USD > 0;
+  const cashTotal = salesInUsdOnly ? salesInUsd - expensesInUsd : salesInCdf - expensesInCdf;
+  const cashCurrency = salesInUsdOnly ? 'USD' : 'CDF';
+  salesCashTotal.textContent = formatMoney(cashTotal, cashCurrency);
+  salesCashDetail.textContent = `Ventes ${salesTotalFormatted} − Dépenses ${formatMoney(totals.USD, 'USD')} + ${formatMoney(totals.CDF, 'CDF')} au taux 1 USD = ${rate.toLocaleString('fr-CD', { maximumFractionDigits: 4 })} CDF (≈ ${formatMoney(expensesInUsd, 'USD')} de dépenses estimées, ${formatMoney(expensesInCdf, 'CDF')}).`;
+}
+
+async function loadSalesPeriodSummary(salesRange) {
+  const requestId = salesLoadRequestId;
+  const salesCompany = companyKey;
+  currentSalesPeriodDates = salesPeriodCalendarDates(salesRange);
+  const periodLabel = salesRange.label.replace(/^Ventes/, 'Dépenses');
+  salesExpensesLabel.textContent = periodLabel;
+  salesExpensesDetailLabel.textContent = periodLabel;
+  currentExchangeRate = cachedExchangeRate();
+  if (!supabase) {
+    renderSalesPeriodSummary();
+    return;
+  }
+
+  const [expensesResult, rateResult] = await Promise.all([
+    supabase.from('expenses')
+      .select('id, company, motif, amount, currency, expense_date, created_by_name')
+      .eq('company', companyKey)
+      .gte('expense_date', currentSalesPeriodDates.start)
+      .lte('expense_date', currentSalesPeriodDates.end)
+      .order('expense_date', { ascending: false })
+      .order('created_at', { ascending: false }),
+    supabase.from('company_exchange_rates')
+      .select('company, usd_to_cdf_rate, updated_at, updated_by_name')
+      .eq('company', companyKey)
+      .maybeSingle()
+  ]);
+
+  if (requestId !== salesLoadRequestId || salesCompany !== companyKey) return;
+  if (expensesResult.error) {
+    showMessage(salesExchangeRateMessage, `Erreur de chargement des dépenses : ${expensesResult.error.message}`, true);
+  } else {
+    currentSalesPeriodExpenses = expensesResult.data || [];
+  }
+  if (!rateResult.error && Number(rateResult.data?.usd_to_cdf_rate) > 0) {
+    currentExchangeRate = Number(rateResult.data.usd_to_cdf_rate);
+    localStorage.setItem(`bs_usd_to_cdf_rate:${offlineScope()}`, String(currentExchangeRate));
+  }
+  renderSalesPeriodSummary();
+}
+
+salesExchangeRateInput.addEventListener('input', () => {
+  renderSalesPeriodSummary();
+});
+
+salesExchangeRateSaveButton.addEventListener('click', async () => {
+  if (!canManageFinanceOrAdmin() || !supabase || !companyKey) return;
+  const rate = Number(salesExchangeRateInput.value);
+  if (!Number.isFinite(rate) || rate <= 0) {
+    showMessage(salesExchangeRateMessage, 'Saisissez un taux supérieur à 0 (1 USD = … CDF).', true);
+    return;
+  }
+  salesExchangeRateSaveButton.disabled = true;
+  showMessage(salesExchangeRateMessage, 'Enregistrement du taux…');
+  const { error } = await supabase
+    .from('company_exchange_rates')
+    .upsert({ company: companyKey, usd_to_cdf_rate: rate }, { onConflict: 'company' });
+  salesExchangeRateSaveButton.disabled = false;
+  if (error) {
+    showMessage(salesExchangeRateMessage, friendlyError(error), true);
+    return;
+  }
+  currentExchangeRate = rate;
+  localStorage.setItem(`bs_usd_to_cdf_rate:${offlineScope()}`, String(rate));
+  showMessage(salesExchangeRateMessage, 'Taux du jour enregistré.');
+  renderSalesPeriodSummary();
+});
+
+salesExpensesSummaryButton.addEventListener('click', () => {
+  salesExpensesDetailRows.replaceChildren();
+  salesExpensesDetailLabel.textContent = salesExpensesLabel.textContent;
+  if (currentSalesPeriodExpenses.length === 0) {
+    salesExpensesDetailRows.innerHTML = '<p class="empty-state">Aucune dépense sur cette période.</p>';
+  } else {
+    const frag = document.createDocumentFragment();
+    for (const expense of currentSalesPeriodExpenses) {
+      const row = document.createElement('div');
+      row.className = 'expense-row';
+      row.style.cssText = 'display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; background: var(--white); border: 1px solid var(--line); border-radius: 4px;';
+      const amount = Number(expense.amount || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 });
+      const currency = normalizeCurrency(expense.currency);
+      const info = document.createElement('div');
+      info.innerHTML = `<strong>${escapeHtml(expense.expense_date || '')}</strong> — ${escapeHtml(expense.motif || '')} : <strong>${amount} ${escapeHtml(currency)}</strong>`;
+      row.append(info);
+      frag.append(row);
+    }
+    salesExpensesDetailRows.append(frag);
+  }
+  salesExpensesDetailDialog.showModal();
+});
+
 async function loadSales() {
   if (!activeSalesRange) return false;
   if (!supabase || !(await getValidSession())) return false;
@@ -3502,6 +3661,7 @@ async function loadSales() {
           const cachedSales = cached.items.filter((row) => (!row.company || row.company === companyKey)
             && (!row.sold_at || (row.sold_at >= salesRange.start && row.sold_at < salesRange.end)));
           renderSales(cachedSales, salesRange);
+          void loadSalesPeriodSummary(salesRange);
           showMessage(saleMessage, 'Mode hors-ligne : ventes affichées depuis le cache de cet appareil.');
           return true;
         }
@@ -3520,6 +3680,7 @@ async function loadSales() {
 
   writeOfflineCache(`${OFFLINE_SALES_STORAGE_KEY}:${offlineScope()}`, { company: companyKey, items: sales, range: salesRange });
   renderSales(sales, salesRange);
+  void loadSalesPeriodSummary(salesRange);
   currentSales = sales;
   migrateCreditZonesToCompany();
   renderCreditZones();

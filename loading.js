@@ -9,6 +9,7 @@ let hideTimer;
 let visibleSince = 0;
 
 export function beginLoading(message = DEFAULT_MESSAGE) {
+  if (document.getElementById('app-loader')) return () => {};
   const loadId = ++nextLoadId;
   activeLoads.set(loadId, message);
   window.clearTimeout(hideTimer);
@@ -73,6 +74,7 @@ function updateMessage() {
 }
 
 function showOverlay() {
+  if (document.getElementById('app-loader')) return;
   if (!overlay.open) overlay.showModal();
   overlay.hidden = false;
   document.body.classList.add('app-loading-active');
