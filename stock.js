@@ -3899,12 +3899,19 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
   invoice.id = 'invoice-print';
   const invoiceHeader = document.createElement('header');
   invoiceHeader.className = 'invoice-header';
-  const logo = document.createElement('img');
-  logo.className = 'invoice-logo';
-  logo.alt = 'BS GROUP';
-  logo.src = new URL('./logo bs group asbl.png', import.meta.url).href;
+  const showLogo = organisationKey !== 'bs-team';
+  const logo = showLogo ? document.createElement('img') : null;
+  if (logo) {
+    logo.className = 'invoice-logo';
+    logo.alt = 'BS GROUP';
+    logo.src = new URL('./logo bs group asbl.png', import.meta.url).href;
+  }
   const companyDetails = document.createElement('div');
   companyDetails.className = 'invoice-company';
+  if (!showLogo) {
+    companyDetails.style.borderLeft = 'none';
+    companyDetails.style.paddingLeft = '0';
+  }
   const companyName = document.createElement('h2');
   companyName.className = 'invoice-company-name';
   companyName.textContent = invoiceCompany.name;
@@ -3912,7 +3919,8 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
   companyDescription.className = 'invoice-company-description';
   companyDescription.textContent = invoiceCompany.invoiceDescription;
   companyDetails.append(companyName, companyDescription);
-  invoiceHeader.append(logo, companyDetails);
+  if (logo) invoiceHeader.append(logo, companyDetails);
+  else invoiceHeader.append(companyDetails);
 
   const title = document.createElement('h1');
   title.className = 'invoice-title';
@@ -3921,12 +3929,16 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
 
   const invoiceContent = document.createElement('section');
   invoiceContent.className = 'invoice-content';
-  const watermark = document.createElement('img');
-  watermark.className = 'invoice-watermark';
-  watermark.alt = '';
-  watermark.setAttribute('aria-hidden', 'true');
-  watermark.src = logo.src;
-  invoiceContent.append(watermark);
+  const imagesToDecode = [];
+  if (showLogo) {
+    const watermark = document.createElement('img');
+    watermark.className = 'invoice-watermark';
+    watermark.alt = '';
+    watermark.setAttribute('aria-hidden', 'true');
+    watermark.src = logo.src;
+    invoiceContent.append(watermark);
+    imagesToDecode.push(logo, watermark);
+  }
   const table = document.createElement('table');
   table.className = 'invoice-table';
   const tableHeader = table.createTHead();
@@ -4014,7 +4026,8 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
   document.body.append(invoice);
 
   try {
-    await Promise.all([logo.decode(), watermark.decode(), qrImage.decode()]);
+    imagesToDecode.push(qrImage);
+    await Promise.all(imagesToDecode.map((image) => image.decode()));
   } catch {
     invoice.remove();
     showMessage(messageTarget, 'Un élément visuel de la facture n’a pas pu être chargé.', true);

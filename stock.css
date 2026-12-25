@@ -16,7 +16,7 @@ body { background: linear-gradient(135deg, #f8f5ee 0%, #eff3ee 52%, #f7efe8 100%
 button, input, select, textarea { font: inherit; }
 button, a, input { -webkit-tap-highlight-color: transparent; }
 .app-shell { margin: 0 auto; max-width: 1600px; min-height: 100vh; padding: 0 28px; }
-.app-header { align-items: center; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; min-height: 82px; }
+.app-header { align-items: center; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; min-height: 60px; }
 .wordmark { font-family: var(--serif); font-size: 1.2rem; text-decoration: none; }
 .wordmark span { color: var(--muted); font: 0.78rem var(--sans); }
 .back-link { color: var(--ink); font-size: 0.85rem; text-decoration: none; }
@@ -353,7 +353,7 @@ td:first-child { font-weight: bold; }
   .subcompany-actions { justify-content: center; margin-left: auto; margin-right: auto; opacity: 1; pointer-events: auto; position: static; transform: none; }
   #company-detail-view .stock-list-heading, #company-users-view .stock-list-heading { align-items: stretch; flex-direction: column; }
   #add-subcompany-button { margin-left: 0; width: 100%; }
-  .app-header { align-items: flex-start; gap: 12px; min-height: 72px; padding: 16px 0; }
+  .app-header { align-items: flex-start; gap: 12px; min-height: 52px; padding: 10px 0; }
   .wordmark { font-size: 1.05rem; }
   .wordmark span { display: block; margin-top: 2px; }
   .back-link { padding-top: 5px; white-space: nowrap; }
