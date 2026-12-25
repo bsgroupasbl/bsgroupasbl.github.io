@@ -473,6 +473,7 @@ const expensesListMessage = document.querySelector('#expenses-list-message');
 const expensesRows = document.querySelector('#expenses-rows');
 const expenseDateInput = document.querySelector('#expense-date');
 const expenseSubmitButton = document.querySelector('#expense-submit-button');
+const expensesPendingContainer = document.querySelector('#expenses-pending-container');
 const expenseAddPendingButton = document.querySelector('#expense-add-pending-button');
 const expensesPendingRows = document.querySelector('#expenses-pending-rows');
 const expensesPendingTotal = document.querySelector('#expenses-pending-total');
@@ -2060,6 +2061,7 @@ for (const [textInput, datePicker] of [
 openExpensesButton.addEventListener('click', () => {
   if (!canViewExpenses()) return;
   expenseForm.hidden = !canCreateExpense();
+  expensesPendingContainer.hidden = !canCreateExpense();
   if (!expensesDialog.open) {
     resetExpenseForm();
     showMessage(expensesListMessage, '');
@@ -2077,7 +2079,7 @@ expenseAddPendingButton.addEventListener('click', () => {
   renderPendingExpenses();
 });
 
-expenseForm.addEventListener('submit', async (event) => {
+async function submitExpenses(event) {
   event.preventDefault();
   if (!canCreateExpense() || !supabase || !companyKey) return;
 
@@ -2092,11 +2094,11 @@ expenseForm.addEventListener('submit', async (event) => {
 
   expenseSubmitButton.disabled = true;
   showMessage(expenseFormMessage, 'Enregistrement des dépenses…');
-  const { error } = await supabase.from('expenses').insert(records);
+  const { error } = await withSessionRetry(() => supabase.from('expenses').insert(records));
   expenseSubmitButton.disabled = false;
 
   if (error) {
-    showMessage(expenseFormMessage, friendlyError(error), true);
+    if (error.status !== 401) showMessage(expenseFormMessage, friendlyError(error), true);
     return;
   }
 
@@ -2106,7 +2108,10 @@ expenseForm.addEventListener('submit', async (event) => {
   showMessage(expenseFormMessage, 'Dépense(s) enregistrée(s) avec succès.');
   await loadCompanyExpenses();
   void loadFinance();
-});
+}
+
+expenseForm.addEventListener('submit', submitExpenses);
+expenseSubmitButton.addEventListener('click', submitExpenses);
 
 saleSubmitButton.addEventListener('click', async () => {
   const saleItems = saleCart.map((item) => ({
@@ -2497,18 +2502,18 @@ async function initialize() {
   document.body.append(loader);
   await loadCompanyDirectory();
 
-  const session = await getVerifiedStartupSession();
+  const session = await getValidSession();
   loader.remove();
 
   if (session) {
     if (inviteFlow) {
       showPasswordSetup();
     } else {
-      const { data: sessionProfile, error: profileError } = await supabase
+      const { data: sessionProfile, error: profileError } = await withSessionRetry(() => supabase
         .from('profiles')
         .select('role')
         .eq('user_id', session.user.id)
-        .maybeSingle();
+        .maybeSingle());
       if (profileError && isOfflineNetworkError(profileError)) {
         const cached = readOfflineCache(OFFLINE_PROFILE_STORAGE_KEY);
         if (cached && cached.userId === session.user.id) {
@@ -2629,11 +2634,11 @@ async function showInventory(userId) {
     return;
   }
 
-  let { data, error } = await supabase
+  let { data, error } = await withSessionRetry(() => supabase
     .from('profiles')
     .select('company, sous_compagnie_id, role, first_name, last_name')
     .eq('user_id', userId)
-    .maybeSingle();
+    .maybeSingle());
   if (error && isOfflineNetworkError(error)) {
     const cached = readOfflineCache(OFFLINE_PROFILE_STORAGE_KEY);
     if (cached && cached.userId === userId) {
@@ -3091,17 +3096,17 @@ async function loadCompanyExpenses() {
   expensesListMessage.textContent = 'Chargement des dépenses…';
   expensesRows.replaceChildren();
 
-  const { data, error } = await supabase
+  const { data, error } = await withSessionRetry(() => supabase
     .from('expenses')
     .select('*')
     .eq('company', companyKey)
     .gte('expense_date', range.start)
     .lte('expense_date', range.end)
     .order('expense_date', { ascending: false })
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false }));
 
   if (error) {
-    expensesListMessage.textContent = `Erreur de chargement des dépenses : ${error.message}`;
+    if (error.status !== 401) expensesListMessage.textContent = `Erreur de chargement des dépenses : ${error.message}`;
     return;
   }
 
@@ -3327,10 +3332,11 @@ async function loadCompanyDirectory(force = false) {
 async function loadUserPermissions(userId) {
   userPermissions = new Map();
   if (!supabase || !userId) return;
-  const { data, error } = await supabase
+  const { data, error } = await withSessionRetry(() => supabase
     .from('user_permissions')
     .select('permission_key, allowed')
-    .eq('user_id', userId);
+    .eq('user_id', userId));
+  if (error?.status === 401) return;
   let rows = data;
   if (error || !rows) {
     const cached = readOfflineCache(`${OFFLINE_PERMISSIONS_STORAGE_KEY}:${userId}`, []);
@@ -5690,40 +5696,35 @@ async function getValidSession() {
     clearPersistedSession();
     return null;
   }
-  const expiresAt = Number(data.session.expires_at || 0);
-  if (navigator.onLine && expiresAt && expiresAt - 60 <= Math.floor(Date.now() / 1000)) {
-    const refreshed = await supabase.auth.refreshSession();
-    if (refreshed.error || !refreshed.data?.session) {
-      clearPersistedSession();
-      return null;
-    }
-    sessionStorage.setItem('bs_authenticated', '1');
-    return refreshed.data.session;
-  }
   sessionStorage.setItem('bs_authenticated', '1');
   return data.session;
 }
 
-async function getVerifiedStartupSession() {
-  const session = await getValidSession();
-  if (!session || !navigator.onLine) return session;
+let sessionRecoveryInProgress = false;
+
+function showExpiredSessionLogin() {
+  clearPersistedSession();
+  showMessage(loginMessage, 'Votre session a expiré. Reconnectez-vous pour continuer.', true);
+  showLogin();
+}
+
+async function withSessionRetry(operation) {
+  const first = await operation();
+  if (first?.error?.status !== 401) return first;
+  if (sessionRecoveryInProgress || !supabase) return first;
+  sessionRecoveryInProgress = true;
   try {
-    const { data, error } = await supabase.auth.getUser();
-    if (!error && data?.user) {
-      sessionStorage.setItem('bs_authenticated', '1');
-      return { ...session, user: data.user };
+    const { error } = await supabase.auth.refreshSession();
+    if (error) {
+      showExpiredSessionLogin();
+      return first;
     }
-    if (error && !isOfflineNetworkError(error)) {
-      clearPersistedSession();
-      return null;
-    }
-  } catch (error) {
-    if (!isOfflineNetworkError(error)) {
-      clearPersistedSession();
-      return null;
-    }
+    const retry = await operation();
+    if (retry?.error?.status === 401) showExpiredSessionLogin();
+    return retry;
+  } finally {
+    sessionRecoveryInProgress = false;
   }
-  return session;
 }
 
 function normalizeRole(value) {

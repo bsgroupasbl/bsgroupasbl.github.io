@@ -15,7 +15,7 @@
   <title>Gestion de stock | BS GROUP</title>
   <link rel="stylesheet" href="stock.css?v=company-search-8">
   <link rel="stylesheet" href="loading.css?v=loading-3">
-  <script type="module" src="stock.js?v=company-scope-8"></script>
+  <script type="module" src="stock.js?v=company-scope-9"></script>
   <script defer src="auth-wave.js?v=4"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script>
@@ -727,7 +727,6 @@
             <label>Date <input type="date" id="expense-date" name="expense_date" required></label>
             <div style="display: flex; align-items: flex-end; gap: 8px;">
               <button class="quiet-button" id="expense-add-pending-button" type="button" style="margin-top: 12px;">Ajouter une dépense</button>
-              <button class="primary-button" id="expense-submit-button" type="submit">Enregistrer</button>
             </div>
           </div>
           <p class="app-message" id="expense-form-message" role="status" aria-live="polite"></p>
@@ -737,6 +736,7 @@
           <p class="app-message" id="expenses-pending-message" role="status" aria-live="polite"></p>
           <div class="expenses-pending-rows" id="expenses-pending-rows" style="display: grid; gap: 10px; margin-top: 12px;"></div>
           <p id="expenses-pending-total" style="font-size: 0.85rem; color: var(--muted); margin-top: 8px;"></p>
+          <button class="primary-button" id="expense-submit-button" type="button" style="margin-top: 12px;">Valider les dépenses</button>
         </div>
         <div class="expenses-list-container">
           <div class="expenses-period-controls" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px;">
