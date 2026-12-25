@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
-import { loadingFetch, withLoading } from './loading.js?v=loading-1';
+import { loadingFetch, withLoading } from './loading.js?v=loading-2';
 
 const companies = {
   print: {
@@ -1522,7 +1522,7 @@ async function logoutToOrganisationLogin() {
   sessionStorage.removeItem('bs_authenticated');
   localStorage.removeItem('bs_organisation');
   localStorage.removeItem('bs_sous_compagnie');
-  try { localStorage.removeItem('sb-tclsepeveclkhmmwujqr-auth-token'); } catch {}
+  try { localStorage.removeItem(`sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`); } catch {}
   window.location.replace(organisationKey === 'bs-team' ? 'bs-team-login.html?org=bs-team' : 'stock.html?org=bs-group');
 }
 
@@ -2497,7 +2497,7 @@ async function initialize() {
   document.body.append(loader);
   await loadCompanyDirectory();
 
-  const session = await getValidSession();
+  const session = await getVerifiedStartupSession();
   loader.remove();
 
   if (session) {
@@ -5678,6 +5678,33 @@ async function getValidSession() {
   }
   sessionStorage.setItem('bs_authenticated', '1');
   return data.session;
+}
+
+async function getVerifiedStartupSession() {
+  const session = await getValidSession();
+  if (!session || !navigator.onLine) return session;
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (!error && data?.user) {
+      sessionStorage.setItem('bs_authenticated', '1');
+      return { ...session, user: data.user };
+    }
+    if (error && !isOfflineNetworkError(error)) {
+      const refreshed = await supabase.auth.refreshSession();
+      if (!refreshed.error && refreshed.data?.session) {
+        sessionStorage.setItem('bs_authenticated', '1');
+        return refreshed.data.session;
+      }
+      sessionStorage.removeItem('bs_authenticated');
+      return null;
+    }
+  } catch (error) {
+    if (!isOfflineNetworkError(error)) {
+      sessionStorage.removeItem('bs_authenticated');
+      return null;
+    }
+  }
+  return session;
 }
 
 function normalizeRole(value) {

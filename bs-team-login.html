@@ -12,8 +12,8 @@
   <link rel="manifest" href="manifest-bs-team.json">
   <link rel="apple-touch-icon" href="icon-bs-team-192.png">
   <title>BS TEAM · Connexion</title>
-  <link rel="stylesheet" href="stock.css?v=company-search-7">
-  <link rel="stylesheet" href="loading.css?v=loading-2">
+  <link rel="stylesheet" href="stock.css?v=company-search-8">
+  <link rel="stylesheet" href="loading.css?v=loading-3">
   <script defer src="auth-wave.js?v=4"></script>
 </head>
 <body>
@@ -64,7 +64,7 @@
   <script type="module">
     import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
     import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
-    import { withLoading } from './loading.js?v=loading-1';
+    import { withLoading } from './loading.js?v=loading-2';
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const params = new URLSearchParams(window.location.search);
     const org = params.get('org') || 'bs-team';
