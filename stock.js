@@ -1519,10 +1519,9 @@ async function logoutToOrganisationLogin() {
       return;
     }
   }
-  sessionStorage.removeItem('bs_authenticated');
+  clearPersistedSession();
   localStorage.removeItem('bs_organisation');
   localStorage.removeItem('bs_sous_compagnie');
-  try { localStorage.removeItem(`sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`); } catch {}
   window.location.replace(organisationKey === 'bs-team' ? 'bs-team-login.html?org=bs-team' : 'stock.html?org=bs-group');
 }
 
@@ -2579,7 +2578,8 @@ async function authenticate(form, button, message, pendingMessage) {
       }
     : { full_name: String(formData.get('full_name')).trim(), company: selectedCompany, password };
   const { data, error } = await supabase.functions.invoke('login-by-name', {
-    body: payload
+    body: payload,
+    headers: { Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
   });
   button.disabled = false;
   if (error || !data?.session) {
@@ -5669,12 +5669,31 @@ function isAdminRole(value) {
   return normalized === 'admin' || normalized === 'superadmin';
 }
 
+function supabaseAuthStorageKey() {
+  return `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
+}
+
+function clearPersistedSession() {
+  sessionStorage.removeItem('bs_authenticated');
+  try { localStorage.removeItem(supabaseAuthStorageKey()); } catch {}
+}
+
 async function getValidSession() {
   if (!supabase) return null;
   const { data, error } = await supabase.auth.getSession();
   if (error || !data?.session) {
-    sessionStorage.removeItem('bs_authenticated');
+    clearPersistedSession();
     return null;
+  }
+  const expiresAt = Number(data.session.expires_at || 0);
+  if (navigator.onLine && expiresAt && expiresAt - 60 <= Math.floor(Date.now() / 1000)) {
+    const refreshed = await supabase.auth.refreshSession();
+    if (refreshed.error || !refreshed.data?.session) {
+      clearPersistedSession();
+      return null;
+    }
+    sessionStorage.setItem('bs_authenticated', '1');
+    return refreshed.data.session;
   }
   sessionStorage.setItem('bs_authenticated', '1');
   return data.session;
@@ -5690,17 +5709,12 @@ async function getVerifiedStartupSession() {
       return { ...session, user: data.user };
     }
     if (error && !isOfflineNetworkError(error)) {
-      const refreshed = await supabase.auth.refreshSession();
-      if (!refreshed.error && refreshed.data?.session) {
-        sessionStorage.setItem('bs_authenticated', '1');
-        return refreshed.data.session;
-      }
-      sessionStorage.removeItem('bs_authenticated');
+      clearPersistedSession();
       return null;
     }
   } catch (error) {
     if (!isOfflineNetworkError(error)) {
-      sessionStorage.removeItem('bs_authenticated');
+      clearPersistedSession();
       return null;
     }
   }
