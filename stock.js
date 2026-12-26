@@ -3580,6 +3580,8 @@ async function loadFinancePeriodSummary(financeRange) {
   if (!rateResult.error && Number(rateResult.data?.usd_to_cdf_rate) > 0) {
     currentExchangeRate = Number(rateResult.data.usd_to_cdf_rate);
     localStorage.setItem(`bs_usd_to_cdf_rate:${offlineScope()}`, String(currentExchangeRate));
+  } else if (rateResult.error && !cachedExchangeRate()) {
+    // keep current cached/default value; avoid wiping a typed rate
   }
   renderFinancePeriodSummary();
 }
@@ -3606,7 +3608,10 @@ financeExchangeRateInput.addEventListener('change', async () => {
     .upsert({ company: companyKey, usd_to_cdf_rate: rate }, { onConflict: 'company' }));
   financeRateSaveInFlight = false;
   if (error) {
-    if (error.status !== 401) showMessage(financeExchangeRateMessage, friendlyError(error), true);
+    currentExchangeRate = rate;
+    localStorage.setItem(`bs_usd_to_cdf_rate:${offlineScope()}`, String(rate));
+    renderFinancePeriodSummary();
+    if (error.status !== 401) showMessage(financeExchangeRateMessage, `Taux gardé sur cet appareil. ${friendlyError(error)}`, true);
     return;
   }
   currentExchangeRate = rate;
