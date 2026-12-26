@@ -12,9 +12,9 @@
   <link rel="manifest" href="manifest-bs-team.json">
   <link rel="apple-touch-icon" href="icon-bs-team-192.png">
   <title>BS TEAM · Connexion</title>
-  <link rel="stylesheet" href="stock.css?v=company-search-8">
-  <link rel="stylesheet" href="loading.css?v=loading-3">
-  <script defer src="auth-wave.js?v=4"></script>
+  <link rel="stylesheet" href="stock.css?v=company-search-9">
+  <link rel="stylesheet" href="loading.css?v=loading-4">
+  <script defer src="auth-wave.js?v=5"></script>
 </head>
 <body>
   <div id="offline-banner" hidden style="position:fixed;top:0;left:0;right:0;z-index:10060;background:#e2a83f;color:#17313a;padding:8px 14px;text-align:center;font:600 13px/1.4 'Aptos','Segoe UI',sans-serif;">Mode hors-ligne : utilisez votre session locale enregistrée sur cet appareil.</div>
@@ -64,7 +64,7 @@
   <script type="module">
     import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
     import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
-    import { withLoading } from './loading.js?v=loading-2';
+    import { withLoading } from './loading.js?v=loading-3';
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const params = new URLSearchParams(window.location.search);
     const org = params.get('org') || 'bs-team';

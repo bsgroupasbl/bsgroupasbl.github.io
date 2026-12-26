@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bs-pwa-v16';
+const CACHE_NAME = 'bs-pwa-v17';
 const STATIC_ASSETS = [
   './',
   './stock.html',
@@ -56,6 +56,12 @@ function isSupabaseRequest(url) {
     || url.pathname.includes('/auth/v1/');
 }
 
+function isVersionedAsset(request, url) {
+  return request.destination === 'script'
+    || request.destination === 'style'
+    || /\.(?:js|css)$/i.test(url.pathname);
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -92,8 +98,6 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
-      const cached = await caches.match(request, { ignoreSearch: true });
-      if (cached) return cached;
       try {
         const response = await fetch(request);
         if (response && response.ok) {
@@ -102,7 +106,26 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       } catch {
-        return caches.match('./index.html', { ignoreSearch: true }) || caches.match('./', { ignoreSearch: true }) || Response.error();
+        return await caches.match(request, { ignoreSearch: true })
+          || await caches.match('./index.html', { ignoreSearch: true })
+          || await caches.match('./', { ignoreSearch: true })
+          || Response.error();
+      }
+    })());
+    return;
+  }
+
+  if (isVersionedAsset(request, url)) {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        if (response && response.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          cache.put(request, response.clone());
+        }
+        return response;
+      } catch {
+        return await caches.match(request) || await caches.match(request, { ignoreSearch: true }) || Response.error();
       }
     })());
     return;

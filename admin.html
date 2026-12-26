@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <link rel="icon" href="data:,">
 <title>Autorisation Admin</title>
-<link rel="stylesheet" href="./loading.css?v=loading-3">
+<link rel="stylesheet" href="./loading.css?v=loading-4">
 </head>
 <body style="font-family:Arial; text-align:center; padding:40px;">
 <h2>Autorisation de réinitialisation</h2>
@@ -15,7 +15,7 @@
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
-import { loadingFetch } from './loading.js?v=loading-2';
+import { loadingFetch } from './loading.js?v=loading-3';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   global: { fetch: loadingFetch }

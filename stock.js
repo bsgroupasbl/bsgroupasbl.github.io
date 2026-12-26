@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
-import { loadingFetch, withLoading } from './loading.js?v=loading-2';
+import { loadingFetch, withLoading } from './loading.js?v=loading-3';
 
 const companies = {
   print: {
@@ -551,8 +551,8 @@ const permissionLabels = {
   delete_invoice: 'Supprimer une facture',
   restore_sale: 'Restaurer une vente',
   restore_invoice: 'Restaurer une facture',
-  create_expense: 'Enregistrer une dépense',
-  view_expenses: 'Consulter les dépenses'
+  create_expense: 'Dépenses (enregistrer)',
+  view_expenses: 'Dépenses (consulter)'
 };
 const permissionKeys = Object.keys(permissionLabels);
 const defaultRolePermissions = {
@@ -732,7 +732,7 @@ async function registerCreditSaleOnServer(zone, queueOnFailure = true) {
     p_currency: normalizeCurrency(zone.currency)
   };
   try {
-    const { error } = await supabase.rpc('register_credit_sale', payload);
+    const { error } = await safeRpc('register_credit_sale', payload);
     if (!error) return true;
     if (queueOnFailure && (!navigator.onLine || error.message?.includes('Failed to fetch'))) queuePendingCreditSale(zone);
     return false;
@@ -759,7 +759,7 @@ async function recordCreditPaymentOnServer(zone, payment, queueOnFailure = true)
   const registered = await registerCreditSaleOnServer(zone, queueOnFailure);
   if (!registered) return false;
   try {
-    const { error } = await supabase.rpc('record_credit_payment', {
+    const { error } = await safeRpc('record_credit_payment', {
       p_credit_sale_id: zone.id,
       p_amount: payment.amount,
       p_payment_id: payment.id,
@@ -792,8 +792,8 @@ async function syncPendingCreditPayments() {
 async function syncCreditSalesFromServer() {
   if (!supabase || !navigator.onLine || !canViewCreditSales()) return;
   const [{ data: serverSales, error: salesError }, { data: serverPayments, error: paymentsError }] = await Promise.all([
-    supabase.from('credit_sales').select('*').eq('company', companyKey),
-    supabase.from('credit_payments').select('*')
+    withSessionRetry(() => supabase.from('credit_sales').select('*').eq('company', companyKey)),
+    withSessionRetry(() => supabase.from('credit_payments').select('*'))
   ]);
   if (salesError || paymentsError || !Array.isArray(serverSales)) return;
 
@@ -1783,7 +1783,7 @@ productForm.addEventListener('submit', async (event) => {
 
     productSubmitButton.disabled = true;
     showMessage(inventoryMessage, 'Mise à jour de la quantité en stock…');
-    const { error } = await supabase.rpc('add_inventory_stock', {
+    const { error } = await safeRpc('add_inventory_stock', {
       p_inventory_id: existingProduct.id,
       p_quantity: quantity
     });
@@ -1815,9 +1815,10 @@ productForm.addEventListener('submit', async (event) => {
     expiry: String(formData.get('expiry')) || null,
     expiry_alert_months: Number(formData.get('expiry_alert_months'))
   };
+  const sousCompagnieId = editingProductId ? null : await getMySousCompagnieId();
   const { error } = editingProductId
-    ? await supabase.from('inventory').update(productData).eq('id', editingProductId).eq('company', companyKey)
-    : await supabase.from('inventory').insert({ ...productData, company: companyKey, sous_compagnie_id: await getMySousCompagnieId() });
+    ? await withSessionRetry(() => supabase.from('inventory').update(productData).eq('id', editingProductId).eq('company', companyKey))
+    : await withSessionRetry(() => supabase.from('inventory').insert({ ...productData, company: companyKey, sous_compagnie_id: sousCompagnieId }));
   if (error) {
     const fallbackError = editingProductId ? null : await fallbackInsertInventory(productData, error);
     if (fallbackError) {
@@ -2149,7 +2150,7 @@ saleSubmitButton.addEventListener('click', async () => {
   }
 
   showMessage(saleMessage, 'Enregistrement de la vente…');
-  const { data: savedSales, error } = await supabase.rpc('record_sales', {
+  const { data: savedSales, error } = await safeRpc('record_sales', {
     p_items: saleItems
   });
   if (error) {
@@ -2378,10 +2379,9 @@ stockRows.addEventListener('click', async (event) => {
   }
 
   const change = button.dataset.action === 'increase' ? 1 : -1;
-  const request = supabase.from('inventory')
+  const { error } = await withSessionRetry(() => supabase.from('inventory')
     .update({ quantity: Math.max(0, product.quantity + change) })
-    .eq('id', product.id);
-  const { error } = await request;
+    .eq('id', product.id));
   if (error) {
     showMessage(inventoryMessage, friendlyError(error), true);
     return;
@@ -2424,7 +2424,7 @@ deleteReasonForm.addEventListener('submit', async (event) => {
     return;
   }
   const [rpcName, rpcArguments] = request;
-  const { error } = await supabase.rpc(rpcName, rpcArguments);
+  const { error } = await safeRpc(rpcName, rpcArguments);
   if (error) {
     deleteReasonSubmitButton.disabled = false;
     deleteReasonDialog.querySelectorAll('[data-dialog-close]').forEach((button) => {
@@ -3152,13 +3152,13 @@ async function loadCompanyExpenses() {
       delBtn.addEventListener('click', async () => {
         if (!confirm(`Supprimer la dépense "${motif}" (${amount} ${currency}) ?`)) return;
         expensesListMessage.textContent = 'Suppression en cours…';
-        const { error: delError } = await supabase
+        const { error: delError } = await withSessionRetry(() => supabase
           .from('expenses')
           .delete()
-          .eq('id', item.id);
+          .eq('id', item.id));
 
         if (delError) {
-          expensesListMessage.textContent = `Erreur lors de la suppression : ${delError.message}`;
+          if (delError.status !== 401) expensesListMessage.textContent = `Erreur lors de la suppression : ${delError.message}`;
           return;
         }
         expensesListMessage.textContent = 'Dépense supprimée avec succès.';
@@ -3271,7 +3271,7 @@ function setupCompanySearch(select, getOptions) {
         .order('nom')
         .limit(COMPANY_SEARCH_LIMIT);
       if (organisationKey !== 'all') query = query.eq('compagnie_mere', organisationName);
-      const { data, error } = await query;
+  const { data, error } = await withSessionRetry(() => query);
       if (currentRequest !== requestId || error) return;
       cacheCompanyRecords(data);
       populateCompanySelect(select, { ...getOptions(), selected: select.value });
@@ -3451,7 +3451,7 @@ async function loadInventoryTrash() {
   trashRows.replaceChildren();
   trashEmptyState.hidden = true;
   showMessage(trashMessage, 'Chargement de la corbeille…');
-  const { data, error } = await supabase.rpc('get_all_trash', { p_company: companyKey });
+  const { data, error } = await safeRpc('get_all_trash', { p_company: companyKey });
   if (error) {
     showMessage(trashMessage, salesManagementErrorMessage(error), true);
     return false;
@@ -3558,17 +3558,17 @@ async function loadFinancePeriodSummary(financeRange) {
   }
 
   const [expensesResult, rateResult] = await Promise.all([
-    supabase.from('expenses')
+    withSessionRetry(() => supabase.from('expenses')
       .select('id, company, motif, amount, currency, expense_date, created_by_name')
       .eq('company', financeCompany)
       .gte('expense_date', currentFinancePeriodDates.start)
       .lte('expense_date', currentFinancePeriodDates.end)
       .order('expense_date', { ascending: false })
-      .order('created_at', { ascending: false }),
-    supabase.from('company_exchange_rates')
+      .order('created_at', { ascending: false })),
+    withSessionRetry(() => supabase.from('company_exchange_rates')
       .select('company, usd_to_cdf_rate, updated_at, updated_by_name')
       .eq('company', financeCompany)
-      .maybeSingle()
+      .maybeSingle())
   ]);
 
   if (requestId !== financeLoadRequestId || financeCompany !== companyKey) return;
@@ -3588,8 +3588,9 @@ financeExchangeRateInput.addEventListener('input', () => {
   renderFinancePeriodSummary();
 });
 
+let financeRateSaveInFlight = false;
 financeExchangeRateInput.addEventListener('change', async () => {
-  if (!canManageFinanceOrAdmin() || !supabase || !companyKey) return;
+  if (!canManageFinanceOrAdmin() || !supabase || !companyKey || financeRateSaveInFlight) return;
   const rate = Number(financeExchangeRateInput.value);
   if (!Number.isFinite(rate) || rate <= 0) {
     if (financeExchangeRateInput.value) {
@@ -3597,12 +3598,15 @@ financeExchangeRateInput.addEventListener('change', async () => {
     }
     return;
   }
+  if (currentExchangeRate && Math.abs(rate - currentExchangeRate) < 0.0001) return;
+  financeRateSaveInFlight = true;
   showMessage(financeExchangeRateMessage, 'Enregistrement du taux…');
-  const { error } = await supabase
+  const { error } = await withSessionRetry(() => supabase
     .from('company_exchange_rates')
-    .upsert({ company: companyKey, usd_to_cdf_rate: rate }, { onConflict: 'company' });
+    .upsert({ company: companyKey, usd_to_cdf_rate: rate }, { onConflict: 'company' }));
+  financeRateSaveInFlight = false;
   if (error) {
-    showMessage(financeExchangeRateMessage, friendlyError(error), true);
+    if (error.status !== 401) showMessage(financeExchangeRateMessage, friendlyError(error), true);
     return;
   }
   currentExchangeRate = rate;
@@ -3704,7 +3708,7 @@ async function loadInvoiceManagement() {
   invoiceManagementRows.replaceChildren();
   invoiceManagementEmptyState.hidden = true;
   showMessage(invoiceManagementMessage, 'Chargement des factures…');
-  const { data, error } = await supabase.rpc('get_invoice_management');
+  const { data, error } = await safeRpc('get_invoice_management');
   if (requestId !== invoicesLoadRequestId) return false;
   if (error) {
     showMessage(invoiceManagementMessage, salesManagementErrorMessage(error), true);
@@ -4043,7 +4047,7 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
   showMessage(messageTarget, 'Préparation de la facture…');
   let invoiceNumberResult;
   try {
-    invoiceNumberResult = await supabase.rpc('prepare_invoice_number_for_print', {
+    invoiceNumberResult = await safeRpc('prepare_invoice_number_for_print', {
       p_sale_batch_id: batchId
     });
   } catch (error) {
@@ -5701,21 +5705,40 @@ async function getValidSession() {
 }
 
 let sessionRecoveryInProgress = false;
+let refreshSessionPromise = null;
+let sessionExpiredHandled = false;
 
 function showExpiredSessionLogin() {
+  if (sessionExpiredHandled) return;
+  sessionExpiredHandled = true;
   clearPersistedSession();
   showMessage(loginMessage, 'Votre session a expiré. Reconnectez-vous pour continuer.', true);
+  showMessage(sessionRenewalMessage, 'Votre session a expiré. Reconnectez-vous pour continuer.', true);
   showLogin();
+}
+
+async function recoverSessionOnce() {
+  if (!supabase) return false;
+  if (!refreshSessionPromise) {
+    refreshSessionPromise = (async () => {
+      const { data, error } = await supabase.auth.refreshSession();
+      if (error || !data?.session) return false;
+      sessionStorage.setItem('bs_authenticated', '1');
+      sessionExpiredHandled = false;
+      return true;
+    })().finally(() => { refreshSessionPromise = null; });
+  }
+  return refreshSessionPromise;
 }
 
 async function withSessionRetry(operation) {
   const first = await operation();
   if (first?.error?.status !== 401) return first;
-  if (sessionRecoveryInProgress || !supabase) return first;
+  if (sessionRecoveryInProgress) return first;
   sessionRecoveryInProgress = true;
   try {
-    const { error } = await supabase.auth.refreshSession();
-    if (error) {
+    const recovered = await recoverSessionOnce();
+    if (!recovered) {
       showExpiredSessionLogin();
       return first;
     }
@@ -5725,6 +5748,11 @@ async function withSessionRetry(operation) {
   } finally {
     sessionRecoveryInProgress = false;
   }
+}
+
+async function safeRpc(fnName, args = {}, options = {}) {
+  if (!supabase) return { data: null, error: new Error('Supabase non configuré.') };
+  return withSessionRetry(() => supabase.rpc(fnName, args, options));
 }
 
 function normalizeRole(value) {
