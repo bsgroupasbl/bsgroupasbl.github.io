@@ -3617,7 +3617,12 @@ async function persistFinanceExchangeRate(rate, silent = false) {
   financeRateSaveInFlight = false;
   if (error) {
     localStorage.setItem(exchangeRatePendingKey(), '1');
-    if (!silent && error.status !== 401) showMessage(financeExchangeRateMessage, `Taux gardé sur cet appareil. ${friendlyError(error)}`, true);
+    if (!silent && error.status !== 401) {
+      const reason = error.status === 403
+        ? "enregistrement serveur refusé (permission « Consulter les finances »/manage_finance ou migration SQL non appliquée)."
+        : friendlyError(error);
+      showMessage(financeExchangeRateMessage, `Taux gardé sur cet appareil, mais ${reason}`, true);
+    }
     return false;
   }
   localStorage.removeItem(exchangeRatePendingKey());
