@@ -3491,8 +3491,20 @@ function financePeriodCalendarDates(financeRange) {
   return { start: toDateInputValue(startDate), end: toDateInputValue(endDate) };
 }
 
+function exchangeRateStorageKey() {
+  return `bs_usd_to_cdf_rate:${offlineScope()}`;
+}
+
+function exchangeRatePendingKey() {
+  return `bs_usd_to_cdf_rate_pending:${offlineScope()}`;
+}
+
 function cachedExchangeRate() {
-  return Number(localStorage.getItem(`bs_usd_to_cdf_rate:${offlineScope()}`)) || null;
+  return Number(localStorage.getItem(exchangeRateStorageKey())) || null;
+}
+
+function hasPendingExchangeRate() {
+  return localStorage.getItem(exchangeRatePendingKey()) === '1';
 }
 
 function renderFinancePeriodSummary() {
@@ -3578,10 +3590,14 @@ async function loadFinancePeriodSummary(financeRange) {
     currentFinanceExpenses = expensesResult.data || [];
   }
   if (!rateResult.error && Number(rateResult.data?.usd_to_cdf_rate) > 0) {
-    currentExchangeRate = Number(rateResult.data.usd_to_cdf_rate);
-    localStorage.setItem(`bs_usd_to_cdf_rate:${offlineScope()}`, String(currentExchangeRate));
-  } else if (rateResult.error && !cachedExchangeRate()) {
-    // keep current cached/default value; avoid wiping a typed rate
+    const dbRate = Number(rateResult.data.usd_to_cdf_rate);
+    if (!cachedExchangeRate()) {
+      currentExchangeRate = dbRate;
+      localStorage.setItem(exchangeRateStorageKey(), String(currentExchangeRate));
+    }
+  }
+  if (hasPendingExchangeRate() && canManageFinanceOrAdmin()) {
+    void persistFinanceExchangeRate(currentExchangeRate || cachedExchangeRate(), true);
   }
   renderFinancePeriodSummary();
 }
@@ -3590,9 +3606,27 @@ financeExchangeRateInput.addEventListener('input', () => {
   renderFinancePeriodSummary();
 });
 
+async function persistFinanceExchangeRate(rate, silent = false) {
+  if (!canManageFinanceOrAdmin() || !supabase || !companyKey || financeRateSaveInFlight) return false;
+  if (!Number.isFinite(rate) || rate <= 0) return false;
+  financeRateSaveInFlight = true;
+  if (!silent) showMessage(financeExchangeRateMessage, 'Enregistrement du taux…');
+  const { error } = await withSessionRetry(() => supabase
+    .from('company_exchange_rates')
+    .upsert({ company: companyKey, usd_to_cdf_rate: rate }, { onConflict: 'company' }));
+  financeRateSaveInFlight = false;
+  if (error) {
+    localStorage.setItem(exchangeRatePendingKey(), '1');
+    if (!silent && error.status !== 401) showMessage(financeExchangeRateMessage, `Taux gardé sur cet appareil. ${friendlyError(error)}`, true);
+    return false;
+  }
+  localStorage.removeItem(exchangeRatePendingKey());
+  if (!silent) showMessage(financeExchangeRateMessage, 'Taux du jour enregistré.');
+  return true;
+}
+
 let financeRateSaveInFlight = false;
 financeExchangeRateInput.addEventListener('change', async () => {
-  if (!canManageFinanceOrAdmin() || !supabase || !companyKey || financeRateSaveInFlight) return;
   const rate = Number(financeExchangeRateInput.value);
   if (!Number.isFinite(rate) || rate <= 0) {
     if (financeExchangeRateInput.value) {
@@ -3600,24 +3634,12 @@ financeExchangeRateInput.addEventListener('change', async () => {
     }
     return;
   }
-  if (currentExchangeRate && Math.abs(rate - currentExchangeRate) < 0.0001) return;
-  financeRateSaveInFlight = true;
-  showMessage(financeExchangeRateMessage, 'Enregistrement du taux…');
-  const { error } = await withSessionRetry(() => supabase
-    .from('company_exchange_rates')
-    .upsert({ company: companyKey, usd_to_cdf_rate: rate }, { onConflict: 'company' }));
-  financeRateSaveInFlight = false;
-  if (error) {
-    currentExchangeRate = rate;
-    localStorage.setItem(`bs_usd_to_cdf_rate:${offlineScope()}`, String(rate));
-    renderFinancePeriodSummary();
-    if (error.status !== 401) showMessage(financeExchangeRateMessage, `Taux gardé sur cet appareil. ${friendlyError(error)}`, true);
-    return;
-  }
+  if (currentExchangeRate && Math.abs(rate - currentExchangeRate) < 0.0001 && !hasPendingExchangeRate()) return;
   currentExchangeRate = rate;
-  localStorage.setItem(`bs_usd_to_cdf_rate:${offlineScope()}`, String(rate));
-  showMessage(financeExchangeRateMessage, 'Taux du jour enregistré.');
+  localStorage.setItem(exchangeRateStorageKey(), String(rate));
+  localStorage.setItem(exchangeRatePendingKey(), '1');
   renderFinancePeriodSummary();
+  await persistFinanceExchangeRate(rate, false);
 });
 
 financeExpensesSummaryButton.addEventListener('click', () => {
