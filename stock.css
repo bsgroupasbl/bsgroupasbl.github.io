@@ -511,8 +511,8 @@ td:first-child { font-weight: bold; }
 .sale-zone-preview:not([hidden]), .credit-zone-preview:not([hidden]) { display: block; }
 
 /* === Layout : barre latérale à gauche, contenu à droite === */
-.inventory-panel { display: flex; flex-direction: row; min-height: auto; overflow: hidden; align-items: flex-start; }
-.workspace-actions { width: 240px; flex-shrink: 0; height: auto; overflow-y: auto; position: static; top: auto; left: auto; z-index: auto; padding: 8px !important; gap: 8px !important; }
+.inventory-panel { display: flex; flex-direction: row; min-height: auto; overflow: visible; align-items: flex-start; }
+.workspace-actions { width: 240px; flex-shrink: 0; align-self: flex-start; max-height: 100dvh; overflow-y: auto; position: sticky; top: 0; left: auto; z-index: 40; padding: 8px !important; gap: 8px !important; }
 .inventory-main { flex: 1; margin-left: 0; width: 100%; min-width: 0; overflow-y: auto; height: auto; }
 .workspace-layout { display: flex; flex-direction: row; height: auto; }
 /* Les dialogues sont cachés par défaut, jamais d'espace réservé */
