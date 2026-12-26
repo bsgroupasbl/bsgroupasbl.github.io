@@ -2713,7 +2713,7 @@ async function enterWorkspace(data, userId) {
     if (!companies[companyKey]) {
       companies[companyKey] = {
         name: companyKey,
-        invoiceDescription: 'VENTE DE PRODUITS ET SERVICES',
+        invoiceDescription: '',
         pharma: false
       };
       populateCompanySelect(companySelect, { selected: companyKey, filter: companyDirectoryFilter });
@@ -3180,7 +3180,7 @@ function cacheCompanyRecords(records) {
     if (!key || reserved.has(key)) continue;
     companies[key] = {
       name: String(record.nom || key),
-      invoiceDescription: String(record.invoice_description || 'VENTE DE PRODUITS ET SERVICES'),
+      invoiceDescription: String(record.invoice_description || ''),
       pharma: Boolean(record.pharma),
       compagnieMere: String(record.compagnie_mere || 'BS GROUP'),
       sousCompagnieId: record.sous_compagnie_id || null,
@@ -4075,6 +4075,7 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
   const invoiceHeader = document.createElement('header');
   invoiceHeader.className = 'invoice-header';
   const showLogo = organisationKey !== 'bs-team';
+  if (!showLogo) invoiceHeader.classList.add('invoice-header-compact');
   const logo = showLogo ? document.createElement('img') : null;
   if (logo) {
     logo.className = 'invoice-logo';
@@ -4090,10 +4091,15 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
   const companyName = document.createElement('h2');
   companyName.className = 'invoice-company-name';
   companyName.textContent = invoiceCompany.name;
-  const companyDescription = document.createElement('p');
-  companyDescription.className = 'invoice-company-description';
-  companyDescription.textContent = invoiceCompany.invoiceDescription;
-  companyDetails.append(companyName, companyDescription);
+  const descriptionText = String(invoiceCompany.invoiceDescription || '').trim();
+  if (descriptionText) {
+    const companyDescription = document.createElement('p');
+    companyDescription.className = 'invoice-company-description';
+    companyDescription.textContent = descriptionText;
+    companyDetails.append(companyName, companyDescription);
+  } else {
+    companyDetails.append(companyName);
+  }
   if (logo) invoiceHeader.append(logo, companyDetails);
   else invoiceHeader.append(companyDetails);
 
@@ -6083,7 +6089,7 @@ function salesManagementErrorMessage(error) {
 
       editButton.addEventListener('click', async (event) => {
         event.stopPropagation();
-        const { data: company } = await window.supabase.from('companies').select('company_key, nom, compagnie_mere, categorie, sous_compagnie_id').eq('company_key', companyRow.company_key).maybeSingle();
+        const { data: company } = await window.supabase.from('companies').select('company_key, nom, compagnie_mere, categorie, sous_compagnie_id, invoice_description').eq('company_key', companyRow.company_key).maybeSingle();
         if (!company) return;
         let location = null;
         if (company.sous_compagnie_id) {
@@ -6096,6 +6102,7 @@ function salesManagementErrorMessage(error) {
         if (motherSelect) motherSelect.value = values.compagnie_mere || 'BS GROUP';
         if (form) {
           form.nom.value = values.nom || '';
+          form.invoice_description.value = values.invoice_description || '';
           form.pays.value = values.pays || '';
           form.province.value = values.province || '';
           form.ville.value = values.ville || '';
@@ -6332,6 +6339,7 @@ function salesManagementErrorMessage(error) {
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(form);
+    const description = String(fd.get('invoice_description') || '').trim();
     const payload = {
       nom: String(fd.get('nom')).trim(),
       pays: String(fd.get('pays')).trim() || null,
@@ -6345,21 +6353,31 @@ function salesManagementErrorMessage(error) {
       compagnie_mere: motherSelect ? motherSelect.value : currentMother
     };
     let error = null;
+    let newSousCompagnieId = null;
     if (editingId) {
       if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(editingId)) {
         ({ error } = await window.supabase.from('sous_compagnies').update(payload).eq('id', editingId));
+        if (!error) {
+          ({ error } = await window.supabase.from('companies').update({ invoice_description: description }).eq('sous_compagnie_id', editingId));
+        }
       } else {
         ({ error } = await window.supabase.from('companies').update({
           nom: payload.nom,
           compagnie_mere: payload.compagnie_mere,
-          categorie: payload.categorie
+          categorie: payload.categorie,
+          invoice_description: description
         }).eq('company_key', editingId));
         if (!error && editingSousCompagnieId) {
           ({ error } = await window.supabase.from('sous_compagnies').update(payload).eq('id', editingSousCompagnieId));
         }
       }
     } else {
-      ({ error } = await window.supabase.from('sous_compagnies').insert(payload));
+      let inserted = null;
+      ({ data: inserted, error } = await window.supabase.from('sous_compagnies').insert(payload).select('id').maybeSingle());
+      newSousCompagnieId = inserted?.id || null;
+      if (!error && newSousCompagnieId) {
+        ({ error } = await window.supabase.from('companies').update({ invoice_description: description }).eq('sous_compagnie_id', newSousCompagnieId));
+      }
     }
     if (!error) await loadCompanyDirectory(true);
     if (formView) formView.hidden = true;
