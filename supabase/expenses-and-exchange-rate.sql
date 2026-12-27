@@ -195,7 +195,7 @@ alter table public.company_exchange_rates enable row level security;
 revoke all on public.company_exchange_rates from public, anon, authenticated;
 grant select,
       insert (company, usd_to_cdf_rate, updated_by_name),
-      update (usd_to_cdf_rate, updated_by_name)
+      update (company, usd_to_cdf_rate, updated_by_name)
   on public.company_exchange_rates to authenticated;
 grant all on public.company_exchange_rates to service_role;
 

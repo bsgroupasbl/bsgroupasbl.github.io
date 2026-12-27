@@ -3662,9 +3662,19 @@ async function persistFinanceExchangeRate(rate, silent = false) {
   }
   financeRateSaveInFlight = true;
   if (!silent) showMessage(financeExchangeRateMessage, 'Enregistrement du taux…');
-  const { error } = await withSessionRetry(() => supabase
+  let error = null;
+  const updateResult = await withSessionRetry(() => supabase
     .from('company_exchange_rates')
-    .upsert({ company: rateCompany, usd_to_cdf_rate: rate }, { onConflict: 'company' }));
+    .update({ usd_to_cdf_rate: rate })
+    .eq('company', rateCompany)
+    .select('company'));
+  error = updateResult.error;
+  if (!error && (!updateResult.data || updateResult.data.length === 0)) {
+    const insertResult = await withSessionRetry(() => supabase
+      .from('company_exchange_rates')
+      .insert({ company: rateCompany, usd_to_cdf_rate: rate }));
+    error = insertResult.error;
+  }
   financeRateSaveInFlight = false;
   if (error) {
     console.error('exchange-rate-save', {
