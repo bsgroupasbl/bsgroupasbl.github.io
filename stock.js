@@ -1,4 +1,4 @@
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from './supabase-js.bundle.mjs';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
 import { loadingFetch, withLoading } from './loading.js?v=loading-3';
 
