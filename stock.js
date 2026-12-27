@@ -797,7 +797,7 @@ async function syncPendingCreditPayments() {
 }
 
 async function syncCreditSalesFromServer() {
-  if (!supabase || !navigator.onLine || !canViewCreditSales()) return;
+  if (sessionExpiredHandled || !supabase || !navigator.onLine || !canViewCreditSales()) return;
   const [{ data: serverSales, error: salesError }, { data: serverPayments, error: paymentsError }] = await Promise.all([
     withSessionRetry(() => supabase.from('credit_sales').select('*').eq('company', companyKey)),
     withSessionRetry(() => supabase.from('credit_payments').select('*'))
@@ -1382,7 +1382,7 @@ if (SUPABASE_URL.includes('YOUR_PROJECT_ID') || SUPABASE_ANON_KEY.includes('YOUR
     global: { fetch: loadingFetch },
     auth: {
       persistSession: true,
-      autoRefreshToken: true,
+      autoRefreshToken: false,
       detectSessionInUrl: true,
       storage: window.sessionStorage
     }
@@ -3133,7 +3133,7 @@ function canManageFinanceOrAdmin() {
 }
 
 async function loadCompanyExpenses() {
-  if (!supabase || !companyKey) return;
+  if (sessionExpiredHandled || !supabase || !companyKey) return;
   const range = expensePeriodRange();
   if (!range) {
     showMessage(expensesListMessage, 'Choisissez des dates valides et vérifiez que la date de début ne dépasse pas la date de fin.', true);
@@ -3651,7 +3651,7 @@ financeExchangeRateInput.addEventListener('input', () => {
 });
 
 async function persistFinanceExchangeRate(rate, silent = false) {
-  if (!canManageFinanceOrAdmin() || !supabase || !companyKey || financeRateSaveInFlight) return false;
+  if (sessionExpiredHandled || !canManageFinanceOrAdmin() || !supabase || !companyKey || financeRateSaveInFlight) return false;
   const rateCompany = isAdminRole(profile.role) ? companyKey : (companies[profile.company] ? profile.company : null);
   if (!rateCompany || !Number.isFinite(rate) || rate <= 0) return false;
   const { data: authData, error: authCheckError } = await supabase.auth.getUser();
@@ -5389,7 +5389,7 @@ function financeDateBounds(period) {
 let financeLoadRequestId = 0;
 
 async function loadFinance(financeRange = activeFinanceRange) {
-  if (!financeRange) return false;
+  if (sessionExpiredHandled || !financeRange) return false;
   const requestId = ++financeLoadRequestId;
   const salesRange = financeRange;
   const salesCompany = companyKey;
@@ -5837,6 +5837,8 @@ async function recoverSessionOnce() {
     refreshSessionPromise = (async () => {
       const { data, error } = await supabase.auth.refreshSession();
       if (error || !data?.session) return false;
+      const { error: userError } = await supabase.auth.getUser();
+      if (userError) return false;
       sessionStorage.setItem('bs_authenticated', '1');
       sessionExpiredHandled = false;
       return true;
