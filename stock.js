@@ -2625,12 +2625,13 @@ async function authenticate(form, button, message, pendingMessage) {
   if (!sessionLocked) companyKey = selectedCompany;
   if (organisationKey === 'bs-group') localStorage.removeItem('bs_sous_compagnie');
   sessionStorage.setItem('bs_auth_return_url', authReturnKey());
+  sessionStorage.setItem('bs_authenticated', '1');
   const { error: sessionError } = await supabase.auth.setSession(data.session);
   if (sessionError) {
+    sessionStorage.removeItem('bs_authenticated');
     showMessage(message, friendlyError(sessionError), true);
     return;
   }
-  sessionStorage.setItem('bs_authenticated', '1');
   form.reset();
 }
 
