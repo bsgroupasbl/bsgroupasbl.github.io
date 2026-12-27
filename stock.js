@@ -52,8 +52,15 @@ if (organisationKey === 'bs-team') {
 }
 let inviteFlow = searchParams.get('invite') === '1'
   || ['invite', 'recovery'].includes(hashParams.get('type') || '');
-const storedCompany = localStorage.getItem('bs_company');
-let companyKey = companies[requestedCompany] ? requestedCompany : companies[storedCompany] ? storedCompany : 'print';
+const storedCompany = localStorage.getItem(`bs_company:${organisationKey}`) || localStorage.getItem('bs_company');
+const activeCompanyKey = sessionStorage.getItem(`bs_active_company:${organisationKey}`);
+let companyKey = companies[requestedCompany]
+  ? requestedCompany
+  : companies[activeCompanyKey]
+    ? activeCompanyKey
+    : companies[storedCompany]
+      ? storedCompany
+      : 'print';
 let company = companies[companyKey];
 
 const offlineBanner = document.querySelector('#offline-banner');
@@ -1068,11 +1075,24 @@ function syncDialogScrollLock() {
   document.documentElement.classList.toggle('has-open-dialog', hasOpenDialog);
 }
 
-const dialogOpenObserver = new MutationObserver(syncDialogScrollLock);
+const dialogOpenObserver = new MutationObserver((records) => {
+  for (const record of records) {
+    const dialog = record.target;
+    if (dialog.open && dialog.id && dialog !== sessionLockDialog) {
+      sessionStorage.setItem(`bs_active_dialog:${organisationKey}:${companyKey}`, dialog.id);
+    }
+  }
+  syncDialogScrollLock();
+});
 
 for (const dialog of modalDialogs) {
   dialogOpenObserver.observe(dialog, { attributes: true, attributeFilter: ['open'] });
-  dialog.addEventListener('close', syncDialogScrollLock);
+  dialog.addEventListener('close', () => {
+    syncDialogScrollLock();
+    if (dialog !== sessionLockDialog && !workspaceDialogs.some((item) => item.open)) {
+      sessionStorage.removeItem(`bs_active_dialog:${organisationKey}:${companyKey}`);
+    }
+  });
   dialog.addEventListener('wheel', (event) => {
     if (event.target === dialog) event.preventDefault();
   }, { passive: false });
@@ -1346,7 +1366,8 @@ refreshButton?.addEventListener('click', async () => {
 });
 
 companySelect.value = companyKey;
-loginCompanySelect.value = companies[requestedCompany] ? requestedCompany : '';
+loginCompanySelect.value = '';
+if (offlineResumeButton) offlineResumeButton.hidden = true;
 syncCompanyDisplay();
 populatePermissionOptions();
 productForm.hidden = true;
@@ -1359,7 +1380,12 @@ if (SUPABASE_URL.includes('YOUR_PROJECT_ID') || SUPABASE_ANON_KEY.includes('YOUR
 } else {
   supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     global: { fetch: loadingFetch },
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      storage: window.sessionStorage
+    }
   });
   window.supabase = supabase;
   initialize();
@@ -1375,24 +1401,8 @@ sessionRenewalForm.addEventListener('submit', async (event) => {
   await authenticate(sessionRenewalForm, sessionRenewalButton, sessionRenewalMessage, 'Vérification des identifiants…');
 });
 
-offlineResumeButton?.addEventListener('click', async () => {
-  const cached = readOfflineCache(OFFLINE_PROFILE_STORAGE_KEY);
-  if (!cached || cached.organisationKey !== organisationKey) {
-    showMessage(loginMessage, 'Aucune session locale enregistrée pour cet appareil.', true);
-    return;
-  }
-  if (sessionLockDialog.open) sessionLockDialog.close();
-  sessionLocked = false;
-  lockedUserId = undefined;
-  sessionStorage.setItem('bs_authenticated', '1');
-  await enterWorkspace({
-    company: cached.company,
-    sous_compagnie_id: cached.sous_compagnie_id || null,
-    role: cached.role,
-    first_name: cached.first_name,
-    last_name: cached.last_name
-  }, cached.userId);
-  showMessage(inventoryMessage, 'Mode hors-ligne : les données affichées proviennent de cet appareil.');
+offlineResumeButton?.addEventListener('click', () => {
+  showMessage(loginMessage, 'Saisissez vos identifiants pour accéder à l’espace entreprise.', true);
 });
 
 togglePasswordVisibilityButton.addEventListener('click', () => {
@@ -1532,6 +1542,10 @@ document.querySelector('#session-lock-logout-button').addEventListener('click', 
 companySelect.addEventListener('change', async () => {
   if (!can('switch_company') || !companies[companySelect.value]) return;
   companyKey = companySelect.value;
+  if (organisationKey === 'bs-team') {
+    const companyName = companies[companyKey]?.name;
+    if (companyName) localStorage.setItem('bs_sous_compagnie', companyName);
+  }
   syncCompanyDisplay();
   cancelEdit();
   clearSaleCart();
@@ -2505,9 +2519,13 @@ async function initialize() {
   const session = await getValidSession();
   loader.remove();
 
-  if (session) {
+  const hasAuthMarker = hasExplicitAuth();
+  if (session && (hasAuthMarker || inviteFlow)) {
     if (inviteFlow) {
       showPasswordSetup();
+    } else if (!hasAuthMarker) {
+      await supabase.auth.signOut({ scope: 'local' });
+      showLogin();
     } else {
       const { data: sessionProfile, error: profileError } = await withSessionRetry(() => supabase
         .from('profiles')
@@ -2536,6 +2554,8 @@ async function initialize() {
     }
   } else {
     sessionStorage.removeItem('bs_authenticated');
+    sessionStorage.removeItem('bs_auth_return_url');
+    if (session) await supabase.auth.signOut({ scope: 'local' });
     if (organisationKey === 'bs-team') {
       window.location.replace('bs-team-login.html?org=bs-team');
       return;
@@ -2544,7 +2564,8 @@ async function initialize() {
   }
 
   supabase.auth.onAuthStateChange((event, sessionUpdate) => {
-    if (sessionUpdate && event === 'SIGNED_IN') {
+    if (sessionUpdate && event === 'SIGNED_IN'
+      && (hasExplicitAuth() || inviteFlow)) {
       window.setTimeout(() => {
         if (inviteFlow) showPasswordSetup();
         else showInventory(sessionUpdate.user.id);
@@ -2557,14 +2578,8 @@ async function initialize() {
 
 async function authenticate(form, button, message, pendingMessage) {
   if (!navigator.onLine) {
-    const cached = readOfflineCache(OFFLINE_PROFILE_STORAGE_KEY);
-    showMessage(message, 'Connexion impossible hors-ligne. '
-      + (cached && cached.organisationKey === organisationKey
-        ? 'Utilisez « Continuer hors-ligne » pour reprendre votre session locale.'
-        : 'Reconnectez-vous une fois la connexion Internet rétablie pour activer le mode hors-ligne.'), true);
-    if (offlineResumeButton) {
-      offlineResumeButton.hidden = !cached || cached.organisationKey !== organisationKey;
-    }
+    showMessage(message, 'Connexion impossible hors-ligne. Reconnectez-vous avec vos identifiants une fois la connexion Internet rétablie.', true);
+    if (offlineResumeButton) offlineResumeButton.hidden = true;
     return;
   }
   button.disabled = true;
@@ -2590,14 +2605,8 @@ async function authenticate(form, button, message, pendingMessage) {
   button.disabled = false;
   if (error || !data?.session) {
     if (isOfflineNetworkError(error)) {
-      const cached = readOfflineCache(OFFLINE_PROFILE_STORAGE_KEY);
-      showMessage(message, 'Connexion au serveur impossible. '
-        + (cached && cached.organisationKey === organisationKey
-          ? 'Utilisez « Continuer hors-ligne » pour reprendre votre session locale.'
-          : 'Réessayez dès que la connexion Internet est rétablie.'), true);
-      if (offlineResumeButton) {
-        offlineResumeButton.hidden = !cached || cached.organisationKey !== organisationKey;
-      }
+      showMessage(message, 'Connexion au serveur impossible. Réessayez avec vos identifiants dès que la connexion Internet est rétablie.', true);
+      if (offlineResumeButton) offlineResumeButton.hidden = true;
       return;
     }
     if (showPasswordResetButton) showPasswordResetButton.hidden = false;
@@ -2610,6 +2619,7 @@ async function authenticate(form, button, message, pendingMessage) {
   if (showRenewalPasswordResetButton) showRenewalPasswordResetButton.hidden = true;
   if (!sessionLocked) companyKey = selectedCompany;
   if (organisationKey === 'bs-group') localStorage.removeItem('bs_sous_compagnie');
+  sessionStorage.setItem('bs_auth_return_url', authReturnKey());
   const { error: sessionError } = await supabase.auth.setSession(data.session);
   if (sessionError) {
     showMessage(message, friendlyError(sessionError), true);
@@ -2701,12 +2711,26 @@ async function enterWorkspace(data, userId) {
     organisationKey
   });
   await loadUserPermissions(userId);
+  const urlCompany = requestedCompany && companies[requestedCompany]
+    && (organisationKey !== 'bs-team' || String(companies[requestedCompany].compagnieMere) === 'BS TEAM')
+    ? requestedCompany
+    : null;
+  const rememberedCompany = sessionStorage.getItem(`bs_active_company:${organisationKey}`)
+    || localStorage.getItem(`bs_company:${organisationKey}`);
   if (organisationKey === 'bs-team') {
-    companyKey = (await resolveBsTeamCompanyKey())
-      || (isAdminRole(profile.role) ? null : profile.company)
-      || companyKey;
+    const resolvedCompany = await resolveBsTeamCompanyKey(data);
+    companyKey = isAdminRole(profile.role)
+      ? (urlCompany
+        || (rememberedCompany && companies[rememberedCompany] ? rememberedCompany : null)
+        || resolvedCompany
+        || companyKey)
+      : (resolvedCompany || (companies[profile.company] ? profile.company : companyKey));
   } else if (!isAdminRole(profile.role)) {
     companyKey = profile.company;
+  } else if (urlCompany) {
+    companyKey = urlCompany;
+  } else if (rememberedCompany && companies[rememberedCompany]) {
+    companyKey = rememberedCompany;
   }
   if (companyKey && !companies[companyKey]) {
     await hydrateCompanies([companyKey]);
@@ -2772,6 +2796,12 @@ async function enterWorkspace(data, userId) {
     void syncCreditSalesFromServer();
   }
   await Promise.all([loadProducts(), loadSales()]);
+  const activeDialogId = sessionStorage.getItem(`bs_active_dialog:${organisationKey}:${companyKey}`);
+  const activeDialog = activeDialogId ? document.getElementById(activeDialogId) : null;
+  if (activeDialog && workspaceDialogs.includes(activeDialog) && !activeDialog.open
+    && hasExplicitAuth()) {
+    try { activeDialog.showModal(); } catch {}
+  }
 }
 
 function showLogin() {
@@ -2784,6 +2814,7 @@ function showLogin() {
   idleTimeoutId = undefined;
   sessionLocked = false;
   sessionStorage.removeItem('bs_authenticated');
+  sessionStorage.removeItem('bs_auth_return_url');
   activeUserId = undefined;
   lockedUserId = undefined;
   lockedFirstName = undefined;
@@ -2825,10 +2856,7 @@ function showLogin() {
   inventoryPanel.hidden = true;
   loginPanel.hidden = false;
   loginForm.reset();
-  if (offlineResumeButton) {
-    const cached = readOfflineCache(OFFLINE_PROFILE_STORAGE_KEY);
-    offlineResumeButton.hidden = navigator.onLine || !cached || cached.organisationKey !== organisationKey;
-  }
+  if (offlineResumeButton) offlineResumeButton.hidden = true;
   products = [];
   stockRows.replaceChildren();
   trashRows.replaceChildren();
@@ -3029,6 +3057,9 @@ function closeWorkspaceDialogs() {
   for (const dialog of workspaceDialogs) {
     if (dialog.open) dialog.close();
   }
+  for (const key of Object.keys(sessionStorage)) {
+    if (key.startsWith(`bs_active_dialog:${organisationKey}:`)) sessionStorage.removeItem(key);
+  }
 }
 
 function syncCompanyDisplay() {
@@ -3040,7 +3071,16 @@ function syncCompanyDisplay() {
   }
   company = companies[companyKey] || Object.values(companies).find((value) => value?.actif !== false) || companies.print;
   companyKey = companies[companyKey] ? companyKey : Object.keys(companies).find((key) => companies[key] === company) || 'print';
-  localStorage.setItem('bs_company', companyKey);
+  sessionStorage.setItem(`bs_active_company:${organisationKey}`, companyKey);
+  localStorage.setItem(`bs_company:${organisationKey}`, companyKey);
+  try {
+    const wasExplicitAuth = hasExplicitAuth();
+    const url = new URL(window.location.href);
+    url.searchParams.set('org', organisationKey);
+    url.searchParams.set('company', companyKey);
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    if (wasExplicitAuth) sessionStorage.setItem('bs_auth_return_url', authReturnKey());
+  } catch {}
   document.querySelector('#inventory-company').textContent = company.name;
   document.querySelector('#batch-field').hidden = !company.pharma;
   document.querySelector('#expiry-field').hidden = !company.pharma;
@@ -3283,11 +3323,11 @@ function applyCompanyRecords(records) {
   cacheCompanyRecords(records);
   const preferredCompany = requestedCompany && companies[requestedCompany]
     ? requestedCompany
-    : profile ? companyKey : storedCompany && companies[storedCompany] ? storedCompany : null;
+    : profile ? companyKey : (storedCompany && companies[storedCompany] ? storedCompany : null);
   if (preferredCompany && companies[preferredCompany] && (isAdminRole(profile?.role) || !profile)) companyKey = preferredCompany;
   const loginOptions = {
     blankLabel: 'Sélectionnez l’emplacement',
-    selected: requestedCompany || (profile ? '' : storedCompany) || ''
+    selected: ''
   };
   populateCompanySelect(loginCompanySelect, loginOptions);
   const companyFilter = companyDirectoryFilter;
@@ -3324,7 +3364,7 @@ async function loadCompanyDirectory(force = false) {
     return;
   }
   writeOfflineCache(OFFLINE_COMPANIES_STORAGE_KEY, data);
-  if (navigator.onLine) await hydrateCompanies([requestedCompany, storedCompany, companyKey]);
+  if (navigator.onLine) await hydrateCompanies([requestedCompany, activeCompanyKey, storedCompany, companyKey]);
   companyDirectoryLoaded = true;
   applyCompanyRecords(data);
 }
@@ -5726,9 +5766,22 @@ function supabaseAuthStorageKey() {
   return `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
 }
 
+function authReturnKey() {
+  return `${window.location.pathname}${window.location.search}`;
+}
+
+function hasExplicitAuth() {
+  return sessionStorage.getItem('bs_authenticated') === '1'
+    && sessionStorage.getItem('bs_auth_return_url') === authReturnKey();
+}
+
 function clearPersistedSession() {
   sessionStorage.removeItem('bs_authenticated');
-  try { localStorage.removeItem(supabaseAuthStorageKey()); } catch {}
+  sessionStorage.removeItem('bs_auth_return_url');
+  try {
+    localStorage.removeItem(supabaseAuthStorageKey());
+    sessionStorage.removeItem(supabaseAuthStorageKey());
+  } catch {}
 }
 
 async function getValidSession() {
@@ -5738,7 +5791,6 @@ async function getValidSession() {
     clearPersistedSession();
     return null;
   }
-  sessionStorage.setItem('bs_authenticated', '1');
   return data.session;
 }
 

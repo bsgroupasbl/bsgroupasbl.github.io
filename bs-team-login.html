@@ -65,18 +65,16 @@
     import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
     import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
     import { withLoading } from './loading.js?v=loading-3';
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        storage: window.sessionStorage
+      }
+    });
     const params = new URLSearchParams(window.location.search);
     const org = params.get('org') || 'bs-team';
-    const redirectExistingSession = async () => {
-      if (params.get('invite') === '1') return;
-      const { data, error } = await supabase.auth.getSession();
-      if (error || !data?.session) return;
-      sessionStorage.setItem('bs_authenticated', '1');
-      localStorage.setItem('bs_organisation', org);
-      window.location.replace('stock.html?org=' + encodeURIComponent(org) + '#dashboard-strip');
-    };
-    redirectExistingSession();
     const form = document.querySelector('#login-form');
     const btn = document.querySelector('#login-submit-button');
     const msg = document.querySelector('#login-message');
@@ -86,31 +84,18 @@
     companyInput.value = localStorage.getItem('bs_sous_compagnie') || '';
     const offlineBanner = document.querySelector('#offline-banner');
     const offlineResumeButton = document.querySelector('#offline-resume-team-button');
-    const hasOfflineProfile = () => {
-      try {
-        const cached = JSON.parse(localStorage.getItem('bs_offline_profile_v2')
-          || localStorage.getItem('bs_offline_profile') || 'null');
-        return Boolean(cached && cached.organisationKey === 'bs-team');
-      } catch {
-        return false;
-      }
-    };
     const syncOfflineState = () => {
       offlineBanner.hidden = navigator.onLine;
-      offlineResumeButton.hidden = navigator.onLine || !hasOfflineProfile();
+      offlineResumeButton.hidden = true;
       if (!navigator.onLine) {
-        msg.textContent = 'Hors-ligne : la connexion par mot de passe nécessite Internet. '
-          + (hasOfflineProfile() ? 'Utilisez « Continuer hors-ligne ».' : 'Aucune session locale enregistrée sur cet appareil.');
+        msg.textContent = 'Hors-ligne : la connexion par nom et mot de passe nécessite Internet.';
       }
     };
     syncOfflineState();
     window.addEventListener('offline', syncOfflineState);
     window.addEventListener('online', syncOfflineState);
     offlineResumeButton.addEventListener('click', () => {
-      if (!hasOfflineProfile()) return;
-      sessionStorage.setItem('bs_authenticated', '1');
-      localStorage.setItem('bs_organisation', 'bs-team');
-      window.location.replace('stock.html?org=bs-team');
+      msg.textContent = 'Saisissez vos identifiants pour accéder à l’espace entreprise.';
     });
 
     toggle.addEventListener('click', () => {
@@ -121,8 +106,7 @@
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!navigator.onLine) {
-        msg.textContent = 'Hors-ligne : la connexion par mot de passe nécessite Internet.'
-          + (hasOfflineProfile() ? ' Utilisez « Continuer hors-ligne ».' : '');
+        msg.textContent = 'Hors-ligne : la connexion par nom et mot de passe nécessite Internet.';
         return;
       }
       btn.disabled = true;
@@ -160,8 +144,10 @@
             return;
           }
           sessionStorage.setItem('bs_authenticated', '1');
+          sessionStorage.setItem('bs_auth_return_url', '/stock.html?org=' + encodeURIComponent(org));
           localStorage.setItem('bs_organisation', org);
           localStorage.removeItem('bs_company');
+          localStorage.removeItem('bs_company:' + org);
           localStorage.setItem('bs_sous_compagnie', sousCompagnie);
           window.location.href = 'stock.html?org=' + encodeURIComponent(org);
         });
