@@ -3654,6 +3654,12 @@ async function persistFinanceExchangeRate(rate, silent = false) {
   if (!canManageFinanceOrAdmin() || !supabase || !companyKey || financeRateSaveInFlight) return false;
   const rateCompany = isAdminRole(profile.role) ? companyKey : (companies[profile.company] ? profile.company : null);
   if (!rateCompany || !Number.isFinite(rate) || rate <= 0) return false;
+  const { data: authData, error: authCheckError } = await supabase.auth.getUser();
+  if (isAuthError(authCheckError) || !authData?.user || (activeUserId && authData.user.id !== activeUserId)) {
+    localStorage.removeItem(exchangeRatePendingKey());
+    showExpiredSessionLogin();
+    return false;
+  }
   financeRateSaveInFlight = true;
   if (!silent) showMessage(financeExchangeRateMessage, 'Enregistrement du taux…');
   const { error } = await withSessionRetry(() => supabase
@@ -3661,6 +3667,16 @@ async function persistFinanceExchangeRate(rate, silent = false) {
     .upsert({ company: rateCompany, usd_to_cdf_rate: rate }, { onConflict: 'company' }));
   financeRateSaveInFlight = false;
   if (error) {
+    console.error('exchange-rate-save', {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+      rateCompany,
+      activeUserId,
+      role: profile?.role,
+      profileCompany: profile?.company
+    });
     if (isAuthError(error)) {
       localStorage.removeItem(exchangeRatePendingKey());
     } else {
