@@ -2780,7 +2780,17 @@ async function enterWorkspace(data, userId) {
   }
   salesPanel.hidden = !can('view_sales');
   saleForm.hidden = !can('create_sale');
-  document.querySelector('#user-role').textContent = roleLabels[normalizeRole(profile.role)] || '';
+  const fullName = [profile.first_name, profile.last_name]
+    .map((part) => String(part || '').trim())
+    .filter(Boolean)
+    .join(' ');
+  let displayName = fullName;
+  if (!displayName && supabase) {
+    const { data: sessionData } = await supabase.auth.getSession();
+    displayName = String(sessionData?.session?.user?.email || '').split('@')[0] || '';
+  }
+  const roleLabel = roleLabels[normalizeRole(profile.role)] || '';
+  document.querySelector('#user-role').textContent = [displayName, roleLabel].filter(Boolean).join(' · ');
   showMessage(loginMessage, '');
   if (sessionLocked) {
     sessionLocked = false;
