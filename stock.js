@@ -2118,7 +2118,7 @@ async function submitExpenses(event) {
   expenseSubmitButton.disabled = false;
 
   if (error) {
-    if (error.status !== 401) showMessage(expenseFormMessage, friendlyError(error), true);
+    if (!isAuthError(error)) showMessage(expenseFormMessage, friendlyError(error), true);
     return;
   }
 
@@ -3152,7 +3152,7 @@ async function loadCompanyExpenses() {
     .order('created_at', { ascending: false }));
 
   if (error) {
-    if (error.status !== 401) expensesListMessage.textContent = `Erreur de chargement des dépenses : ${error.message}`;
+    if (!isAuthError(error)) expensesListMessage.textContent = `Erreur de chargement des dépenses : ${error.message}`;
     return;
   }
 
@@ -3204,7 +3204,7 @@ async function loadCompanyExpenses() {
           .eq('id', item.id));
 
         if (delError) {
-          if (delError.status !== 401) expensesListMessage.textContent = `Erreur lors de la suppression : ${delError.message}`;
+          if (!isAuthError(delError)) expensesListMessage.textContent = `Erreur lors de la suppression : ${delError.message}`;
           return;
         }
         expensesListMessage.textContent = 'Dépense supprimée avec succès.';
@@ -3382,7 +3382,7 @@ async function loadUserPermissions(userId) {
     .from('user_permissions')
     .select('permission_key, allowed')
     .eq('user_id', userId));
-  if (error?.status === 401) return;
+  if (isAuthError(error)) return;
   let rows = data;
   if (error || !rows) {
     const cached = readOfflineCache(`${OFFLINE_PERMISSIONS_STORAGE_KEY}:${userId}`, []);
@@ -3451,10 +3451,8 @@ async function loadProducts() {
   query = await applyCompanyScope(query, companyKey);
   const { data, error } = await query;
   if (error) {
-    if (error.status === 401) {
-      sessionStorage.removeItem('bs_authenticated');
-      await supabase.auth.signOut({ scope: 'local' });
-      showLogin();
+    if (isAuthError(error)) {
+      showExpiredSessionLogin();
       return false;
     }
     if (isOfflineNetworkError(error)) {
@@ -3663,12 +3661,16 @@ async function persistFinanceExchangeRate(rate, silent = false) {
     .upsert({ company: rateCompany, usd_to_cdf_rate: rate }, { onConflict: 'company' }));
   financeRateSaveInFlight = false;
   if (error) {
-    localStorage.setItem(exchangeRatePendingKey(), '1');
-    if (!silent && error.status !== 401) {
-      const reason = error.status === 403
-        ? "enregistrement serveur refusé (permission « Consulter les finances »/manage_finance ou migration SQL non appliquée)."
-        : friendlyError(error);
-      showMessage(financeExchangeRateMessage, `Taux gardé sur cet appareil, mais ${reason}`, true);
+    if (isAuthError(error)) {
+      localStorage.removeItem(exchangeRatePendingKey());
+    } else {
+      localStorage.setItem(exchangeRatePendingKey(), '1');
+      if (!silent) {
+        const reason = isPermissionDenied(error)
+          ? "enregistrement serveur refusé (permission « Consulter les finances »/manage_finance ou migration SQL non appliquée)."
+          : friendlyError(error);
+        showMessage(financeExchangeRateMessage, `Taux gardé sur cet appareil, mais ${reason}`, true);
+      }
     }
     return false;
   }
@@ -3744,10 +3746,8 @@ async function loadSales() {
     const { data, error } = await salesQuery;
     if (requestId !== salesLoadRequestId) return false;
     if (error) {
-      if (error.status === 401) {
-        sessionStorage.removeItem('bs_authenticated');
-        await supabase.auth.signOut({ scope: 'local' });
-        showLogin();
+      if (isAuthError(error)) {
+        showExpiredSessionLogin();
         return false;
       }
       if (isOfflineNetworkError(error)) {
@@ -5808,6 +5808,7 @@ let sessionExpiredHandled = false;
 function showExpiredSessionLogin() {
   if (sessionExpiredHandled) return;
   sessionExpiredHandled = true;
+  if (supabase) supabase.auth.signOut({ scope: 'local' }).catch(() => {});
   clearPersistedSession();
   showMessage(loginMessage, 'Votre session a expiré. Reconnectez-vous pour continuer.', true);
   showMessage(sessionRenewalMessage, 'Votre session a expiré. Reconnectez-vous pour continuer.', true);
@@ -5830,8 +5831,15 @@ async function recoverSessionOnce() {
 
 async function withSessionRetry(operation) {
   const first = await operation();
-  if (first?.error?.status !== 401) return first;
-  if (sessionRecoveryInProgress) return first;
+  if (!isAuthError(first?.error)) return first;
+  if (sessionRecoveryInProgress) {
+    const recovered = await refreshSessionPromise;
+    if (!recovered) {
+      showExpiredSessionLogin();
+      return first;
+    }
+    return operation();
+  }
   sessionRecoveryInProgress = true;
   try {
     const recovered = await recoverSessionOnce();
@@ -5840,7 +5848,7 @@ async function withSessionRetry(operation) {
       return first;
     }
     const retry = await operation();
-    if (retry?.error?.status === 401) showExpiredSessionLogin();
+    if (isAuthError(retry?.error)) showExpiredSessionLogin();
     return retry;
   } finally {
     sessionRecoveryInProgress = false;
@@ -5916,8 +5924,12 @@ async function manageUsersErrorMessage(data, error) {
   return error?.message || 'Impossible de gérer les utilisateurs. Vérifiez le déploiement de la fonction Supabase.';
 }
 
+function isAuthError(error) {
+  return error?.code === 'PGRST301';
+}
+
 function isPermissionDenied(error) {
-  return error?.code === '42501' || error?.code === 'PGRST301';
+  return error?.code === '42501';
 }
 
 function isMissingDbObject(error, name) {
@@ -5944,6 +5956,9 @@ async function fallbackInsertInventory(productData, error) {
 }
 
 function friendlyError(error) {
+  if (isAuthError(error)) {
+    return 'Votre session a expiré. Reconnectez-vous pour continuer.';
+  }
   if (isPermissionDenied(error)) {
     return "Accès refusé. Vérifiez le rôle du compte, les permissions et les règles de sécurité Supabase (migration SQL à jour).";
   }
