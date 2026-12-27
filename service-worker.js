@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bs-pwa-v19';
+const CACHE_NAME = 'bs-pwa-v20';
 const STATIC_ASSETS = [
   './',
   './stock.html',
@@ -47,14 +47,6 @@ self.addEventListener('message', (event) => {
   }
 });
 
-function isSupabaseRequest(url) {
-  return url.origin.includes('supabase.co')
-    || url.hostname.includes('supabase.co')
-    || url.pathname.includes('/functions/v1/')
-    || url.pathname.includes('/rest/v1/')
-    || url.pathname.includes('/auth/v1/');
-}
-
 function isVersionedAsset(request, url) {
   return request.destination === 'script'
     || request.destination === 'style'
@@ -67,15 +59,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  if (isSupabaseRequest(url)) {
-    event.respondWith(fetch(request));
-    return;
-  }
-
-  if (url.origin !== self.location.origin) {
-    event.respondWith(fetch(request));
-    return;
-  }
+  if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
