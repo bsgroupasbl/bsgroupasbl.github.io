@@ -1541,6 +1541,10 @@ document.querySelector('#session-lock-logout-button').addEventListener('click', 
 
 companySelect.addEventListener('change', async () => {
   if (!can('switch_company') || !companies[companySelect.value]) return;
+  if (profile && !isAdminRole(profile.role) && companySelect.value !== profile.company) {
+    companySelect.value = companyKey;
+    return;
+  }
   companyKey = companySelect.value;
   if (organisationKey === 'bs-team') {
     const companyName = companies[companyKey]?.name;
@@ -1775,6 +1779,7 @@ async function resolveBsTeamCompanyKey(profileData = profile) {
 
 async function getMySousCompagnieId() {
   if (isAdminRole(profile?.role) && organisationKey !== 'bs-team') return null;
+  if (profile && !isAdminRole(profile.role)) return profile.sous_compagnie_id || companies[companyKey]?.sousCompagnieId || null;
   const key = await resolveBsTeamCompanyKey();
   return key ? (companies[key]?.sousCompagnieId || null) : null;
 }
@@ -2717,16 +2722,14 @@ async function enterWorkspace(data, userId) {
     : null;
   const rememberedCompany = sessionStorage.getItem(`bs_active_company:${organisationKey}`)
     || localStorage.getItem(`bs_company:${organisationKey}`);
-  if (organisationKey === 'bs-team') {
+  if (!isAdminRole(profile.role)) {
+    companyKey = companies[profile.company] ? profile.company : companyKey;
+  } else if (organisationKey === 'bs-team') {
     const resolvedCompany = await resolveBsTeamCompanyKey(data);
-    companyKey = isAdminRole(profile.role)
-      ? (urlCompany
-        || (rememberedCompany && companies[rememberedCompany] ? rememberedCompany : null)
-        || resolvedCompany
-        || companyKey)
-      : (resolvedCompany || (companies[profile.company] ? profile.company : companyKey));
-  } else if (!isAdminRole(profile.role)) {
-    companyKey = profile.company;
+    companyKey = urlCompany
+      || (rememberedCompany && companies[rememberedCompany] ? rememberedCompany : null)
+      || resolvedCompany
+      || companyKey;
   } else if (urlCompany) {
     companyKey = urlCompany;
   } else if (rememberedCompany && companies[rememberedCompany]) {
@@ -3063,6 +3066,9 @@ function closeWorkspaceDialogs() {
 }
 
 function syncCompanyDisplay() {
+  if (profile && !isAdminRole(profile.role) && companies[profile.company]) {
+    companyKey = profile.company;
+  }
   if (!companies[companyKey]) {
     const fallback = organisationKey === 'bs-team'
       ? Object.entries(companies).find(([key, value]) => key !== 'team' && String(value.compagnieMere) === 'BS TEAM' && value.actif !== false)?.[0]
@@ -3648,12 +3654,13 @@ financeExchangeRateInput.addEventListener('input', () => {
 
 async function persistFinanceExchangeRate(rate, silent = false) {
   if (!canManageFinanceOrAdmin() || !supabase || !companyKey || financeRateSaveInFlight) return false;
-  if (!Number.isFinite(rate) || rate <= 0) return false;
+  const rateCompany = isAdminRole(profile.role) ? companyKey : (companies[profile.company] ? profile.company : null);
+  if (!rateCompany || !Number.isFinite(rate) || rate <= 0) return false;
   financeRateSaveInFlight = true;
   if (!silent) showMessage(financeExchangeRateMessage, 'Enregistrement du taux…');
   const { error } = await withSessionRetry(() => supabase
     .from('company_exchange_rates')
-    .upsert({ company: companyKey, usd_to_cdf_rate: rate }, { onConflict: 'company' }));
+    .upsert({ company: rateCompany, usd_to_cdf_rate: rate }, { onConflict: 'company' }));
   financeRateSaveInFlight = false;
   if (error) {
     localStorage.setItem(exchangeRatePendingKey(), '1');
