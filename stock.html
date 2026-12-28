@@ -10,12 +10,26 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="BS TEAM">
-  <link rel="manifest" href="manifest-bs-team.json">
   <link rel="apple-touch-icon" href="icon-bs-team-192.png">
   <title>Gestion de stock | BS GROUP</title>
-  <link rel="stylesheet" href="stock.css?v=company-search-12">
+  <script>
+    (function () {
+      try {
+        var choice = sessionStorage.getItem('bs_install_choice');
+        var until = Number(sessionStorage.getItem('bs_install_unlock_until') || '0');
+        if ((choice === 'bs-group' || choice === 'bs-team') && until > Date.now()) {
+          var link = document.createElement('link');
+          link.id = 'bs-install-manifest';
+          link.rel = 'manifest';
+          link.href = choice === 'bs-group' ? 'manifest-bs-group.json' : 'manifest-bs-team.json';
+          document.head.appendChild(link);
+        }
+      } catch (error) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="stock.css?v=company-search-13">
   <link rel="stylesheet" href="loading.css?v=loading-4">
-  <script type="module" src="stock.js?v=company-scope-22"></script>
+  <script type="module" src="stock.js?v=company-scope-23"></script>
   <script defer src="auth-wave.js?v=5"></script>
   <script src="./email.min.js"></script>
   <script>
@@ -135,6 +149,22 @@
       <button class="quiet-button" id="show-renewal-password-reset-button" type="button" hidden>Mot de passe oublié ? Contactez l'Administrateur </button>
       <p class="app-message" id="session-renewal-message" role="status" aria-live="polite"></p>
     </dialog>
+    <dialog class="session-lock-dialog" id="install-verify-dialog" aria-labelledby="install-verify-title">
+      <p class="eyebrow">Installation réservée</p>
+      <h1 id="install-verify-title">Confirmez votre mot de passe</h1>
+      <p class="login-company">Saisissez votre mot de passe de super administrateur pour autoriser l'installation pendant 5 minutes.</p>
+      <form id="install-verify-form">
+        <label for="install-verify-password">Mot de passe</label>
+        <div class="password-input">
+          <input id="install-verify-password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="session-lock-actions">
+          <button class="primary-button" id="install-verify-button" type="submit">Valider</button>
+          <button class="quiet-button" id="install-verify-cancel-button" type="button">Annuler</button>
+        </div>
+      </form>
+      <p class="app-message" id="install-verify-message" role="status" aria-live="polite"></p>
+    </dialog>
     <section class="inventory-panel" id="inventory-panel" hidden aria-labelledby="inventory-title">
       <nav class="workspace-actions" id="workspace-actions" aria-label="Ouvrir une section de gestion" hidden>
         <div class="workspace-sidebar-header">
@@ -171,6 +201,10 @@
               <option value="tech">BS TECH</option>
             </select>
           </label>
+          <button class="quiet-button" id="install-group-button" type="button" hidden>Installer BS GROUP</button>
+          <button class="quiet-button" id="install-team-button" type="button" hidden>Installer BS TEAM</button>
+          <button class="quiet-button" id="install-confirm-button" type="button" hidden>Confirmer l'installation</button>
+          <p class="install-status" id="install-status" role="status" aria-live="polite"></p>
           <button class="quiet-button" id="logout-button" type="button">Fermer la session</button>
         </div>
       </div>

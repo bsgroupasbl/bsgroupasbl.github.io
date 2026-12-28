@@ -9,10 +9,9 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="BS TEAM">
-  <link rel="manifest" href="manifest-bs-team.json">
   <link rel="apple-touch-icon" href="icon-bs-team-192.png">
   <title>BS TEAM · Connexion</title>
-  <link rel="stylesheet" href="stock.css?v=company-search-11">
+  <link rel="stylesheet" href="stock.css?v=company-search-13">
   <link rel="stylesheet" href="loading.css?v=loading-4">
   <script defer src="auth-wave.js?v=5"></script>
 </head>
@@ -46,8 +45,6 @@
         </form>
         <button class="primary-button" id="offline-resume-team-button" type="button" hidden style="margin-top:10px;background:transparent;color:#17313a;border:1px solid #17313a;">Continuer hors-ligne</button>
         <p class="app-message" id="login-message" role="status" aria-live="polite"></p>
-        <button class="primary-button" id="pwa-install-team-button" type="button" hidden style="margin-top:10px;background:transparent;color:#17313a;border:1px solid #17313a;">Installer BS TEAM</button>
-        <span class="pwa-install-status" id="pwa-install-team-status" role="status" aria-live="polite" style="display:block;margin-top:6px;font-size:13px;opacity:.8;"></span>
       </section>
     </div>
 
@@ -194,45 +191,6 @@
         }).catch(function (error) {
           console.warn('Service worker non enregistré:', error);
         });
-      });
-    })();
-  </script>
-  <script>
-    (function () {
-      var button = document.getElementById('pwa-install-team-button');
-      var status = document.getElementById('pwa-install-team-status');
-      if (!button) return;
-      var params = new URLSearchParams(location.search);
-      var owner = localStorage.getItem('bs_install_owner') === '1' || params.get('install') === 'owner';
-      if (params.get('install') === 'owner') localStorage.setItem('bs_install_owner', '1');
-      if (params.get('install') === 'off') { localStorage.removeItem('bs_install_owner'); owner = false; }
-      var deferredPrompt = null;
-      window.addEventListener('beforeinstallprompt', function (event) {
-        event.preventDefault();
-        deferredPrompt = event;
-        if (owner) button.hidden = false;
-      });
-      button.addEventListener('click', function () {
-        if (!owner) return;
-        if (!deferredPrompt) {
-          if (status) status.textContent = "Utilisez le menu du navigateur > Ajouter ? l'?cran d'accueil.";
-          return;
-        }
-        deferredPrompt.prompt();
-        if (deferredPrompt.userChoice && typeof deferredPrompt.userChoice.then === 'function') {
-          deferredPrompt.userChoice.then(function (result) {
-            deferredPrompt = null;
-            if (status) status.textContent = result.outcome === 'accepted' ? 'Application install?e.' : '';
-          });
-        } else {
-          deferredPrompt = null;
-        }
-      });
-      window.addEventListener('appinstalled', function () {
-        deferredPrompt = null;
-        button.hidden = !owner;
-        button.disabled = true;
-        if (status) status.textContent = 'Application install?e.';
       });
     })();
   </script>

@@ -90,6 +90,16 @@ const backToLoginButton = document.querySelector('#back-to-login-button');
 const passwordSetupForm = document.querySelector('#password-setup-form');
 const passwordSetupMessage = document.querySelector('#password-setup-message');
 const passwordSetupSubmitButton = document.querySelector('#password-setup-submit-button');
+const installGroupButton = document.querySelector('#install-group-button');
+const installTeamButton = document.querySelector('#install-team-button');
+const installConfirmButton = document.querySelector('#install-confirm-button');
+const installStatus = document.querySelector('#install-status');
+const installVerifyDialog = document.querySelector('#install-verify-dialog');
+const installVerifyForm = document.querySelector('#install-verify-form');
+const installVerifyButton = document.querySelector('#install-verify-button');
+const installVerifyCancelButton = document.querySelector('#install-verify-cancel-button');
+const installVerifyMessage = document.querySelector('#install-verify-message');
+const installVerifyPasswordInput = document.querySelector('#install-verify-password');
 const productForm = document.querySelector('#product-form');
 const productNameInput = productForm.querySelector('[name="name"]');
 const productSkuInput = productForm.querySelector('[name="sku"]');
@@ -585,6 +595,16 @@ let redirectingAfterLogout = false;
 let idleTimeoutId;
 let lastActivityAt = 0;
 let lastIdleTimerResetAt = 0;
+const INSTALL_UNLOCK_MS = 5 * 60 * 1000;
+const INSTALL_CHOICE_KEY = 'bs_install_choice';
+const INSTALL_UNLOCK_KEY = 'bs_install_unlock_until';
+const INSTALL_MANIFEST_ID = 'bs-install-manifest';
+const INSTALL_MANIFESTS = {
+  'bs-group': 'manifest-bs-group.json',
+  'bs-team': 'manifest-bs-team.json'
+};
+let pendingInstallChoice = null;
+let installDeferredPrompt = null;
 let editingProductId = null;
 let saleCart = [];
 let editingCartIndex = null;
@@ -2792,6 +2812,14 @@ async function enterWorkspace(data, userId) {
   }
   const roleLabel = roleLabels[normalizeRole(profile.role)] || '';
   document.querySelector('#user-role').textContent = [displayName, roleLabel].filter(Boolean).join(' · ');
+  updateInstallButtons();
+  if (isInstallAdmin() && readInstallUnlock() && readInstallChoice()) {
+    window.setTimeout(() => {
+      if (isInstallAdmin() && readInstallUnlock() && readInstallChoice() && !installDeferredPrompt) {
+        showMessage(installStatus, 'Chrome ne propose pas l’installation : utilisez le menu du navigateur > Installer l’application.', true);
+      }
+    }, 1500);
+  }
   showMessage(loginMessage, '');
   if (sessionLocked) {
     sessionLocked = false;
@@ -2820,6 +2848,7 @@ async function enterWorkspace(data, userId) {
 
 function showLogin() {
   if (redirectingAfterLogout) return;
+  lockInstall();
   if (organisationKey === 'bs-team') {
     window.location.replace('bs-team-login.html?org=bs-team');
     return;
@@ -6036,6 +6065,158 @@ function salesManagementErrorMessage(error) {
     ? `Mise à jour SQL requise. Exécutez supabase/sales-invoices-management.sql après les migrations précédentes : ${message}`
     : friendlyError(error);
 }
+
+function readInstallUnlock() {
+  try {
+    return Number(sessionStorage.getItem(INSTALL_UNLOCK_KEY) || '0') > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+function readInstallChoice() {
+  try {
+    const choice = sessionStorage.getItem(INSTALL_CHOICE_KEY);
+    return INSTALL_MANIFESTS[choice] ? choice : null;
+  } catch {
+    return null;
+  }
+}
+
+function injectInstallManifest(choice) {
+  const href = INSTALL_MANIFESTS[choice];
+  if (!href) return;
+  let link = document.getElementById(INSTALL_MANIFEST_ID);
+  if (!link) {
+    link = document.createElement('link');
+    link.id = INSTALL_MANIFEST_ID;
+    link.rel = 'manifest';
+    document.head.appendChild(link);
+  }
+  link.href = href;
+}
+
+function removeInstallManifest() {
+  document.getElementById(INSTALL_MANIFEST_ID)?.remove();
+}
+
+function isInstallAdmin() {
+  return !!profile && normalizeRole(profile.role) === 'admin';
+}
+
+function updateInstallButtons() {
+  const isAdmin = isInstallAdmin();
+  const unlocked = readInstallUnlock();
+  const choice = readInstallChoice();
+  if (installGroupButton) installGroupButton.hidden = !isAdmin;
+  if (installTeamButton) installTeamButton.hidden = !isAdmin;
+  if (installConfirmButton) installConfirmButton.hidden = !(isAdmin && unlocked && choice && installDeferredPrompt);
+  if (!unlocked || !choice || (profile && !isAdmin)) removeInstallManifest();
+}
+
+function lockInstall() {
+  try {
+    sessionStorage.removeItem(INSTALL_CHOICE_KEY);
+    sessionStorage.removeItem(INSTALL_UNLOCK_KEY);
+  } catch {}
+  pendingInstallChoice = null;
+  installDeferredPrompt = null;
+  removeInstallManifest();
+  updateInstallButtons();
+}
+
+window.addEventListener('beforeinstallprompt', (event) => {
+  const choice = readInstallChoice();
+  if (!choice || !readInstallUnlock()) return;
+  event.preventDefault();
+  installDeferredPrompt = event;
+  pendingInstallChoice = choice;
+  updateInstallButtons();
+});
+
+window.addEventListener('appinstalled', () => {
+  showMessage(installStatus, 'Application installée.');
+  lockInstall();
+});
+
+function openInstallVerification(choice) {
+  if (!isInstallAdmin() || !INSTALL_MANIFESTS[choice]) return;
+  pendingInstallChoice = choice;
+  installVerifyForm.reset();
+  showMessage(installVerifyMessage, '');
+  installVerifyButton.disabled = false;
+  installVerifyDialog.showModal();
+  installVerifyPasswordInput.focus();
+}
+
+installVerifyCancelButton?.addEventListener('click', () => {
+  pendingInstallChoice = null;
+  installVerifyDialog.close();
+});
+
+installGroupButton?.addEventListener('click', () => openInstallVerification('bs-group'));
+installTeamButton?.addEventListener('click', () => openInstallVerification('bs-team'));
+
+installVerifyForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!isInstallAdmin() || !pendingInstallChoice) return;
+  const choice = pendingInstallChoice;
+  const password = String(installVerifyPasswordInput.value || '');
+  installVerifyButton.disabled = true;
+  showMessage(installVerifyMessage, 'Vérification en cours.');
+  try {
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    const email = authData?.user?.email;
+    if (authError || !email || authData.user.id !== activeUserId) {
+      showMessage(installVerifyMessage, 'Impossible de valider l’installation.', true);
+      return;
+    }
+    const verifyClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+    });
+    const { data: verified, error: verifyError } = await verifyClient.auth.signInWithPassword({ email, password });
+    if (verifyError || !verified?.user || verified.user.id !== activeUserId) {
+      showMessage(installVerifyMessage, 'Impossible de valider l’installation.', true);
+      return;
+    }
+    try {
+      sessionStorage.setItem(INSTALL_CHOICE_KEY, choice);
+      sessionStorage.setItem(INSTALL_UNLOCK_KEY, String(Date.now() + INSTALL_UNLOCK_MS));
+    } catch {}
+    installVerifyDialog.close();
+    installVerifyForm.reset();
+    injectInstallManifest(choice);
+    showMessage(installStatus, 'Installation autorisée pour 5 minutes.');
+    window.location.reload();
+  } catch {
+    showMessage(installVerifyMessage, 'Impossible de valider l’installation.', true);
+  } finally {
+    installVerifyButton.disabled = false;
+  }
+});
+
+installConfirmButton?.addEventListener('click', async () => {
+  if (!isInstallAdmin() || !readInstallUnlock() || !readInstallChoice() || !installDeferredPrompt) {
+    showMessage(installStatus, 'Utilisez le menu du navigateur > Installer l’application.', true);
+    return;
+  }
+  const event = installDeferredPrompt;
+  installDeferredPrompt = null;
+  installConfirmButton.hidden = true;
+  try {
+    await event.prompt();
+    const result = event.userChoice && typeof event.userChoice.then === 'function'
+      ? await event.userChoice
+      : null;
+    lockInstall();
+    showMessage(installStatus, result?.outcome === 'accepted'
+      ? 'Application installée.'
+      : 'Installation annulée.');
+  } catch {
+    lockInstall();
+    showMessage(installStatus, 'Utilisez le menu du navigateur > Installer l’application.', true);
+  }
+});
 
 // === Configuration: Gestion entreprise ===
 (function () {
