@@ -72,7 +72,7 @@ Deno.serve(async (request: Request) => {
   try {
     payload = await request.json();
   } catch {
-    return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
+    return jsonResponse(request, { error: 'Nom, entreprise ou mot de passe incorrect.' }, 401);
   }
 
   const isLegacyPayload = typeof payload.full_name !== 'string'
@@ -101,10 +101,10 @@ Deno.serve(async (request: Request) => {
     });
   }
   if (nameCandidates.length === 0 || password.length < 1 || password.length > 256) {
-    return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
+    return jsonResponse(request, { error: 'Nom, entreprise ou mot de passe incorrect.' }, 401);
   }
   if (!isLegacyPayload && !companyValue) {
-    return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
+    return jsonResponse(request, { error: 'Nom, entreprise ou mot de passe incorrect.' }, 401);
   }
 
   const adminClient = createClient(projectUrl, serviceRoleKey, {
@@ -116,7 +116,7 @@ Deno.serve(async (request: Request) => {
 
   const company = companyValue ? await resolveCompany(adminClient, companyValue) : null;
   if (companyValue && !company) {
-    return jsonResponse(request, { error: 'Entreprise ou nom incorrect.' }, 401);
+    return jsonResponse(request, { error: 'Nom, entreprise ou mot de passe incorrect.' }, 401);
   }
 
   let sousCompagnieId: string | null = company?.sous_compagnie_id ?? null;
@@ -128,19 +128,21 @@ Deno.serve(async (request: Request) => {
       .maybeSingle();
     sousCompagnieId = sc?.id ?? sousCompagnieId;
     if (!sousCompagnieId) {
-      return jsonResponse(request, { error: 'Entreprise ou nom incorrect.' }, 401);
+      return jsonResponse(request, { error: 'Nom, entreprise ou mot de passe incorrect.' }, 401);
     }
   }
 
-  const profileFilter = nameCandidates
-    .map(({ firstName, lastName }) => `and(first_name.ilike."${firstName}",last_name.ilike."${lastName}")`)
-    .join(',');
-  const { data: profiles, error: profileError } = await adminClient
-    .from('profiles')
-    .select('user_id, company, role, sous_compagnie_id')
-    .or(profileFilter);
-  if (profileError) {
-    return jsonResponse(request, { error: 'Impossible de vérifier le compte pour le moment.' }, 500);
+  const profiles: { user_id: string; company: string | null; role: string; sous_compagnie_id: string | null }[] = [];
+  for (const { firstName, lastName } of nameCandidates) {
+    const { data: candidateProfiles, error: profileError } = await adminClient
+      .from('profiles')
+      .select('user_id, company, role, sous_compagnie_id')
+      .ilike('first_name', firstName)
+      .ilike('last_name', lastName);
+    if (profileError) {
+      return jsonResponse(request, { error: 'Impossible de vérifier le compte pour le moment.' }, 500);
+    }
+    profiles.push(...(candidateProfiles || []));
   }
 
   const matchingProfiles = new Map<string, { user_id: string; company: string | null; role: string; sous_compagnie_id: string | null }>();
@@ -154,7 +156,7 @@ Deno.serve(async (request: Request) => {
     }
   }
   if (matchingProfiles.size !== 1) {
-    return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
+    return jsonResponse(request, { error: 'Nom, entreprise ou mot de passe incorrect.' }, 401);
   }
   const profile = matchingProfiles.values().next().value as {
     user_id: string;
@@ -163,12 +165,12 @@ Deno.serve(async (request: Request) => {
     sous_compagnie_id: string | null;
   } | undefined;
   if (!profile) {
-    return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
+    return jsonResponse(request, { error: 'Nom, entreprise ou mot de passe incorrect.' }, 401);
   }
   if (!isAdminRole(profile.role) && profile.company) {
     const profileCompany = await resolveCompany(adminClient, profile.company);
     if (!profileCompany) {
-      return jsonResponse(request, { error: 'Cette entreprise est désactivée.' }, 403);
+      return jsonResponse(request, { error: 'Nom, entreprise ou mot de passe incorrect.' }, 401);
     }
   }
 
@@ -178,18 +180,16 @@ Deno.serve(async (request: Request) => {
   }
   const email = authUser.user?.email;
   if (!email) {
-    return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
+    return jsonResponse(request, { error: 'Nom, entreprise ou mot de passe incorrect.' }, 401);
   }
 
   const { data: login, error: loginError } = await loginClient.auth.signInWithPassword({ email, password });
   if (loginError || !login.session) {
     if (loginError?.code === 'email_not_confirmed'
       || String(loginError?.message || '').toLowerCase().includes('email not confirmed')) {
-      return jsonResponse(request, {
-        error: 'Ce compte n’a pas encore été confirmé. Demandez à un administrateur de définir son mot de passe.'
-      }, 403);
+      return jsonResponse(request, { error: 'Nom, entreprise ou mot de passe incorrect.' }, 401);
     }
-    return jsonResponse(request, { error: 'Prénom, nom, entreprise ou mot de passe incorrect.' }, 401);
+    return jsonResponse(request, { error: 'Nom, entreprise ou mot de passe incorrect.' }, 401);
   }
 
   return jsonResponse(request, {
