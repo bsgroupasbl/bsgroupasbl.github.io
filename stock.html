@@ -27,7 +27,7 @@
       } catch (error) {}
     })();
   </script>
-  <link rel="stylesheet" href="stock.css?v=company-search-13">
+  <link rel="stylesheet" href="stock.css?v=company-search-14">
   <link rel="stylesheet" href="loading.css?v=loading-4">
   <script type="module" src="stock.js?v=company-scope-23"></script>
   <script defer src="auth-wave.js?v=5"></script>
@@ -42,6 +42,8 @@
     <header class="app-header">
       <a class="wordmark" href="index.html">BS GROUP <span>/ Gestion interne</span></a>
       <button class="quiet-button" id="refresh-button" type="button" aria-label="Actualiser les données">Actualiser <span aria-hidden="true">⟳</span></button>
+      <button class="quiet-button" id="install-group-button" type="button" hidden>Installer BS GROUP</button>
+      <button class="quiet-button" id="install-team-button" type="button" hidden>Installer BS TEAM</button>
       <a class="back-link" href="index.html#activites">Retour au site <span aria-hidden="true">↗</span></a>
     </header>
 
@@ -201,8 +203,6 @@
               <option value="tech">BS TECH</option>
             </select>
           </label>
-          <button class="quiet-button" id="install-group-button" type="button" hidden>Installer BS GROUP</button>
-          <button class="quiet-button" id="install-team-button" type="button" hidden>Installer BS TEAM</button>
           <button class="quiet-button" id="install-confirm-button" type="button" hidden>Confirmer l'installation</button>
           <p class="install-status" id="install-status" role="status" aria-live="polite"></p>
           <button class="quiet-button" id="logout-button" type="button">Fermer la session</button>
