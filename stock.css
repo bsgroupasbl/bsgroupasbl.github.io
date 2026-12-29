@@ -20,7 +20,8 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .app-header .wordmark { justify-self: start; }
 .app-header-center { align-items: center; display: flex; justify-content: center; min-width: 0; }
 .app-header-logo { display: block; height: 42px; max-width: min(220px, 100%); object-fit: contain; width: auto; }
-.app-header-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; justify-self: end; }
+.app-header-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; justify-self: end; }
+.app-header-actions .quiet-button { font-size: 0.74rem; gap: 6px; min-height: 32px; padding: 5px 10px; white-space: nowrap; }
 .wordmark { font-family: var(--serif); font-size: 1.2rem; text-decoration: none; }
 .wordmark span { color: var(--muted); font: 0.78rem var(--sans); }
 .back-link { color: var(--ink); font-size: 0.85rem; text-decoration: none; }
@@ -371,9 +372,10 @@ td:first-child { font-weight: bold; }
   .app-header-center { flex: 0 0 auto; justify-content: flex-end; order: 2; }
   .app-header-logo { height: 34px; max-width: 140px; }
   .app-header-actions { display: contents; }
-  .app-header #refresh-button { margin-left: 0; order: 3; padding: 8px 10px; }
+  .app-header #refresh-button { margin-left: 0; order: 3; }
   .app-header #install-group-button,
-  .app-header #install-team-button { flex: 1 1 calc(50% - 4px); min-width: 0; order: 4; padding: 8px 10px; white-space: normal; }
+  .app-header #install-team-button { flex: 0 1 auto; min-width: 0; order: 4; white-space: normal; }
+  .app-header-actions .quiet-button { font-size: 0.72rem; min-height: 30px; padding: 5px 8px; }
   .app-header .back-link { margin-left: auto; order: 5; padding-top: 0; white-space: nowrap; }
   .login-panel { margin-top: 8vh; }
   .inventory-panel { padding-top: 30px; }
