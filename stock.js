@@ -41,8 +41,9 @@ localStorage.setItem('bs_organisation', organisationKey);
 if (organisationKey === 'bs-team') {
   const wordmark = document.querySelector('.app-header .wordmark');
   if (wordmark?.firstChild) wordmark.firstChild.textContent = 'BS TEAM ';
-  const brandEyebrow = document.querySelector('.auth-form-side .auth-brand-eyebrow');
-  if (brandEyebrow) brandEyebrow.textContent = 'BS TEAM A� Espace entreprise';
+  for (const brandEyebrow of document.querySelectorAll('.auth-brand-eyebrow')) {
+    brandEyebrow.textContent = 'BS TEAM · Espace entreprise';
+  }
   const sidebarLogo = document.querySelector('.workspace-sidebar-logo');
   if (sidebarLogo) {
     sidebarLogo.src = './BS%20TEAM.png';
@@ -3103,7 +3104,7 @@ async function lockSession() {
   toggleRenewalPasswordVisibilityButton.setAttribute('aria-label', 'Afficher le mot de passe');
   toggleRenewalPasswordVisibilityButton.setAttribute('aria-pressed', 'false');
   showRenewalPasswordResetButton.hidden = true;
-  showMessage(sessionRenewalMessage, 'Session fermée après 15 minutes sans activité. Saisissez votre mot de passe pour reprendre.');
+  showMessage(sessionRenewalMessage, '');
   if (!sessionLockDialog.open) sessionLockDialog.showModal();
 
   const { error } = await supabase.auth.signOut({ scope: 'local' });

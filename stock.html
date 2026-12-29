@@ -27,9 +27,9 @@
       } catch (error) {}
     })();
   </script>
-  <link rel="stylesheet" href="stock.css?v=company-search-19">
+  <link rel="stylesheet" href="stock.css?v=company-search-20">
   <link rel="stylesheet" href="loading.css?v=loading-4">
-  <script type="module" src="stock.js?v=company-scope-27"></script>
+  <script type="module" src="stock.js?v=company-scope-28"></script>
   <script defer src="auth-wave.js?v=5"></script>
   <script src="./email.min.js"></script>
   <script>
@@ -131,30 +131,31 @@
     </section>
 
     <dialog class="session-lock-dialog" id="session-lock-dialog" aria-labelledby="session-lock-title">
-      <p class="eyebrow">Session verrouillée</p>
-      <h1 id="session-lock-title">Votre session est fermée</h1>
-      <p class="login-company">Après 15 minutes sans activité, saisissez uniquement votre mot de passe pour reprendre.</p>
-      <form id="session-renewal-form">
-        <label for="renewal-full-name">Prénom &amp; Nom</label>
-        <input id="renewal-full-name" name="full_name" autocomplete="name" readonly>
-        <label for="renewal-password">Mot de passe</label>
-        <div class="password-input">
-          <input id="renewal-password" name="password" type="password" autocomplete="current-password" required>
-          <button class="password-toggle" id="toggle-renewal-password-visibility" type="button" aria-label="Afficher le mot de passe" aria-pressed="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
-              <circle cx="12" cy="12" r="3"></circle>
-              <path class="password-eye-slash" d="m3 3 18 18"></path>
-            </svg>
-          </button>
-        </div>
-        <div class="session-lock-actions">
-          <button class="primary-button" id="session-renewal-button" type="submit">Renouveler la session <span aria-hidden="true">→</span></button>
+      <div class="auth-lock-panel">
+        <span class="auth-logo-bar" aria-hidden="true"></span>
+        <p class="auth-brand-eyebrow" id="session-lock-eyebrow">BS GROUP · Espace entreprise</p>
+        <h1 id="session-lock-title">Session verrouillée</h1>
+        <p class="login-company">La session s'est fermée après 15 minutes sans activité : saisissez votre mot de passe pour reprendre.</p>
+        <form id="session-renewal-form">
+          <label class="visually-hidden" for="renewal-full-name">Prénom &amp; Nom</label>
+          <input id="renewal-full-name" name="full_name" autocomplete="name" placeholder="Entrez votre prénom et nom" readonly>
+          <label class="visually-hidden" for="renewal-password">Mot de passe</label>
+          <div class="password-input">
+            <input id="renewal-password" name="password" type="password" autocomplete="current-password" placeholder="Entrez votre mot de passe" required>
+            <button class="password-toggle" id="toggle-renewal-password-visibility" type="button" aria-label="Afficher le mot de passe" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+                <path class="password-eye-slash" d="m3 3 18 18"></path>
+              </svg>
+            </button>
+          </div>
+          <button class="primary-button" id="session-renewal-button" type="submit">Renouveler la session</button>
           <button class="quiet-button" id="session-lock-logout-button" type="button">Fermer la session</button>
-        </div>
-      </form>
-      <button class="quiet-button" id="show-renewal-password-reset-button" type="button" hidden>Mot de passe oublié ? Contactez l'Administrateur </button>
-      <p class="app-message" id="session-renewal-message" role="status" aria-live="polite"></p>
+        </form>
+        <button class="quiet-button" id="show-renewal-password-reset-button" type="button" hidden>Mot de passe oublié ? Contactez l'Administrateur </button>
+        <p class="app-message" id="session-renewal-message" role="status" aria-live="polite"></p>
+      </div>
     </dialog>
     <dialog class="session-lock-dialog" id="install-verify-dialog" aria-labelledby="install-verify-title">
       <p class="eyebrow">Installation réservée</p>
