@@ -127,7 +127,8 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .inventory-context { display: flex; flex-direction: column; gap: 2px; justify-content: center; min-width: 0; }
 .inventory-subtitle { color: var(--muted); font-size: 0.84rem; margin: 0; }
 .inventory-heading .user-role { margin: 0; }
-.inventory-session-actions { align-items: center; align-self: center; display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.inventory-session-actions { align-items: center; align-self: center; display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.inventory-session-actions #logout-button { font-size: 0.74rem; min-height: 32px; padding: 5px 10px; white-space: nowrap; }
 .inventory-session-actions .install-status { flex-basis: 100%; margin: 0; width: 100%; }
 .inventory-session-actions .install-status:empty { display: none; }
 .stock-alerts { background: linear-gradient(135deg, #fff5e8, #fffdf8); border: 1px solid rgba(226, 168, 63, 0.5); border-left: 4px solid var(--coral); border-radius: 6px; margin-top: 20px; padding: 16px 18px; }
