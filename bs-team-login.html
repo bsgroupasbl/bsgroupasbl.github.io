@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="BS TEAM">
   <link rel="apple-touch-icon" href="icon-bs-team-192.png">
   <title>BS TEAM · Connexion</title>
-  <link rel="stylesheet" href="stock.css?v=company-search-13">
+  <link rel="stylesheet" href="stock.css?v=company-search-21">
   <link rel="stylesheet" href="loading.css?v=loading-4">
   <script defer src="auth-wave.js?v=5"></script>
 </head>
@@ -95,10 +95,37 @@
       msg.textContent = 'Saisissez vos identifiants pour accéder à l’espace entreprise.';
     });
 
-    toggle.addEventListener('click', () => {
-      const show = pwd.type === 'password';
-      pwd.type = show ? 'text' : 'password';
-      toggle.setAttribute('aria-pressed', String(show));
+    const showPassword = () => {
+      if (pwd.type === 'text') return;
+      pwd.type = 'text';
+      toggle.setAttribute('aria-label', 'Masquer le mot de passe');
+      toggle.setAttribute('aria-pressed', 'true');
+    };
+    const hidePassword = () => {
+      if (pwd.type === 'password') return;
+      pwd.type = 'password';
+      toggle.setAttribute('aria-label', 'Afficher le mot de passe');
+      toggle.setAttribute('aria-pressed', 'false');
+    };
+    toggle.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      event.preventDefault();
+      toggle.setPointerCapture?.(event.pointerId);
+      showPassword();
+    });
+    toggle.addEventListener('pointerup', hidePassword);
+    toggle.addEventListener('pointercancel', hidePassword);
+    toggle.addEventListener('lostpointercapture', hidePassword);
+    toggle.addEventListener('blur', hidePassword);
+    window.addEventListener('pointerup', hidePassword);
+    toggle.addEventListener('keydown', (event) => {
+      if (event.key === ' ' || event.key === 'Enter') {
+        event.preventDefault();
+        showPassword();
+      }
+    });
+    toggle.addEventListener('keyup', (event) => {
+      if (event.key === ' ' || event.key === 'Enter') hidePassword();
     });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
