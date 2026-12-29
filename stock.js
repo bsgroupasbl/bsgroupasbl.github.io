@@ -1446,12 +1446,41 @@ offlineResumeButton?.addEventListener('click', () => {
   showMessage(loginMessage, 'Saisissez vos identifiants pour accéder à l’espace entreprise.', true);
 });
 
-togglePasswordVisibilityButton.addEventListener('click', () => {
-  const showPassword = passwordInput.type === 'password';
-  passwordInput.type = showPassword ? 'text' : 'password';
-  togglePasswordVisibilityButton.setAttribute('aria-label', showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
-  togglePasswordVisibilityButton.setAttribute('aria-pressed', String(showPassword));
-});
+function bindHoldPasswordReveal(button, input) {
+  const show = () => {
+    if (input.type === 'text') return;
+    input.type = 'text';
+    button.setAttribute('aria-label', 'Masquer le mot de passe');
+    button.setAttribute('aria-pressed', 'true');
+  };
+  const hide = () => {
+    if (input.type === 'password') return;
+    input.type = 'password';
+    button.setAttribute('aria-label', 'Afficher le mot de passe');
+    button.setAttribute('aria-pressed', 'false');
+  };
+  button.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    button.setPointerCapture?.(event.pointerId);
+    show();
+  });
+  button.addEventListener('pointerup', hide);
+  button.addEventListener('pointercancel', hide);
+  button.addEventListener('lostpointercapture', hide);
+  button.addEventListener('blur', hide);
+  window.addEventListener('pointerup', hide);
+  button.addEventListener('keydown', (event) => {
+    if (event.key === ' ' || event.key === 'Enter') {
+      event.preventDefault();
+      show();
+    }
+  });
+  button.addEventListener('keyup', (event) => {
+    if (event.key === ' ' || event.key === 'Enter') hide();
+  });
+}
+bindHoldPasswordReveal(togglePasswordVisibilityButton, passwordInput);
 toggleRenewalPasswordVisibilityButton.addEventListener('click', () => {
   const showPassword = renewalPasswordInput.type === 'password';
   renewalPasswordInput.type = showPassword ? 'text' : 'password';
