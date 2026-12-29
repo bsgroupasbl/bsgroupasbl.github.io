@@ -27,9 +27,9 @@
       } catch (error) {}
     })();
   </script>
-  <link rel="stylesheet" href="stock.css?v=company-search-15">
+  <link rel="stylesheet" href="stock.css?v=company-search-16">
   <link rel="stylesheet" href="loading.css?v=loading-4">
-  <script type="module" src="stock.js?v=company-scope-24"></script>
+  <script type="module" src="stock.js?v=company-scope-25"></script>
   <script defer src="auth-wave.js?v=5"></script>
   <script src="./email.min.js"></script>
   <script>
@@ -41,10 +41,15 @@
   <main class="app-shell">
     <header class="app-header">
       <a class="wordmark" href="index.html">BS GROUP <span>/ Gestion interne</span></a>
-      <button class="quiet-button" id="refresh-button" type="button" aria-label="Actualiser les données">Actualiser <span aria-hidden="true">⟳</span></button>
-      <button class="quiet-button" id="install-group-button" type="button" hidden>Installer BS GROUP</button>
-      <button class="quiet-button" id="install-team-button" type="button" hidden>Installer BS TEAM</button>
-      <a class="back-link" href="index.html#activites">Retour au site <span aria-hidden="true">↗</span></a>
+      <div class="app-header-center">
+        <img class="app-header-logo" id="app-header-logo" src="./logo%20bs%20group%20asbl.png" alt="BS GROUP">
+      </div>
+      <div class="app-header-actions">
+        <button class="quiet-button" id="refresh-button" type="button" aria-label="Actualiser les donn�es">Actualiser <span aria-hidden="true">?</span></button>
+        <button class="quiet-button" id="install-group-button" type="button" hidden>Installer BS GROUP</button>
+        <button class="quiet-button" id="install-team-button" type="button" hidden>Installer BS TEAM</button>
+        <a class="back-link" href="index.html#activites">Retour au site <span aria-hidden="true">?</span></a>
+      </div>
     </header>
 
     <section class="auth-screen" aria-label="Authentification">
@@ -186,13 +191,17 @@
       <div class="inventory-main">
       <div class="inventory-heading">
         <div class="workspace-menu">
-          <button class="workspace-menu-toggle" id="workspace-menu-toggle" type="button" aria-label="Afficher le menu" aria-expanded="false" aria-controls="workspace-actions"><span aria-hidden="true">⋮</span></button>
+          <button class="workspace-menu-toggle" id="workspace-menu-toggle" type="button" aria-label="Afficher le menu" aria-expanded="false" aria-controls="workspace-actions"><span aria-hidden="true">&#9776;</span></button>
         </div>
-        <div>
+        <div class="inventory-brand">
           <p class="eyebrow">Espace entreprise</p>
-          <h1 id="inventory-title"><span class="inventory-company" id="inventory-company"></span></h1>
-          <p class="inventory-subtitle">Gestion de stock</p>
-          <p class="user-role" id="user-role"></p>
+          <div class="inventory-title-row">
+            <h1 id="inventory-title"><span class="inventory-company" id="inventory-company"></span></h1>
+            <div class="inventory-context">
+              <p class="inventory-subtitle">Gestion de stock</p>
+              <p class="user-role" id="user-role"></p>
+            </div>
+          </div>
         </div>
         <div class="inventory-session-actions">
           <label class="company-switcher" id="company-switcher" hidden>Entreprise
@@ -203,9 +212,9 @@
               <option value="tech">BS TECH</option>
             </select>
           </label>
+          <button class="quiet-button" id="logout-button" type="button">Fermer la session</button>
           <button class="quiet-button" id="install-confirm-button" type="button" hidden>Confirmer l'installation</button>
           <p class="install-status" id="install-status" role="status" aria-live="polite"></p>
-          <button class="quiet-button" id="logout-button" type="button">Fermer la session</button>
         </div>
       </div>
 

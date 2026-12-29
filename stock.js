@@ -42,11 +42,16 @@ if (organisationKey === 'bs-team') {
   const wordmark = document.querySelector('.app-header .wordmark');
   if (wordmark?.firstChild) wordmark.firstChild.textContent = 'BS TEAM ';
   const brandEyebrow = document.querySelector('.auth-form-side .auth-brand-eyebrow');
-  if (brandEyebrow) brandEyebrow.textContent = 'BS TEAM · Espace entreprise';
+  if (brandEyebrow) brandEyebrow.textContent = 'BS TEAM A� Espace entreprise';
   const sidebarLogo = document.querySelector('.workspace-sidebar-logo');
   if (sidebarLogo) {
     sidebarLogo.src = './BS%20TEAM.png';
     sidebarLogo.alt = 'BS TEAM';
+  }
+  const headerLogo = document.querySelector('#app-header-logo');
+  if (headerLogo) {
+    headerLogo.src = './BS%20TEAM.png';
+    headerLogo.alt = 'BS TEAM';
   }
   document.title = 'Gestion de stock | BS TEAM';
 }
