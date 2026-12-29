@@ -418,6 +418,8 @@ const userPasswordEmailButton = document.querySelector('#user-password-email-but
 const directPasswordFields = document.querySelector('#direct-password-fields');
 const managedNewPassword = document.querySelector('#managed-new-password');
 const managedConfirmPassword = document.querySelector('#managed-confirm-password');
+const openDashboardButton = document.querySelector('#open-dashboard-button');
+const dashboardStrip = document.querySelector('#dashboard-strip');
 const openStockEntryButton = document.querySelector('#open-stock-entry-button');
 const openInventoryButton = document.querySelector('#open-inventory-button');
 const openRestockButton = document.querySelector('#open-restock-button');
@@ -1074,6 +1076,13 @@ expenseDateStartInput.value = todayCalendarDate;
 expenseDateEndInput.value = todayCalendarDate;
 expenseDateStartPicker.value = todayValue;
 expenseDateEndPicker.value = todayValue;
+
+openDashboardButton?.addEventListener('click', () => {
+  const show = dashboardStrip.hidden;
+  dashboardStrip.hidden = !show;
+  openDashboardButton.setAttribute('aria-expanded', String(show));
+  if (show) renderDashboard();
+});
 
 for (const [button, dialog] of [
   [openStockEntryButton, stockEntryDialog],

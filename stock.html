@@ -29,7 +29,7 @@
   </script>
   <link rel="stylesheet" href="stock.css?v=company-search-18">
   <link rel="stylesheet" href="loading.css?v=loading-4">
-  <script type="module" src="stock.js?v=company-scope-25"></script>
+  <script type="module" src="stock.js?v=company-scope-26"></script>
   <script defer src="auth-wave.js?v=5"></script>
   <script src="./email.min.js"></script>
   <script>
@@ -178,6 +178,7 @@
           <img class="workspace-sidebar-logo" src="./logo%20bs%20group%20asbl.png" alt="BS GROUP">
           <span id="workspace-sidebar-toggle-slot"></span>
         </div>
+            <button class="quiet-button" id="open-dashboard-button" type="button" aria-controls="dashboard-strip" aria-expanded="false">Tableau de bord</button>
             <button class="quiet-button" id="open-stock-entry-button" type="button" aria-haspopup="dialog" aria-controls="stock-entry-dialog">Entrée en stock</button>
             <button class="quiet-button" id="open-inventory-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog">Articles en stock</button>
             <button class="quiet-button" id="open-trash-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog" hidden>Corbeille</button>
@@ -234,7 +235,7 @@
         </div>
       </section>
 
-      <section class="dashboard-strip" id="dashboard-strip" aria-labelledby="dashboard-title">
+      <section class="dashboard-strip" id="dashboard-strip" aria-labelledby="dashboard-title" hidden>
         <div class="stock-list-heading">
           <div>
             <p class="eyebrow">Vue d'ensemble</p>
