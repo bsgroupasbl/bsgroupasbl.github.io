@@ -2765,10 +2765,6 @@ async function enterWorkspace(data, userId) {
         pharma: false
       };
       populateCompanySelect(companySelect, { selected: companyKey, filter: companyDirectoryFilter });
-      setupCompanySearch(companySelect, () => ({
-        selected: companySelect.value,
-        filter: companyDirectoryFilter
-      }));
     }
   }
   if (organisationKey === 'bs-team' && !companies[companyKey]) {
@@ -3328,42 +3324,7 @@ function populateCompanySelect(select, options = {}) {
   else if (records.length) select.value = records[0][0];
 }
 
-function setupCompanySearch(select, getOptions) {
-  if (!select || select.dataset.companySearchReady) return;
-  select.dataset.companySearchReady = '1';
-  const input = document.createElement('input');
-  input.type = 'search';
-  input.className = 'company-search-input';
-  input.placeholder = 'Rechercher une entreprise';
-  input.setAttribute('aria-label', 'Rechercher une entreprise');
-  select.parentNode?.insertBefore(input, select);
-  let timer;
-  let requestId = 0;
-  input.addEventListener('input', () => {
-    clearTimeout(timer);
-    const currentRequest = ++requestId;
-    timer = setTimeout(async () => {
-      const term = input.value.trim();
-      if (!term) {
-        populateCompanySelect(select, { ...getOptions(), selected: select.value });
-        return;
-      }
-      if (!supabase) return;
-      let query = supabase
-        .from('companies')
-        .select(COMPANY_COLUMNS)
-        .eq('actif', true)
-        .ilike('nom', `%${term}%`)
-        .order('nom')
-        .limit(COMPANY_SEARCH_LIMIT);
-      if (organisationKey !== 'all') query = query.eq('compagnie_mere', organisationName);
-  const { data, error } = await withSessionRetry(() => query);
-      if (currentRequest !== requestId || error) return;
-      cacheCompanyRecords(data);
-      populateCompanySelect(select, { ...getOptions(), selected: select.value });
-    }, 250);
-  });
-}
+
 
 function applyCompanyRecords(records) {
   cacheCompanyRecords(records);
@@ -3379,14 +3340,11 @@ function applyCompanyRecords(records) {
   const companyFilter = companyDirectoryFilter;
   const switcherOptions = { selected: companyKey, filter: companyFilter };
   populateCompanySelect(companySelect, switcherOptions);
-  setupCompanySearch(companySelect, () => ({ ...switcherOptions, selected: companySelect.value }));
   const inviteSelect = document.querySelector('#invite-company');
-  const inviteOptions = { blankLabel: 'Sélectionnez l’emplacement', selected: '', filter: companyFilter };
+  const inviteOptions = { blankLabel: 'SÃ©lectionnez l’emplacement', selected: '', filter: companyFilter };
   populateCompanySelect(inviteSelect, inviteOptions);
-  setupCompanySearch(inviteSelect, () => ({ ...inviteOptions, selected: inviteSelect.value }));
-  const editOptions = { blankLabel: 'Sélectionnez l’emplacement', selected: '', filter: companyFilter };
+  const editOptions = { blankLabel: 'SÃ©lectionnez l’emplacement', selected: '', filter: companyFilter };
   populateCompanySelect(editUserCompany, editOptions);
-  setupCompanySearch(editUserCompany, () => ({ ...editOptions, selected: editUserCompany.value }));
   if (companies[companyKey]) syncCompanyDisplay();
 }
 
