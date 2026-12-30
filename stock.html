@@ -27,9 +27,25 @@
       } catch (error) {}
     })();
   </script>
-  <link rel="stylesheet" href="stock.css?v=messaging-4">
+  <script>
+    (function () {
+      try {
+        var url = new URL(window.location.href);
+        var sensitive = ['password', 'pwd', 'pass', 'full_name', 'fullname', 'sous_compagnie', 'company_name', 'email', 'user', 'token', 'access_token', 'refresh_token'];
+        var changed = false;
+        for (var i = 0; i < sensitive.length; i += 1) {
+          if (url.searchParams.has(sensitive[i])) {
+            url.searchParams.delete(sensitive[i]);
+            changed = true;
+          }
+        }
+        if (changed) window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+      } catch (error) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="stock.css?v=messaging-5">
   <link rel="stylesheet" href="loading.css?v=loading-4">
-  <script type="module" src="stock.js?v=messaging-4"></script>
+  <script type="module" src="stock.js?v=messaging-5"></script>
   <script defer src="auth-wave.js?v=5"></script>
   <script src="./email.min.js"></script>
   <script>
@@ -60,7 +76,7 @@
 
         <section class="login-panel" id="login-panel" aria-labelledby="login-title">
           <h1 id="login-title">Connexion</h1>
-          <form id="login-form">
+          <form id="login-form" method="post" action="javascript:void(0)">
             <label class="visually-hidden" for="full-name">Prénom &amp; Nom</label>
             <input id="full-name" name="full_name" autocomplete="name" maxlength="121" placeholder="Entrez votre prénom et nom" required>
             <label class="visually-hidden" for="password">Mot de passe</label>
@@ -93,7 +109,7 @@
           <p class="eyebrow">Récupération du compte</p>
           <h1 id="password-reset-title">Réinitialiser le mot de passe</h1>
           <p class="login-company">Une demande de réinitialisation sera envoyée à l’administrateur.</p>
-          <form id="password-reset-form">
+          <form id="password-reset-form" method="post" action="javascript:void(0)">
             <label for="reset-email">Adresse e-mail</label>
             <input id="reset-email" name="email" type="email" autocomplete="email" required>
             <button class="primary-button" id="password-reset-submit-button" type="submit">Envoyer un mail</button>
@@ -106,7 +122,7 @@
           <p class="eyebrow">Invitation acceptée</p>
           <h1 id="password-setup-title">Choisir un mot de passe</h1>
           <p class="login-company">Crée un mot de passe pour accéder à ton espace entreprise.</p>
-          <form id="password-setup-form">
+          <form id="password-setup-form" method="post" action="javascript:void(0)">
             <label for="new-password">Nouveau mot de passe</label>
             <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
             <label for="confirm-password">Confirmer le mot de passe</label>
@@ -136,7 +152,7 @@
         <p class="auth-brand-eyebrow" id="session-lock-eyebrow">BS GROUP · Espace entreprise</p>
         <h1 id="session-lock-title">Session verrouillée</h1>
         <p class="login-company">La session s'est fermée après 15 minutes sans activité : saisissez votre mot de passe pour reprendre.</p>
-        <form id="session-renewal-form">
+        <form id="session-renewal-form" method="post" action="javascript:void(0)">
           <label class="visually-hidden" for="renewal-full-name">Prénom &amp; Nom</label>
           <input id="renewal-full-name" name="full_name" autocomplete="name" placeholder="Entrez votre prénom et nom" readonly>
           <label class="visually-hidden" for="renewal-password">Mot de passe</label>
@@ -161,7 +177,7 @@
       <p class="eyebrow">Installation réservée</p>
       <h1 id="install-verify-title">Confirmez votre mot de passe</h1>
       <p class="login-company">Saisissez votre mot de passe de super administrateur pour autoriser l'installation pendant 5 minutes.</p>
-      <form id="install-verify-form">
+      <form id="install-verify-form" method="post" action="javascript:void(0)">
         <label for="install-verify-password">Mot de passe</label>
         <div class="password-input">
           <input id="install-verify-password" name="password" type="password" autocomplete="current-password" required>
@@ -354,7 +370,7 @@
             <button class="quiet-button" id="user-password-cancel-button" type="button">Retour à la liste</button>
           </div>
           <p id="user-password-target"></p>
-          <form id="user-password-form">
+          <form id="user-password-form" method="post" action="javascript:void(0)">
             <fieldset class="password-reset-options">
               <legend>Choisissez comment réinitialiser le mot de passe</legend>
               <label><input type="radio" name="reset_method" value="direct" checked> Attribuer un nouveau mot de passe ici</label>

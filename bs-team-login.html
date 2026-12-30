@@ -11,7 +11,23 @@
   <meta name="apple-mobile-web-app-title" content="BS TEAM">
   <link rel="apple-touch-icon" href="icon-bs-team-192.png">
   <title>BS TEAM · Connexion</title>
-  <link rel="stylesheet" href="stock.css?v=messaging-4">
+  <script>
+    (function () {
+      try {
+        var url = new URL(window.location.href);
+        var sensitive = ['password', 'pwd', 'pass', 'full_name', 'fullname', 'sous_compagnie', 'company_name', 'email', 'user', 'token', 'access_token', 'refresh_token'];
+        var changed = false;
+        for (var i = 0; i < sensitive.length; i += 1) {
+          if (url.searchParams.has(sensitive[i])) {
+            url.searchParams.delete(sensitive[i]);
+            changed = true;
+          }
+        }
+        if (changed) window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+      } catch (error) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="stock.css?v=messaging-5">
   <link rel="stylesheet" href="public-companies.css?v=public-companies-3">
   <link rel="stylesheet" href="loading.css?v=loading-4">
   <script defer src="auth-wave.js?v=5"></script>
@@ -30,7 +46,7 @@
 
       <section class="login-panel" id="login-panel" aria-labelledby="login-title">
         <h1 id="login-title">Connexion</h1>
-        <form id="login-form">
+        <form id="login-form" method="post" action="javascript:void(0)">
           <label class="visually-hidden" for="full-name">Prénom et Nom</label>
           <input id="full-name" name="full_name" autocomplete="name" maxlength="121" placeholder="Entrez votre prénom et nom" required>
           <label class="visually-hidden" for="password">Mot de passe</label>
@@ -66,7 +82,7 @@
   <script type="module">
     import { createClient } from './supabase-js.bundle.mjs';
     import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
-    import { withLoading } from './loading.js?v=loading-3';
+    import { withLoading } from './loading.js?v=loading-5';
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: {
         persistSession: true,
@@ -173,12 +189,19 @@
             return;
           }
           sessionStorage.setItem('bs_authenticated', '1');
-          sessionStorage.setItem('bs_auth_return_url', '/stock.html?org=' + encodeURIComponent(org));
+          const pendingConversation = params.get('conversation') || sessionStorage.getItem('bs_pending_conversation') || '';
+          const nextSearch = new URLSearchParams({ org });
+          if (pendingConversation) {
+            sessionStorage.setItem('bs_pending_conversation', pendingConversation);
+            nextSearch.set('conversation', pendingConversation);
+          }
+          const nextUrl = 'stock.html?' + nextSearch.toString();
+          sessionStorage.setItem('bs_auth_return_url', '/' + nextUrl);
           localStorage.setItem('bs_organisation', org);
           localStorage.removeItem('bs_company');
           localStorage.removeItem('bs_company:' + org);
           localStorage.setItem('bs_sous_compagnie', sousCompagnie);
-          window.location.href = 'stock.html?org=' + encodeURIComponent(org);
+          window.location.href = nextUrl;
         });
       } finally {
         btn.disabled = false;

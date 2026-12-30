@@ -54,14 +54,32 @@ export async function withLoading(message, operation) {
   }
 }
 
+function isSilentBackgroundRequest(parsedUrl) {
+  const path = parsedUrl.pathname;
+  if (path.endsWith('/auth/v1/token') && parsedUrl.searchParams.get('grant_type') === 'refresh_token') {
+    return true;
+  }
+  if (
+    path.includes('/rest/v1/messaging_conversations')
+    || path.includes('/rest/v1/messaging_participants')
+    || path.includes('/rest/v1/messaging_messages')
+    || path.includes('/rest/v1/messaging_typing')
+    || path.includes('/rest/v1/messaging_push_subscriptions')
+    || path.includes('/rest/v1/rpc/messaging_')
+    || path.includes('/functions/v1/send-messaging-push')
+    || path.includes('/storage/v1/object/sign/messaging-private/')
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function loadingFetch(input, init) {
   const requestUrl = input instanceof Request
     ? input.url
     : input instanceof URL ? input.href : String(input);
   const parsedUrl = new URL(requestUrl, window.location.href);
-  const isBackgroundRefresh = parsedUrl.pathname.endsWith('/auth/v1/token')
-    && parsedUrl.searchParams.get('grant_type') === 'refresh_token';
-  if (isBackgroundRefresh) return fetch(input, init);
+  if (isSilentBackgroundRequest(parsedUrl)) return fetch(input, init);
 
   const finishLoading = beginLoading();
   return Promise.resolve().then(() => fetch(input, init)).finally(finishLoading);

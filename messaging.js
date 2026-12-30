@@ -119,6 +119,7 @@ let signedUrlCache = new Map();
 let busySending = false;
 let refreshToken = 0;
 let pushInitialized = false;
+let lastConversationsSignature = '';
 
 function client() {
   const resolved = typeof getSupabaseClient === 'function' ? getSupabaseClient() : supabase;
@@ -472,7 +473,12 @@ async function fetchConversations() {
   conversations = enriched;
   unreadTotal = totalUnread;
   updateUnreadBadge();
-  renderConversations();
+  const signature = `${currentConversationId || ''}|${String(conversationSearch?.value || '')}|`
+    + enriched.map((c) => `${c.id}:${c.lastActivity}:${c.unread}:${c.latest?.content || c.latest?.kind || ''}`).join(';');
+  if (signature !== lastConversationsSignature) {
+    lastConversationsSignature = signature;
+    renderConversations();
+  }
   if (currentConversationId) await fetchTypingState(currentConversationId);
 }
 
@@ -813,23 +819,34 @@ async function createMessageBubble(message, conversation, readCutoff) {
     }
   }
 
-  const text = message.content ? `<div class="messaging-bubble-text">${escapeHtml(message.content)}</div>` : '';
+  const text = message.content
+    ? `<div class="messaging-bubble-text${message.kind === 'text' ? ' messaging-bubble-text-inline' : ''}">${escapeHtml(message.content)}</div>`
+    : '';
   const editedTag = message.edited_at ? '<span>modifié</span>' : '';
   const seen = isOwn && readCutoff && new Date(message.created_at) <= new Date(readCutoff);
   const canEdit = isOwn && (message.kind === 'text' || message.kind === 'image' || message.kind === 'document');
+  const metaHtml = `<span class="messaging-bubble-meta"><span>${escapeHtml(formatClock(message.created_at))}</span>${editedTag}${seen ? '<span>Vu</span>' : ''}</span>`;
   const actionsHtml = `<div class="messaging-bubble-actions">
     <button class="messaging-bubble-action" type="button" data-action="reply">Répondre</button>
     ${canEdit ? '<button class="messaging-bubble-action" type="button" data-action="edit">Modifier</button>' : ''}
   </div>`;
 
-  bubble.innerHTML = `${senderLine}${quoteHtml}${body}${text}<div class="messaging-bubble-meta"><span>${escapeHtml(formatClock(message.created_at))}</span>${editedTag}${seen ? '<span>Vu</span>' : ''}</div>${actionsHtml}`;
+  bubble.innerHTML = `${actionsHtml}${senderLine}${quoteHtml}${body}${text}${metaHtml}`;
 
   const quoteBtn = bubble.querySelector('[data-reply-target]');
   quoteBtn?.addEventListener('click', () => void jumpToMessage(quoteBtn.dataset.replyTarget));
   const replyBtn = bubble.querySelector('[data-action="reply"]');
-  replyBtn?.addEventListener('click', () => startReply(message));
+  replyBtn?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    bubble.classList.remove('actions-open');
+    startReply(message);
+  });
   const editBtn = bubble.querySelector('[data-action="edit"]');
-  editBtn?.addEventListener('click', () => startEdit(message));
+  editBtn?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    bubble.classList.remove('actions-open');
+    startEdit(message);
+  });
   const img = bubble.querySelector('.messaging-bubble-image');
   img?.addEventListener('click', () => openImage(img.dataset.imageUrl, img.alt, img.dataset.imageCaption || ''));
   const player = bubble.querySelector('.messaging-voice-player');
@@ -839,7 +856,12 @@ async function createMessageBubble(message, conversation, readCutoff) {
   bubble.addEventListener('pointerdown', (event) => {
     if (event.pointerType !== 'touch') return;
     if (event.target.closest('button, a, input, img')) return;
-    pressTimer = window.setTimeout(() => startReply(message), 520);
+    pressTimer = window.setTimeout(() => {
+      for (const other of messageList?.querySelectorAll('.messaging-bubble.actions-open') || []) {
+        other.classList.remove('actions-open');
+      }
+      bubble.classList.add('actions-open');
+    }, 420);
   });
   const clearPress = () => { if (pressTimer) { window.clearTimeout(pressTimer); pressTimer = 0; } };
   bubble.addEventListener('pointerup', clearPress);
@@ -1457,9 +1479,13 @@ export function initMessaging(clientProvider, options = {}) {
     emojiButton.setAttribute('aria-expanded', String(willOpen));
   });
   document.addEventListener('click', (event) => {
-    if (!emojiPicker || emojiPicker.hidden) return;
-    if (!emojiPicker.contains(event.target) && !emojiButton?.contains(event.target)) {
+    if (emojiPicker && !emojiPicker.hidden && !emojiPicker.contains(event.target) && !emojiButton?.contains(event.target)) {
       closeEmojiPicker();
+    }
+    if (!event.target.closest?.('.messaging-bubble.actions-open')) {
+      for (const openBubble of messageList?.querySelectorAll('.messaging-bubble.actions-open') || []) {
+        openBubble.classList.remove('actions-open');
+      }
     }
   });
   dialog.addEventListener('cancel', (event) => {
@@ -1609,6 +1635,7 @@ export function initMessaging(clientProvider, options = {}) {
       messages = [];
       companyUsers = [];
       unreadTotal = 0;
+      lastConversationsSignature = '';
       updateUnreadBadge();
       syncActiveStateToServiceWorker();
     }
