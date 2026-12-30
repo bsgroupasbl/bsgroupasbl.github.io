@@ -1,7 +1,7 @@
 import { createClient } from './supabase-js.bundle.mjs';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
 import { loadingFetch, withLoading } from './loading.js?v=loading-3';
-import { initMessaging } from './messaging.js?v=messaging-2';
+import { initMessaging } from './messaging.js?v=messaging-4';
 
 const companies = {
   print: {
@@ -6529,6 +6529,10 @@ installConfirmButton?.addEventListener('click', async () => {
       titreLabel.textContent = `Titre ${num}`;
       const titreInput = document.createElement('input');
       titreInput.type = 'text';
+      titreInput.lang = 'fr';
+      titreInput.setAttribute('spellcheck', 'true');
+      titreInput.setAttribute('autocorrect', 'on');
+      titreInput.setAttribute('autocapitalize', 'sentences');
       titreInput.placeholder = `Titre de la section ${num}`;
       titreInput.value = section.titre || '';
       titreInput.addEventListener('input', () => { section.titre = titreInput.value; });
@@ -6538,6 +6542,10 @@ installConfirmButton?.addEventListener('click', async () => {
       sousTitreLabel.textContent = `Sous-titre ${num}`;
       const sousTitreInput = document.createElement('input');
       sousTitreInput.type = 'text';
+      sousTitreInput.lang = 'fr';
+      sousTitreInput.setAttribute('spellcheck', 'true');
+      sousTitreInput.setAttribute('autocorrect', 'on');
+      sousTitreInput.setAttribute('autocapitalize', 'sentences');
       sousTitreInput.placeholder = `Sous-titre de la section ${num}`;
       sousTitreInput.value = section.sous_titre || '';
       sousTitreInput.addEventListener('input', () => { section.sous_titre = sousTitreInput.value; });
@@ -6547,6 +6555,10 @@ installConfirmButton?.addEventListener('click', async () => {
       paraLabel.textContent = `Paragraphe ${num}`;
       const paraInput = document.createElement('textarea');
       paraInput.rows = 3;
+      paraInput.lang = 'fr';
+      paraInput.setAttribute('spellcheck', 'true');
+      paraInput.setAttribute('autocorrect', 'on');
+      paraInput.setAttribute('autocapitalize', 'sentences');
       paraInput.placeholder = `Texte de la section ${num}`;
       paraInput.value = section.paragraphe || '';
       paraInput.addEventListener('input', () => { section.paragraphe = paraInput.value; });

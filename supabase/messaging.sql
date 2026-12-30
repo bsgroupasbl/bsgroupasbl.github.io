@@ -39,8 +39,18 @@ create table if not exists public.messaging_messages (
   attachment_size integer,
   attachment_mime text,
   voice_duration integer,
+  reply_to_id uuid references public.messaging_messages (id) on delete set null,
+  edited_at timestamptz,
   created_at timestamptz not null default now()
 );
+
+alter table public.messaging_messages
+  add column if not exists reply_to_id uuid references public.messaging_messages (id) on delete set null,
+  add column if not exists edited_at timestamptz;
+
+create index if not exists messaging_messages_reply_idx
+  on public.messaging_messages (reply_to_id)
+  where reply_to_id is not null;
 
 create index if not exists messaging_messages_timeline_idx
   on public.messaging_messages (conversation_id, created_at desc, id desc);
@@ -380,6 +390,65 @@ create policy "Participants send messages"
       attachment_path is null
       or attachment_path like (company_key || '/' || conversation_id::text || '/%')
     )
+    and (
+      reply_to_id is null
+      or exists (
+        select 1 from public.messaging_messages orig
+        where orig.id = reply_to_id
+          and orig.conversation_id = messaging_messages.conversation_id
+      )
+    )
+  );
+
+create or replace function public.messaging_guard_message_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.kind = 'voice' then
+    raise exception 'Les messages vocaux ne peuvent pas etre modifies.';
+  end if;
+  if new.id is distinct from old.id
+     or new.conversation_id is distinct from old.conversation_id
+     or new.company_key is distinct from old.company_key
+     or new.sender_id is distinct from old.sender_id
+     or new.sender_name is distinct from old.sender_name
+     or new.kind is distinct from old.kind
+     or new.attachment_path is distinct from old.attachment_path
+     or new.attachment_name is distinct from old.attachment_name
+     or new.attachment_size is distinct from old.attachment_size
+     or new.attachment_mime is distinct from old.attachment_mime
+     or new.voice_duration is distinct from old.voice_duration
+     or new.reply_to_id is distinct from old.reply_to_id
+     or new.created_at is distinct from old.created_at then
+    raise exception 'Seul le texte du message peut etre modifie.';
+  end if;
+  if new.kind = 'text' and coalesce(trim(new.content), '') = '' then
+    raise exception 'Un message texte ne peut pas etre vide.';
+  end if;
+  new.edited_at := now();
+  return new;
+end $$;
+
+drop trigger if exists messaging_guard_message_update on public.messaging_messages;
+create trigger messaging_guard_message_update
+before update on public.messaging_messages
+for each row execute function public.messaging_guard_message_update();
+
+drop policy if exists "Authors edit own messages" on public.messaging_messages;
+create policy "Authors edit own messages"
+  on public.messaging_messages for update to authenticated
+  using (
+    sender_id = (select auth.uid())
+    and kind in ('text', 'image', 'document')
+    and public.messaging_can_access_conversation(conversation_id)
+  )
+  with check (
+    sender_id = (select auth.uid())
+    and kind in ('text', 'image', 'document')
+    and public.messaging_can_access_conversation(conversation_id)
   );
 
 drop policy if exists "Participants read participant list" on public.messaging_participants;
@@ -397,6 +466,7 @@ revoke all on public.messaging_conversations, public.messaging_participants,
 grant select on public.messaging_conversations, public.messaging_participants,
   public.messaging_messages, public.messaging_typing to authenticated;
 grant insert on public.messaging_messages to authenticated;
+grant update (content, edited_at) on public.messaging_messages to authenticated;
 grant all on public.messaging_conversations, public.messaging_participants,
   public.messaging_messages, public.messaging_typing to service_role;
 
@@ -426,6 +496,7 @@ end $$;
 
 alter table public.messaging_typing replica identity full;
 alter table public.messaging_participants replica identity full;
+alter table public.messaging_messages replica identity full;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (

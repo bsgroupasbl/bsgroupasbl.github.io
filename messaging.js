@@ -38,10 +38,25 @@ const iosHelp = document.querySelector('#messaging-ios-help');
 const iosHelpClose = document.querySelector('#messaging-ios-help-close');
 const imageDialog = document.querySelector('#messaging-image-dialog');
 const imagePreview = document.querySelector('#messaging-image-preview');
+const imageCaption = document.querySelector('#messaging-image-caption');
+const contextBanner = document.querySelector('#messaging-context-banner');
+const contextTitle = document.querySelector('#messaging-context-title');
+const contextText = document.querySelector('#messaging-context-text');
+const contextCancel = document.querySelector('#messaging-context-cancel');
+const emojiButton = document.querySelector('#messaging-emoji-button');
+const emojiPicker = document.querySelector('#messaging-emoji-picker');
 
 const PAGE_SIZE = 30;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_VOICE_SECONDS = 300;
+const TYPING_THROTTLE_MS = 2500;
+const EMOJI_LIST = [
+  '😀', '😁', '😂', '🤣', '😊', '😍', '😘', '😎',
+  '😉', '😅', '😢', '😭', '😡', '🤔', '🤗', '🙏',
+  '👍', '👎', '👏', '🙌', '👌', '✌️', '🤝', '💪',
+  '❤️', '💙', '🔥', '⭐', '✨', '🎉', '✅', '❌',
+  '⚠️', '📌', '📎', '📄', '📷', '🎤', '💰', '🚀'
+];
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const DOCUMENT_TYPES = new Set([
   'application/pdf', 'text/plain', 'text/csv', 'application/msword',
@@ -86,6 +101,11 @@ let soundEnabled = localStorage.getItem('bs_messaging_sound') !== 'off';
 let unreadTotal = 0;
 let pollTimer = 0;
 let typingTimer = 0;
+let lastTypingSentAt = 0;
+let isCurrentlyTyping = false;
+let replyingToMessage = null;
+let editingMessage = null;
+let replyCache = new Map();
 let pendingAttachment = null;
 let mediaRecorder = null;
 let recordedChunks = [];
@@ -529,9 +549,157 @@ async function startPrivateConversation(otherUserId) {
   }
 }
 
+function quoteSnippet(message) {
+  if (!message) return 'Message';
+  if (message.kind === 'image') return message.content ? `Image · ${String(message.content).replace(/\s+/g, ' ').trim()}` : 'Image';
+  if (message.kind === 'document') return message.attachment_name ? `Document : ${message.attachment_name}` : 'Document';
+  if (message.kind === 'voice') return `Message vocal (${formatDuration(message.voice_duration)})`;
+  return String(message.content || '').replace(/\s+/g, ' ').trim() || 'Message';
+}
+
+function updateContextBanner() {
+  if (!contextBanner || !contextTitle || !contextText) return;
+  if (editingMessage) {
+    contextTitle.textContent = 'Modification du message';
+    contextText.textContent = quoteSnippet(editingMessage);
+    contextBanner.hidden = false;
+    if (attachButton) attachButton.hidden = true;
+    if (voiceButton) voiceButton.hidden = true;
+    if (sendButton) sendButton.textContent = 'Enregistrer';
+  } else if (replyingToMessage) {
+    const author = replyingToMessage.sender_id === activeUserId
+      ? 'Vous'
+      : (replyingToMessage.sender_name || userName(replyingToMessage.sender_id));
+    contextTitle.textContent = `Réponse à ${author}`;
+    contextText.textContent = quoteSnippet(replyingToMessage);
+    contextBanner.hidden = false;
+    if (attachButton) attachButton.hidden = false;
+    if (voiceButton && recordingPanel?.hidden) voiceButton.hidden = false;
+    if (sendButton) sendButton.textContent = 'Envoyer';
+  } else {
+    contextBanner.hidden = true;
+    contextTitle.textContent = '';
+    contextText.textContent = '';
+    if (attachButton) attachButton.hidden = false;
+    if (voiceButton && recordingPanel?.hidden) voiceButton.hidden = false;
+    if (sendButton) sendButton.textContent = 'Envoyer';
+  }
+}
+
+function clearComposerContext({ clearInputIfEditing = false } = {}) {
+  const wasEditing = Boolean(editingMessage);
+  editingMessage = null;
+  replyingToMessage = null;
+  if (wasEditing && clearInputIfEditing && messageInput) messageInput.value = '';
+  updateContextBanner();
+}
+
+function startReply(message) {
+  if (!message) return;
+  if (editingMessage) clearComposerContext({ clearInputIfEditing: true });
+  replyingToMessage = message;
+  updateContextBanner();
+  messageInput?.focus();
+}
+
+function startEdit(message) {
+  if (!message || message.sender_id !== activeUserId || message.kind === 'voice') return;
+  clearAttachment();
+  replyingToMessage = null;
+  editingMessage = message;
+  if (messageInput) {
+    messageInput.value = message.content || '';
+    messageInput.focus();
+    messageInput.setSelectionRange(messageInput.value.length, messageInput.value.length);
+  }
+  updateContextBanner();
+}
+
+async function resolveReplyTarget(replyId) {
+  if (!replyId) return null;
+  const inMemory = messages.find((item) => item.id === replyId);
+  if (inMemory) {
+    replyCache.set(replyId, inMemory);
+    return inMemory;
+  }
+  if (replyCache.has(replyId)) return replyCache.get(replyId);
+  const sb = client();
+  if (!sb) return null;
+  const { data } = await sb
+    .from('messaging_messages')
+    .select('id, sender_id, sender_name, kind, content, attachment_name, voice_duration, created_at')
+    .eq('id', replyId)
+    .maybeSingle();
+  if (data) replyCache.set(replyId, data);
+  return data || null;
+}
+
+async function jumpToMessage(messageId) {
+  if (!messageId || !messagesContainer) return;
+  let target = messageList?.querySelector(`[data-message-id="${CSS.escape(messageId)}"]`);
+  let attempts = 0;
+  while (!target && hasMoreMessages && attempts < 5 && messages.length) {
+    attempts += 1;
+    await loadMessages(currentConversationId, { before: messages[0].created_at });
+    target = messageList?.querySelector(`[data-message-id="${CSS.escape(messageId)}"]`);
+  }
+  if (!target) {
+    showStatus('Message d’origine non trouvé dans l’historique chargé.');
+    return;
+  }
+  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  target.classList.remove('highlight');
+  void target.offsetWidth;
+  target.classList.add('highlight');
+  window.setTimeout(() => target.classList.remove('highlight'), 1800);
+}
+
+function closeEmojiPicker() {
+  if (!emojiPicker) return;
+  emojiPicker.hidden = true;
+  emojiButton?.setAttribute('aria-expanded', 'false');
+}
+
+function buildEmojiPicker() {
+  if (!emojiPicker || emojiPicker.childElementCount) return;
+  for (const emoji of EMOJI_LIST) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'messaging-emoji-item';
+    btn.textContent = emoji;
+    btn.setAttribute('aria-label', `Insérer ${emoji}`);
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (!messageInput) return;
+      const start = messageInput.selectionStart ?? messageInput.value.length;
+      const end = messageInput.selectionEnd ?? messageInput.value.length;
+      const value = messageInput.value;
+      messageInput.value = `${value.slice(0, start)}${emoji}${value.slice(end)}`;
+      const nextPos = start + emoji.length;
+      messageInput.focus();
+      try { messageInput.setSelectionRange(nextPos, nextPos); } catch {}
+    });
+    emojiPicker.append(btn);
+  }
+}
+
+function syncViewportHeight() {
+  if (!dialog?.open || !window.visualViewport) return;
+  const isMobile = window.matchMedia('(max-width: 760px)').matches;
+  if (!isMobile) {
+    dialog.style.removeProperty('height');
+    dialog.style.removeProperty('top');
+    return;
+  }
+  dialog.style.height = `${window.visualViewport.height}px`;
+  dialog.style.top = `${window.visualViewport.offsetTop}px`;
+}
+
 async function selectConversation(conversationId) {
   if (!conversationId || !currentCompanyKey) return;
-  await setTyping(false);
+  void setTyping(false);
+  clearComposerContext({ clearInputIfEditing: true });
+  closeEmojiPicker();
   currentConversationId = conversationId;
   const conversation = conversations.find((item) => item.id === conversationId);
   chatTitle.textContent = conversation ? conversationTitle(conversation) : 'Conversation';
@@ -604,70 +772,162 @@ async function loadMessages(conversationId, { initial = false, before = null } =
   }
 }
 
+async function createMessageBubble(message, conversation, readCutoff) {
+  const isOwn = message.sender_id === activeUserId;
+  const bubble = document.createElement('div');
+  bubble.className = `messaging-bubble${isOwn ? ' own' : ''}`;
+  bubble.dataset.messageId = message.id;
+
+  const showSender = conversation?.kind === 'group' && !isOwn;
+  const senderLine = showSender
+    ? `<div class="messaging-bubble-sender">${escapeHtml(message.sender_name || userName(message.sender_id))}</div>`
+    : '';
+
+  let quoteHtml = '';
+  if (message.reply_to_id) {
+    const target = await resolveReplyTarget(message.reply_to_id);
+    const quoteAuthor = target
+      ? (target.sender_id === activeUserId ? 'Vous' : (target.sender_name || userName(target.sender_id)))
+      : 'Message';
+    const quoteText = target ? quoteSnippet(target) : 'Message d’origine';
+    quoteHtml = `<button class="messaging-bubble-quote" type="button" data-reply-target="${escapeHtml(message.reply_to_id)}"><strong>${escapeHtml(quoteAuthor)}</strong><span>${escapeHtml(quoteText)}</span></button>`;
+  }
+
+  let body = '';
+  if (message.kind === 'image' || message.kind === 'document' || message.kind === 'voice') {
+    const url = await getSignedUrl(message.attachment_path);
+    if (message.kind === 'image') {
+      body = url
+        ? `<img class="messaging-bubble-image" src="${escapeHtml(url)}" alt="${escapeHtml(message.attachment_name || 'Image')}" loading="lazy" decoding="async" data-image-url="${escapeHtml(url)}" data-image-caption="${escapeHtml(message.content || '')}">`
+        : `<span>Pièce jointe indisponible : ${escapeHtml(message.attachment_name || 'image')}</span>`;
+    } else if (message.kind === 'document') {
+      body = url
+        ? `<a class="messaging-bubble-document" href="${escapeHtml(url)}" download="${escapeHtml(message.attachment_name || 'document')}" target="_blank" rel="noopener"><strong>${escapeHtml(message.attachment_name || 'Document')}</strong><span>${escapeHtml(formatBytes(message.attachment_size))} · Télécharger</span></a>`
+        : `<span>Pièce jointe indisponible : ${escapeHtml(message.attachment_name || 'document')}</span>`;
+    } else {
+      body = `<div class="messaging-voice-player" data-url="${escapeHtml(url)}" data-duration="${Number(message.voice_duration) || 0}">
+        <button class="messaging-voice-play" type="button">Lecture</button>
+        <input class="messaging-voice-progress" type="range" min="0" max="100" value="0" step="0.1" aria-label="Progression du message vocal">
+        <span class="messaging-voice-duration">${escapeHtml(formatDuration(message.voice_duration))}</span>
+      </div>`;
+    }
+  }
+
+  const text = message.content ? `<div class="messaging-bubble-text">${escapeHtml(message.content)}</div>` : '';
+  const editedTag = message.edited_at ? '<span>modifié</span>' : '';
+  const seen = isOwn && readCutoff && new Date(message.created_at) <= new Date(readCutoff);
+  const canEdit = isOwn && (message.kind === 'text' || message.kind === 'image' || message.kind === 'document');
+  const actionsHtml = `<div class="messaging-bubble-actions">
+    <button class="messaging-bubble-action" type="button" data-action="reply">Répondre</button>
+    ${canEdit ? '<button class="messaging-bubble-action" type="button" data-action="edit">Modifier</button>' : ''}
+  </div>`;
+
+  bubble.innerHTML = `${senderLine}${quoteHtml}${body}${text}<div class="messaging-bubble-meta"><span>${escapeHtml(formatClock(message.created_at))}</span>${editedTag}${seen ? '<span>Vu</span>' : ''}</div>${actionsHtml}`;
+
+  const quoteBtn = bubble.querySelector('[data-reply-target]');
+  quoteBtn?.addEventListener('click', () => void jumpToMessage(quoteBtn.dataset.replyTarget));
+  const replyBtn = bubble.querySelector('[data-action="reply"]');
+  replyBtn?.addEventListener('click', () => startReply(message));
+  const editBtn = bubble.querySelector('[data-action="edit"]');
+  editBtn?.addEventListener('click', () => startEdit(message));
+  const img = bubble.querySelector('.messaging-bubble-image');
+  img?.addEventListener('click', () => openImage(img.dataset.imageUrl, img.alt, img.dataset.imageCaption || ''));
+  const player = bubble.querySelector('.messaging-voice-player');
+  if (player) setupVoicePlayer(player);
+
+  let pressTimer = 0;
+  bubble.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch') return;
+    if (event.target.closest('button, a, input, img')) return;
+    pressTimer = window.setTimeout(() => startReply(message), 520);
+  });
+  const clearPress = () => { if (pressTimer) { window.clearTimeout(pressTimer); pressTimer = 0; } };
+  bubble.addEventListener('pointerup', clearPress);
+  bubble.addEventListener('pointercancel', clearPress);
+  bubble.addEventListener('pointermove', clearPress);
+
+  return bubble;
+}
+
+async function getPrivateReadCutoff(conversation) {
+  if (conversation?.kind !== 'private') return null;
+  const { data } = await supabase
+    .from('messaging_participants')
+    .select('user_id, last_read_at')
+    .eq('conversation_id', currentConversationId);
+  const other = (data || []).find((row) => row.user_id !== activeUserId);
+  return other?.last_read_at || null;
+}
+
 async function renderMessages() {
   const conversation = conversations.find((item) => item.id === currentConversationId);
-  let readCutoff = null;
-  if (conversation?.kind === 'private') {
-    const { data } = await supabase
-      .from('messaging_participants')
-      .select('user_id, last_read_at')
-      .eq('conversation_id', currentConversationId);
-    const other = (data || []).find((row) => row.user_id !== activeUserId);
-    readCutoff = other?.last_read_at || null;
-  }
-  messageList.replaceChildren();
+  const readCutoff = await getPrivateReadCutoff(conversation);
+  const fragment = document.createDocumentFragment();
   let lastDay = '';
   for (const message of messages) {
+    replyCache.set(message.id, message);
     const day = formatDay(message.created_at);
     if (day !== lastDay) {
       lastDay = day;
       const separator = document.createElement('div');
       separator.className = 'messaging-day-separator';
       separator.textContent = day;
-      messageList.append(separator);
+      fragment.append(separator);
     }
-    const isOwn = message.sender_id === activeUserId;
-    const bubble = document.createElement('div');
-    bubble.className = `messaging-bubble${isOwn ? ' own' : ''}`;
-    bubble.dataset.messageId = message.id;
-    const showSender = conversation?.kind === 'group' && !isOwn;
-    const senderLine = showSender ? `<div class="messaging-bubble-sender">${escapeHtml(message.sender_name || userName(message.sender_id))}</div>` : '';
-    let body = '';
-    if (message.kind === 'image' || message.kind === 'document' || message.kind === 'voice') {
-      const url = await getSignedUrl(message.attachment_path);
-      if (message.kind === 'image') {
-        body = url
-          ? `<img class="messaging-bubble-image" src="${escapeHtml(url)}" alt="${escapeHtml(message.attachment_name || 'Image')}" data-image-url="${escapeHtml(url)}">`
-          : `<span>Pièce jointe indisponible : ${escapeHtml(message.attachment_name || 'image')}</span>`;
-      } else if (message.kind === 'document') {
-        body = url
-          ? `<a class="messaging-bubble-document" href="${escapeHtml(url)}" download="${escapeHtml(message.attachment_name || 'document')}" target="_blank" rel="noopener"><strong>${escapeHtml(message.attachment_name || 'Document')}</strong><span>${escapeHtml(formatBytes(message.attachment_size))} · Télécharger</span></a>`
-          : `<span>Pièce jointe indisponible : ${escapeHtml(message.attachment_name || 'document')}</span>`;
-      } else {
-        body = `<div class="messaging-voice-player" data-url="${escapeHtml(url)}" data-duration="${Number(message.voice_duration) || 0}">
-          <button class="messaging-voice-play" type="button">Lecture</button>
-          <input class="messaging-voice-progress" type="range" min="0" max="100" value="0" step="0.1" aria-label="Progression du message vocal">
-          <span class="messaging-voice-duration">${escapeHtml(formatDuration(message.voice_duration))}</span>
-        </div>`;
-      }
-    }
-    const text = message.content ? `<div class="messaging-bubble-text">${escapeHtml(message.content)}</div>` : '';
-    const seen = isOwn && readCutoff && new Date(message.created_at) <= new Date(readCutoff);
-    bubble.innerHTML = `${senderLine}${body}${text}<div class="messaging-bubble-meta"><span>${escapeHtml(formatClock(message.created_at))}</span>${seen ? '<span>Vu</span>' : ''}</div>`;
-    messageList.append(bubble);
+    const bubble = await createMessageBubble(message, conversation, readCutoff);
+    fragment.append(bubble);
   }
-  for (const img of messageList.querySelectorAll('.messaging-bubble-image')) {
-    img.addEventListener('click', () => openImage(img.dataset.imageUrl, img.alt));
+  messageList.replaceChildren(fragment);
+}
+
+async function appendMessageIfMissing(row) {
+  if (!row || row.conversation_id !== currentConversationId) return;
+  if (messages.some((item) => item.id === row.id)) return;
+  const isNearBottom = messagesContainer
+    ? (messagesContainer.scrollHeight - messagesContainer.scrollTop - messagesContainer.clientHeight < 140)
+    : true;
+  const prevDay = messages.length ? formatDay(messages[messages.length - 1].created_at) : '';
+  messages.push(row);
+  replyCache.set(row.id, row);
+  const conversation = conversations.find((item) => item.id === currentConversationId);
+  const readCutoff = await getPrivateReadCutoff(conversation);
+  const nextDay = formatDay(row.created_at);
+  if (nextDay !== prevDay) {
+    const separator = document.createElement('div');
+    separator.className = 'messaging-day-separator';
+    separator.textContent = nextDay;
+    messageList.append(separator);
   }
-  for (const player of messageList.querySelectorAll('.messaging-voice-player')) {
-    setupVoicePlayer(player);
+  const bubble = await createMessageBubble(row, conversation, readCutoff);
+  messageList.append(bubble);
+  if (isNearBottom && messagesContainer) {
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
   }
 }
 
-function openImage(url, alt) {
+async function updateMessageInPlace(row) {
+  if (!row || row.conversation_id !== currentConversationId) return;
+  const idx = messages.findIndex((item) => item.id === row.id);
+  if (idx === -1) return;
+  messages[idx] = { ...messages[idx], ...row };
+  replyCache.set(row.id, messages[idx]);
+  const existing = messageList?.querySelector(`[data-message-id="${CSS.escape(row.id)}"]`);
+  if (!existing) return;
+  const conversation = conversations.find((item) => item.id === currentConversationId);
+  const readCutoff = await getPrivateReadCutoff(conversation);
+  const replacement = await createMessageBubble(messages[idx], conversation, readCutoff);
+  existing.replaceWith(replacement);
+}
+
+function openImage(url, alt, caption = '') {
   if (!url) return;
   imagePreview.src = url;
   imagePreview.alt = alt || 'Image du message';
+  if (imageCaption) {
+    const clean = String(caption || '').trim();
+    imageCaption.textContent = clean;
+    imageCaption.hidden = !clean;
+  }
   if (!imageDialog.open) imageDialog.showModal();
 }
 
@@ -750,6 +1010,16 @@ async function fetchTypingState(conversationId) {
 
 async function setTyping(typing) {
   if (!supabase || !currentConversationId || !activeUserId) return;
+  if (typing) {
+    const now = Date.now();
+    if (isCurrentlyTyping && now - lastTypingSentAt < TYPING_THROTTLE_MS) return;
+    isCurrentlyTyping = true;
+    lastTypingSentAt = now;
+  } else {
+    if (!isCurrentlyTyping) return;
+    isCurrentlyTyping = false;
+    lastTypingSentAt = 0;
+  }
   try {
     await supabase.rpc('messaging_set_typing', {
       p_conversation_id: currentConversationId,
@@ -758,9 +1028,18 @@ async function setTyping(typing) {
   } catch {}
 }
 
+function notifyTypingActivity() {
+  if (!currentConversationId) return;
+  const now = Date.now();
+  if (!isCurrentlyTyping || now - lastTypingSentAt >= TYPING_THROTTLE_MS) {
+    void setTyping(true);
+  }
+  scheduleTypingOff();
+}
+
 function scheduleTypingOff() {
   window.clearTimeout(typingTimer);
-  typingTimer = window.setTimeout(() => void setTyping(false), 2500);
+  typingTimer = window.setTimeout(() => void setTyping(false), 3000);
 }
 
 async function processAttachment(file, forcedKind = null) {
@@ -814,7 +1093,7 @@ function clearAttachment() {
   renderAttachmentPreview();
 }
 
-async function sendMessage({ text = '', attachment = null, voiceDuration = null } = {}) {
+async function sendMessage({ text = '', attachment = null, voiceDuration = null, replyToId = null } = {}) {
   if (!supabase || !currentConversationId || busySending) return;
   const content = String(text || '').trim();
   if (!content && !attachment) return;
@@ -830,7 +1109,8 @@ async function sendMessage({ text = '', attachment = null, voiceDuration = null 
       sender_name: activeUserName || userName(activeUserId),
       kind: 'text',
       content,
-      voice_duration: voiceDuration
+      voice_duration: voiceDuration,
+      reply_to_id: replyToId || null
     };
     if (attachment) {
       const { classification, file } = attachment;
@@ -851,13 +1131,16 @@ async function sendMessage({ text = '', attachment = null, voiceDuration = null 
     const { data: inserted, error } = await client()
       .from('messaging_messages')
       .insert(payload)
-      .select('id')
+      .select('*')
       .single();
     if (error) throw error;
-    await setTyping(false);
+    void setTyping(false);
     showStatus('');
-    if (inserted?.id) void notifyPushRecipients(inserted.id);
-    await Promise.all([loadMessages(currentConversationId, { initial: true }), fetchConversations()]);
+    if (inserted) {
+      await appendMessageIfMissing(inserted);
+      if (inserted.id) void notifyPushRecipients(inserted.id);
+    }
+    void fetchConversations();
   } catch (error) {
     showStatus(error.message || String(error), true);
   } finally {
@@ -867,13 +1150,54 @@ async function sendMessage({ text = '', attachment = null, voiceDuration = null 
   }
 }
 
+async function saveEditedMessage(targetMessage, newText) {
+  const sb = client();
+  if (!sb || !targetMessage || busySending) return;
+  const content = String(newText || '').trim();
+  if (targetMessage.kind === 'text' && !content) {
+    showStatus('Un message texte ne peut pas être vide.', true);
+    return;
+  }
+  busySending = true;
+  sendButton.disabled = true;
+  showStatus('Modification en cours…');
+  try {
+    const { data: updated, error } = await sb
+      .from('messaging_messages')
+      .update({ content, edited_at: new Date().toISOString() })
+      .eq('id', targetMessage.id)
+      .select('*')
+      .single();
+    if (error) throw error;
+    showStatus('');
+    clearComposerContext({ clearInputIfEditing: true });
+    if (updated) await updateMessageInPlace(updated);
+    void fetchConversations();
+  } catch (error) {
+    showStatus(`Modification impossible : ${error.message || error}`, true);
+  } finally {
+    busySending = false;
+    sendButton.disabled = false;
+  }
+}
+
 async function sendComposer() {
+  closeEmojiPicker();
+  if (editingMessage) {
+    const target = editingMessage;
+    const text = messageInput.value;
+    await saveEditedMessage(target, text);
+    messageInput.focus();
+    return;
+  }
   const text = messageInput.value;
   const attachment = pendingAttachment;
   if (!String(text).trim() && !attachment) return;
+  const replyToId = replyingToMessage?.id || null;
   messageInput.value = '';
   clearAttachment();
-  await sendMessage({ text, attachment });
+  clearComposerContext();
+  await sendMessage({ text, attachment, replyToId });
   messageInput.focus();
 }
 
@@ -978,22 +1302,27 @@ function subscribeRealtime() {
     }, (payload) => {
       const row = payload.new;
       if (!row || row.sender_id === activeUserId) {
+        if (row?.conversation_id === currentConversationId) void appendMessageIfMissing(row);
         void fetchConversations();
-        if (row?.conversation_id === currentConversationId && !activeVoicePlayer) {
-          void loadMessages(currentConversationId, { initial: true });
-        }
         return;
       }
       const isDifferentConversation = row.conversation_id !== currentConversationId;
       const isAway = !dialog.open || isDifferentConversation || document.visibilityState !== 'visible';
       if (isAway) playNotificationSound();
       if (row.conversation_id === currentConversationId) {
-        if (!activeVoicePlayer) void loadMessages(currentConversationId, { initial: true });
+        void appendMessageIfMissing(row);
         if (!isAway) void markRead(currentConversationId);
-        void fetchConversations();
-      } else {
-        void fetchConversations();
       }
+      void fetchConversations();
+    })
+    .on('postgres_changes', {
+      event: 'UPDATE', schema: 'public', table: 'messaging_messages',
+      filter: `company_key=eq.${currentCompanyKey}`
+    }, (payload) => {
+      const row = payload.new;
+      if (!row) return;
+      if (row.conversation_id === currentConversationId) void updateMessageInPlace(row);
+      void fetchConversations();
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'messaging_typing' }, (payload) => {
       const row = payload.new || payload.old;
@@ -1005,7 +1334,7 @@ function subscribeRealtime() {
     }, (payload) => {
       if (payload.new?.user_id === activeUserId && payload.new.conversation_id === currentConversationId) return;
       void fetchConversations();
-      if (currentConversationId) void renderMessages();
+      if (currentConversationId && !activeVoicePlayer) void renderMessages();
     })
     .subscribe();
 }
@@ -1017,9 +1346,8 @@ function startPolling() {
     void fetchConversations();
     if (currentConversationId) {
       void fetchTypingState(currentConversationId);
-      if (dialog.open) void loadMessages(currentConversationId, { initial: true });
     }
-  }, 6000);
+  }, 15000);
 }
 
 export function initMessaging(clientProvider, options = {}) {
@@ -1107,13 +1435,45 @@ export function initMessaging(clientProvider, options = {}) {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       void sendComposer();
+    } else if (event.key === 'Escape' && emojiPicker && !emojiPicker.hidden) {
+      event.preventDefault();
+      closeEmojiPicker();
     }
   });
   messageInput?.addEventListener('input', () => {
-    if (currentConversationId) {
-      void setTyping(true);
-      scheduleTypingOff();
+    notifyTypingActivity();
+  });
+  messageInput?.addEventListener('blur', () => {
+    window.clearTimeout(typingTimer);
+    void setTyping(false);
+  });
+  contextCancel?.addEventListener('click', () => clearComposerContext({ clearInputIfEditing: true }));
+  buildEmojiPicker();
+  emojiButton?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (!emojiPicker) return;
+    const willOpen = emojiPicker.hidden;
+    emojiPicker.hidden = !willOpen;
+    emojiButton.setAttribute('aria-expanded', String(willOpen));
+  });
+  document.addEventListener('click', (event) => {
+    if (!emojiPicker || emojiPicker.hidden) return;
+    if (!emojiPicker.contains(event.target) && !emojiButton?.contains(event.target)) {
+      closeEmojiPicker();
     }
+  });
+  dialog.addEventListener('cancel', (event) => {
+    if (emojiPicker && !emojiPicker.hidden) {
+      event.preventDefault();
+      closeEmojiPicker();
+    }
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncViewportHeight);
+    window.visualViewport.addEventListener('scroll', syncViewportHeight);
+  }
+  openButton?.addEventListener('click', () => {
+    window.setTimeout(syncViewportHeight, 0);
   });
   sendButton?.addEventListener('click', () => void sendComposer());
   attachButton?.addEventListener('click', () => fileInput.click());
@@ -1155,11 +1515,21 @@ export function initMessaging(clientProvider, options = {}) {
       showStatus('Message vocal trop volumineux : limite de 5 Mo.', true);
       return;
     }
-    await sendMessage({ attachment: { file, classification: { kind: 'voice', mime: kind, ext } }, voiceDuration: seconds });
+    await sendMessage({
+      attachment: { file, classification: { kind: 'voice', mime: kind, ext } },
+      voiceDuration: seconds,
+      replyToId: replyingToMessage?.id || null
+    });
+    clearComposerContext();
   });
   for (const closeButton of imageDialog?.querySelectorAll('[data-dialog-close]') || []) {
     closeButton.addEventListener('click', () => imageDialog.close());
   }
+  imageDialog?.addEventListener('click', (event) => {
+    if (event.target === imageDialog || event.target.classList?.contains('messaging-image-dialog-inner')) {
+      imageDialog.close();
+    }
+  });
 
   return {
     start(companyKey, companyName, userId, displayName = '', startOptions = {}) {
@@ -1225,6 +1595,11 @@ export function initMessaging(clientProvider, options = {}) {
       stopActiveVoicePlayer();
       clearRecording();
       clearAttachment();
+      clearComposerContext({ clearInputIfEditing: true });
+      closeEmojiPicker();
+      replyCache.clear();
+      isCurrentlyTyping = false;
+      lastTypingSentAt = 0;
       if (dialog?.open) dialog.close();
       activeUserId = null;
       activeUserName = '';

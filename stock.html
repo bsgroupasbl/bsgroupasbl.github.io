@@ -27,9 +27,9 @@
       } catch (error) {}
     })();
   </script>
-  <link rel="stylesheet" href="stock.css?v=messaging-3">
+  <link rel="stylesheet" href="stock.css?v=messaging-4">
   <link rel="stylesheet" href="loading.css?v=loading-4">
-  <script type="module" src="stock.js?v=messaging-3"></script>
+  <script type="module" src="stock.js?v=messaging-4"></script>
   <script defer src="auth-wave.js?v=5"></script>
   <script src="./email.min.js"></script>
   <script>
@@ -459,8 +459,8 @@
         <section id="subcompany-form-view" hidden>
           <h3 id="subcompany-form-title">Ajouter une entreprise</h3>
           <form id="subcompany-form" class="subcompany-form">
-            <label>Nom<input name="nom" required></label>
-            <label>Description<input name="invoice_description" placeholder="Description courte de l’entreprise"></label>
+            <label>Nom<input name="nom" lang="fr" spellcheck="true" autocorrect="on" autocapitalize="sentences" required></label>
+            <label>Description<input name="invoice_description" lang="fr" spellcheck="true" autocorrect="on" autocapitalize="sentences" placeholder="Description courte de l’entreprise"></label>
             <div class="subcompany-detail-trigger-field">
               <span class="subcompany-field-label">Détail de l’entreprise</span>
               <button class="subcompany-detail-trigger" id="subcompany-detail-open-button" type="button" aria-haspopup="dialog" aria-controls="subcompany-detail-drawer">
@@ -485,7 +485,7 @@
                 <option>Éducation</option><option>Santé</option><option>Commerciale</option><option>Finance</option>
               </select>
             </label>
-            <label>Sous-catégorie<input name="sous_categorie" placeholder="Boutique, École, Hôpital…"></label>
+            <label>Sous-catégorie<input name="sous_categorie" lang="fr" spellcheck="true" autocorrect="on" autocapitalize="sentences" placeholder="Boutique, École, Hôpital…"></label>
             <label class="public-toggle-field"><span>Public</span><input name="visible_publiquement" type="checkbox" checked></label>
             <div class="subcompany-media-field">
               <label>Logo de l’entreprise<input id="subcompany-logo-input" type="file" accept="image/*"></label>
@@ -1087,6 +1087,13 @@
             <div class="messaging-message-list" id="messaging-message-list"></div>
           </div>
           <div class="messaging-composer" id="messaging-composer" hidden>
+            <div class="messaging-context-banner" id="messaging-context-banner" hidden>
+              <div class="messaging-context-copy">
+                <strong id="messaging-context-title"></strong>
+                <span id="messaging-context-text"></span>
+              </div>
+              <button class="quiet-button messaging-context-cancel" id="messaging-context-cancel" type="button" aria-label="Annuler">×</button>
+            </div>
             <div class="messaging-attachment-preview" id="messaging-attachment-preview" hidden></div>
             <div class="messaging-recording-panel" id="messaging-recording-panel" hidden>
               <span class="messaging-recording-dot" aria-hidden="true"></span>
@@ -1095,10 +1102,12 @@
               <button class="quiet-button" id="messaging-voice-cancel-button" type="button">Annuler</button>
               <button class="primary-button" id="messaging-voice-send-button" type="button">Envoyer</button>
             </div>
+            <div class="messaging-emoji-picker" id="messaging-emoji-picker" role="dialog" aria-label="Choisir un emoji" hidden></div>
             <div class="messaging-composer-row">
               <button class="quiet-button messaging-icon-button" id="messaging-attach-button" type="button" aria-label="Joindre une image ou un document">Fichier</button>
               <input type="file" id="messaging-file-input" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip" hidden>
-              <textarea id="messaging-input" rows="1" maxlength="4000" placeholder="Écrivez un message…" aria-label="Votre message"></textarea>
+              <button class="quiet-button messaging-icon-button messaging-emoji-toggle" id="messaging-emoji-button" type="button" aria-label="Insérer un emoji" aria-expanded="false" aria-controls="messaging-emoji-picker">😊</button>
+              <textarea id="messaging-input" lang="fr" spellcheck="true" autocorrect="on" autocapitalize="sentences" rows="1" maxlength="4000" placeholder="Écrivez un message…" aria-label="Votre message"></textarea>
               <button class="quiet-button messaging-icon-button" id="messaging-voice-button" type="button" aria-label="Enregistrer un message vocal">Micro</button>
               <button class="primary-button" id="messaging-send-button" type="button">Envoyer</button>
             </div>
@@ -1109,8 +1118,11 @@
     </dialog>
 
     <dialog class="workspace-dialog messaging-image-dialog" id="messaging-image-dialog" aria-label="Image en grand">
-      <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer l’image">Fermer <span aria-hidden="true">×</span></button>
-      <img id="messaging-image-preview" alt="Image du message">
+      <div class="messaging-image-dialog-inner">
+        <button class="quiet-button messaging-image-close" id="messaging-image-close" type="button" data-dialog-close aria-label="Fermer l’image">Fermer <span aria-hidden="true">×</span></button>
+        <img id="messaging-image-preview" alt="Image du message">
+        <p class="messaging-image-caption" id="messaging-image-caption" hidden></p>
+      </div>
     </dialog>
   </main>
   <script>
