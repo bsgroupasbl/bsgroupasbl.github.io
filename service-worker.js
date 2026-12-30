@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bs-pwa-v29';
+const CACHE_NAME = 'bs-pwa-v30';
 const STATIC_ASSETS = [
   './',
   './stock.html',
@@ -9,6 +9,10 @@ const STATIC_ASSETS = [
   './stylle.css',
   './loading.css',
   './stock.js',
+  './public-companies.js',
+  './public-companies-data.js',
+  './public-companies.css',
+  './sitemap.xml',
   './supabase-js.bundle.mjs',
   './email.min.js',
   './loading.js',

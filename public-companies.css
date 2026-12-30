@@ -1,0 +1,65 @@
+:root {
+  --pc-ink: #17313a;
+  --pc-muted: #617278;
+  --pc-paper: #f5f1e8;
+  --pc-white: #fffdf8;
+  --pc-coral: #e5684b;
+  --pc-line: rgba(23, 49, 58, 0.16);
+  --pc-serif: Georgia, 'Times New Roman', serif;
+  --pc-sans: 'Trebuchet MS', 'Segoe UI', sans-serif;
+}
+* { box-sizing: border-box; }
+body.public-companies-body {
+  background: var(--pc-paper);
+  color: var(--pc-ink);
+  font-family: var(--pc-sans);
+  line-height: 1.6;
+  margin: 0;
+}
+.public-companies-wrap { margin: 0 auto; max-width: 1120px; padding: 36px 22px 80px; }
+.public-companies-breadcrumb { display: inline-flex; font-size: 0.84rem; gap: 8px; margin-bottom: 28px; text-decoration: none; }
+.public-companies-breadcrumb:hover { color: var(--pc-coral); }
+.public-companies-eyebrow { color: var(--pc-coral); font-size: 0.72rem; font-weight: bold; letter-spacing: 2px; margin: 0 0 10px; text-transform: uppercase; }
+.public-companies-title { font-family: var(--pc-serif); font-size: clamp(2.1rem, 5vw, 3.4rem); font-weight: normal; line-height: 1.08; margin: 0 0 12px; }
+.public-companies-intro { color: var(--pc-muted); margin: 0 0 26px; max-width: 680px; }
+.public-companies-search { background: var(--pc-white); border: 1px solid var(--pc-line); color: var(--pc-ink); display: block; font: inherit; margin: 0 0 26px; max-width: 460px; min-height: 46px; padding: 10px 14px; width: 100%; }
+.public-companies-search:focus-visible { outline: 2px solid var(--pc-coral); outline-offset: 2px; }
+.public-companies-grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.public-company-card { background: var(--pc-white); border: 1px solid var(--pc-line); border-radius: 12px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; padding: 22px; text-decoration: none; transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
+.public-company-card:hover { border-color: var(--pc-coral); box-shadow: 0 10px 24px rgba(23, 49, 58, 0.09); transform: translateY(-2px); }
+.public-company-logo-box { align-items: center; background: linear-gradient(135deg, rgba(23, 49, 58, 0.05), rgba(229, 104, 75, 0.06)); border-radius: 8px; display: flex; justify-content: center; min-height: 116px; padding: 12px; }
+.public-company-logo-box img { max-height: 96px; max-width: 100%; object-fit: contain; }
+.public-company-name-fallback { color: var(--pc-ink); font-family: var(--pc-serif); font-size: 1.5rem; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.public-company-card h2 { font-family: var(--pc-serif); font-size: 1.35rem; font-weight: normal; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.public-company-card p { color: var(--pc-muted); font-size: 0.9rem; margin: 0; }
+.public-company-meta { color: var(--pc-coral); font-size: 0.72rem; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; }
+.public-company-more { color: var(--pc-ink); font-size: 0.84rem; margin-top: auto; text-decoration: underline; text-underline-offset: 4px; }
+.public-companies-empty { background: var(--pc-white); border: 1px solid var(--pc-line); border-radius: 12px; color: var(--pc-muted); padding: 32px; text-align: center; }
+.public-company-hero { align-items: center; background: var(--pc-white); border: 1px solid var(--pc-line); border-radius: 14px; display: flex; flex-wrap: wrap; gap: 26px; margin-bottom: 28px; padding: 28px; }
+.public-company-hero .public-company-logo-box { flex: 0 0 220px; max-width: 100%; min-height: 150px; }
+.public-company-hero-copy { flex: 1 1 280px; min-width: 0; }
+.public-company-hero h1 { font-family: var(--pc-serif); font-size: clamp(2rem, 4vw, 3rem); font-weight: normal; line-height: 1.08; margin: 0 0 12px; overflow-wrap: anywhere; }
+.public-company-hero p { color: var(--pc-muted); font-size: 1.02rem; margin: 0 0 14px; }
+.public-company-info { display: grid; gap: 10px 24px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin: 0 0 34px; }
+.public-company-info-item { background: var(--pc-white); border: 1px solid var(--pc-line); border-radius: 10px; padding: 14px 16px; }
+.public-company-info-item span { color: var(--pc-muted); display: block; font-size: 0.74rem; letter-spacing: 1px; text-transform: uppercase; }
+.public-company-info-item strong { display: block; font-weight: 600; margin-top: 4px; overflow-wrap: anywhere; }
+.public-company-section-title { font-family: var(--pc-serif); font-size: 1.55rem; font-weight: normal; margin: 0 0 16px; }
+.public-company-images { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin: 0; }
+.public-company-image { background: var(--pc-white); border: 1px solid var(--pc-line); border-radius: 10px; margin: 0; overflow: hidden; }
+.public-company-image img { display: block; height: 200px; object-fit: contain; width: 100%; }
+.public-company-image figcaption { color: var(--pc-muted); font-size: 0.85rem; padding: 10px 14px; }
+.public-company-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 34px; }
+.public-company-action { background: var(--pc-ink); border: 1px solid var(--pc-ink); color: var(--pc-white); display: inline-flex; padding: 12px 18px; text-decoration: none; }
+.public-company-action.secondary { background: transparent; color: var(--pc-ink); }
+.public-company-action:hover { background: var(--pc-coral); border-color: var(--pc-coral); color: var(--pc-white); }
+.public-companies-footer { color: var(--pc-muted); font-size: 0.82rem; margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--pc-line); }
+.auth-public-bar { align-items: center; display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 0 0 16px; }
+.auth-public-bar > span { color: var(--coral); font-size: 0.7rem; font-weight: bold; letter-spacing: 1.6px; text-transform: uppercase; }
+.auth-public-link { border: 1px solid var(--line); border-radius: 999px; color: var(--ink); display: inline-flex; gap: 8px; font-size: 0.8rem; padding: 7px 14px; text-decoration: none; }
+.auth-public-link:hover { border-color: var(--coral); color: var(--coral); }
+@media (max-width: 600px) {
+  .public-companies-wrap { padding: 24px 16px 60px; }
+  .public-company-hero { padding: 20px; }
+  .public-company-hero .public-company-logo-box { flex-basis: 100%; }
+}
