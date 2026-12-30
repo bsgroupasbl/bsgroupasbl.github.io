@@ -453,6 +453,13 @@ const financeResetButton = document.querySelector('#finance-reset-button');
 const financeFilterResult = document.querySelector('#finance-filter-result');
 const financeFilterRows = document.querySelector('#finance-filter-rows');
 const financeFilterTotal = document.querySelector('#finance-filter-total');
+const financeStockEstimateButton = document.querySelector('#finance-stock-estimate-button');
+const stockEstimateDialog = document.querySelector('#stock-estimate-dialog');
+const stockEstimateTotalLabel = document.querySelector('#stock-estimate-total-label');
+const stockEstimateTotal = document.querySelector('#stock-estimate-total');
+const stockEstimateSearch = document.querySelector('#stock-estimate-search');
+const stockEstimateRows = document.querySelector('#stock-estimate-rows');
+const stockEstimateEmpty = document.querySelector('#stock-estimate-empty');
 const inviteUserForm = document.querySelector('#invite-user-form');
 const inviteUserPanel = document.querySelector('#user-admin-panel');
 const inviteMessage = document.querySelector('#invite-message');
@@ -534,7 +541,7 @@ const creditClientPhoneInput = document.querySelector('#credit-client-phone');
 const creditZonePrintDialog = document.querySelector('#credit-zone-print-dialog');
 const creditZonePrintContent = document.querySelector('#credit-zone-print-content');
 const creditZonePrintConfirmButton = document.querySelector('#credit-zone-print-confirm-button');
-const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, financeDialog, creditSalesDialog, expensesDialog, financeExpensesDetailDialog, creditPaymentDialog, creditZonePrintDialog];
+const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, financeDialog, stockEstimateDialog, creditSalesDialog, expensesDialog, financeExpensesDetailDialog, creditPaymentDialog, creditZonePrintDialog];
 const deleteReasonForm = document.querySelector('#delete-reason-form');
 const deleteReasonTitle = document.querySelector('#delete-reason-title');
 const deleteReasonItemName = document.querySelector('#delete-reason-item-name');
@@ -1292,6 +1299,14 @@ financeRangeForm.addEventListener('submit', async (event) => {
 financeOptionsButton.addEventListener('click', () => {
   financeAdvancedDialog.showModal();
 });
+
+financeStockEstimateButton?.addEventListener('click', () => {
+  stockEstimateSearch.value = '';
+  renderStockEstimate();
+  stockEstimateDialog.showModal();
+  stockEstimateSearch.focus();
+});
+stockEstimateSearch.addEventListener('input', renderStockEstimate);
 
 financeResetButton.addEventListener('click', () => {
   financeSellerInput.value = '';
@@ -2889,7 +2904,7 @@ async function enterWorkspace(data, userId) {
   await Promise.all([loadProducts(), loadSales()]);
   const activeDialogId = sessionStorage.getItem(`bs_active_dialog:${organisationKey}:${companyKey}`);
   const activeDialog = activeDialogId ? document.getElementById(activeDialogId) : null;
-  if (activeDialog && workspaceDialogs.includes(activeDialog) && !activeDialog.open
+  if (activeDialog && activeDialog !== stockEstimateDialog && workspaceDialogs.includes(activeDialog) && !activeDialog.open
     && hasExplicitAuth()) {
     try { activeDialog.showModal(); } catch {}
   }
@@ -5542,6 +5557,83 @@ async function runFinanceFilter(seller, product) {
     ? `« ${product} » vendu ${filtered.length} fois.`
     : `${filtered.length} vente(s) trouvée(s).`;
   financeFilterTotal.textContent = `Quantité totale : ${totalQty} · Nombre de ventes : ${filtered.length} · Montant total : ${formatCurrencyTotals(filtered, (sale) => sale.total_amount, (sale) => sale.currency)}`;
+}
+
+function normalizeStockEstimateText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('fr')
+    .trim();
+}
+
+function renderStockEstimate() {
+  const query = normalizeStockEstimateText(stockEstimateSearch.value);
+  const grouped = new Map();
+  for (const product of products) {
+    const quantity = Number(product.quantity);
+    if (!Number.isFinite(quantity) || quantity <= 0) continue;
+    const name = String(product.name || '').trim();
+    const key = name.toLocaleLowerCase('fr');
+    const priceRaw = product.unit_price;
+    const hasPrice = priceRaw !== null && priceRaw !== undefined
+      && String(priceRaw).trim() !== '' && Number.isFinite(Number(priceRaw));
+    const unitPrice = hasPrice ? Number(priceRaw) : null;
+    const currency = normalizeCurrency(product.price_currency);
+    const unit = String(product.unit || '').trim();
+    const existing = grouped.get(key);
+    if (!existing) {
+      grouped.set(key, { name, quantity, unit, unitPrice, currency, hasPrice });
+    } else {
+      existing.quantity += quantity;
+      if (!existing.unit && unit) existing.unit = unit;
+      if (!existing.hasPrice && hasPrice) {
+        existing.unitPrice = unitPrice;
+        existing.currency = currency;
+        existing.hasPrice = true;
+      }
+    }
+  }
+
+  const rate = Number(currentExchangeRate);
+  const sortValue = (item) => item.estimated === null
+    ? -1
+    : item.currency === 'USD' && Number.isFinite(rate) && rate > 0
+      ? item.estimated * rate
+      : item.estimated;
+  const items = [...grouped.values()]
+    .map((item) => ({ ...item, estimated: item.hasPrice ? item.quantity * item.unitPrice : null }))
+    .filter((item) => !query || normalizeStockEstimateText(item.name).includes(query))
+    .sort((a, b) => sortValue(b) - sortValue(a) || a.name.localeCompare(b.name, 'fr'));
+
+  const counted = items.filter((item) => item.hasPrice);
+  const isFiltered = Boolean(query);
+  stockEstimateTotalLabel.textContent = isFiltered ? 'Total pour les produits affichés' : 'Total estimé du stock';
+  stockEstimateTotal.textContent = formatCurrencyTotals(counted, (item) => item.estimated, (item) => item.currency);
+  stockEstimateRows.replaceChildren();
+  stockEstimateEmpty.hidden = items.length > 0;
+  if (items.length === 0) {
+    stockEstimateEmpty.textContent = isFiltered
+      ? 'Aucun produit en stock ne correspond à cette recherche.'
+      : 'Aucun produit en stock.';
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  for (const item of items) {
+    const row = document.createElement('tr');
+    addCell(row, item.name);
+    addCell(row, item.unit ? `${item.quantity} ${item.unit}` : String(item.quantity));
+    if (item.hasPrice) {
+      addCell(row, formatMoney(item.unitPrice, item.currency));
+      addCell(row, formatMoney(item.estimated, item.currency));
+    } else {
+      addCell(row, 'prix de référence manquant');
+      row.lastElementChild.className = 'stock-estimate-missing';
+      addCell(row, '—');
+    }
+    frag.append(row);
+  }
+  stockEstimateRows.append(frag);
 }
 
 function escapeHtml(text) {
