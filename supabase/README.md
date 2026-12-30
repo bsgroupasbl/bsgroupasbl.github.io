@@ -81,3 +81,9 @@ L'envoi d'invitations peut necessiter un service SMTP configure dans les paramet
 Publier sur la branche `main` les fichiers `index.html`, `stock.html`, `stock.js`, `stock.css` et `supabase-config.js`. Le lien unique **Espace entreprise** ouvre la connexion. L'administrateur peut choisir une entreprise active du registre; chaque autre compte reste limite a l'entreprise, au role et aux acces attribues dans `profiles` et `user_permissions`.
 
 Ajouter un article avec son prix de vente en CDF. Les ventes sont enregistrees par `record_sale`, qui verifie les droits et la quantite disponible, met a jour le stock et conserve l'historique dans une transaction.
+
+## Presentation publique des entreprises
+
+Executer `public-companies.sql` dans le SQL Editor Supabase. Cette migration ajoute `visible_publiquement` (active par defaut pour les nouvelles entreprises, desactivee pour les existantes), `public_phone` et `product_images` sur `sous_compagnies`, et autorise la lecture `anon` uniquement des lignes `visible_publiquement = true`. Le detail public provient de `companies.invoice_description`; le logo et les photos produits sont compresses cote navigateur en data URLs base64 dans `sous_compagnies` (max 220 000 caracteres par image, 8 photos maximum).
+
+Le workflow `.github/workflows/generate-public-companies.yml` regenere automatiquement les pages `entreprise/<slug>/index.html` et `sitemap.xml` toutes les 15 minutes et sur declenchement manuel (`workflow_dispatch`). Il utilise `scripts/generate-company-pages.mjs` avec la cle publique `SUPABASE_ANON_KEY`; aucune cle privee n'est necessaire.

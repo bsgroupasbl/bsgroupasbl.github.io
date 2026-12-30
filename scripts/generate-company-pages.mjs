@@ -1,0 +1,209 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../supabase-config.js';
+import { buildPublicCompanies, escapeHtml, PUBLIC_SITE_URL } from '../public-companies-data.js';
+
+const rootDir = fileURLToPath(new URL('..', import.meta.url));
+const entrepriseDir = path.join(rootDir, 'entreprise');
+
+async function fetchTable(table, select, extra = '') {
+  const url = `${SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/${table}?select=${encodeURIComponent(select)}${extra}`;
+  const response = await fetch(url, {
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+    }
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    if (table === 'sous_compagnies' && response.status === 400 && text.includes('visible_publiquement')) {
+      console.warn('Migration supabase/public-companies.sql non appliquee : aucune entreprise publique pour le moment.');
+      return [];
+    }
+    throw new Error(`${table}: HTTP ${response.status} ${text}`);
+  }
+  return response.json();
+}
+
+function seoScript(data) {
+  return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+}
+
+function layout({ title, description, ogImage, canonical, body, root, jsonLd }) {
+  return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#17313a">
+  <title>${escapeHtml(title)}</title>
+  <meta name="description" content="${escapeHtml(description)}">
+  <link rel="canonical" href="${escapeHtml(canonical)}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_CD">
+  <meta property="og:site_name" content="BS TEAM">
+  <meta property="og:title" content="${escapeHtml(title)}">
+  <meta property="og:description" content="${escapeHtml(description)}">
+  <meta property="og:image" content="${escapeHtml(ogImage)}">
+  <link rel="stylesheet" href="${root}public-companies.css?v=public-companies-1">
+  ${jsonLd}
+</head>
+<body class="public-companies-body" data-public-root="${root}">
+${body}
+  <script type="module" src="${root}public-companies.js?v=public-companies-1"></script>
+</body>
+</html>
+`;
+}
+
+function heroLogo(record) {
+  if (record.logo) {
+    return `<div class="public-company-logo-box"><img src="${escapeHtml(record.logo)}" alt="Logo ${escapeHtml(record.nom)}"></div>`;
+  }
+  return `<div class="public-company-logo-box"><span class="public-company-name-fallback">${escapeHtml(record.nom)}</span></div>`;
+}
+
+function listingPage(records) {
+  const cards = records.map((record) => `      <a class="public-company-card" href="./${encodeURIComponent(record.slug)}/">
+        ${heroLogo(record)}
+        <span class="public-company-meta">${escapeHtml([record.categorie, record.sousCategorie, record.compagnieMere].filter(Boolean).join(' · '))}</span>
+        <h2>${escapeHtml(record.nom)}</h2>
+        <p>${escapeHtml(record.detail || record.adresse || 'Découvrez cette entreprise.')}</p>
+        <span class="public-company-more">En savoir plus ↗</span>
+      </a>`).join('\n');
+  const body = `  <main class="public-companies-wrap">
+    <a class="public-companies-breadcrumb" href="../index.html#activites"><span aria-hidden="true">←</span> Retour au site BS GROUP</a>
+    <p class="public-companies-eyebrow">Nos activités · BS TEAM</p>
+    <h1 class="public-companies-title">Nos entreprises</h1>
+    <p class="public-companies-intro">Découvrez les entreprises publiques du groupe BS TEAM : leur activité, leur localisation et leurs produits.</p>
+    <input class="public-companies-search" type="search" data-public-companies-search placeholder="Rechercher une entreprise" aria-label="Rechercher une entreprise">
+    <div class="public-companies-grid" data-public-companies-list>
+${cards}
+    </div>
+    <p class="public-companies-empty" data-public-companies-empty${records.length ? ' hidden' : ''}>Aucune entreprise n’est publiée pour le moment.</p>
+    <div class="public-company-actions">
+      <a class="public-company-action" href="../bs-team-login.html?org=bs-team">Connexion à BS TEAM <span aria-hidden="true">→</span></a>
+      <a class="public-company-action secondary" href="../index.html#activites">Retour au site</a>
+    </div>
+    <footer class="public-companies-footer">BS TEAM · Christ en nous, l’espérance de la gloire.</footer>
+  </main>`;
+  return layout({
+    title: 'Nos entreprises | BS TEAM',
+    description: 'Découvrez les entreprises publiques du groupe BS TEAM : activités, adresses et produits.',
+    ogImage: `${PUBLIC_SITE_URL}/BS%20TEAM.png`,
+    canonical: `${PUBLIC_SITE_URL}/entreprise/`,
+    body,
+    root: '../',
+    jsonLd: seoScript({
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'Nos entreprises | BS TEAM',
+      url: `${PUBLIC_SITE_URL}/entreprise/`
+    })
+  });
+}
+
+function companyPage(record) {
+  const canonical = `${PUBLIC_SITE_URL}/entreprise/${encodeURIComponent(record.slug)}/`;
+  const description = record.detail || `Découvrez ${record.nom}, entreprise du groupe BS TEAM à Goma.`;
+  const image = record.logo || `${PUBLIC_SITE_URL}/BS%20TEAM.png`;
+  const infoItems = [
+    ['Catégorie', [record.categorie, record.sousCategorie].filter(Boolean).join(' · ')],
+    ['Adresse', record.adresse],
+    ['Téléphone', record.telephone]
+  ].filter(([, value]) => value);
+  const infoHtml = infoItems.length ? `    <section class="public-company-info" data-public-company-info>
+${infoItems.map(([label, value]) => `      <div class="public-company-info-item"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('\n')}
+    </section>` : '    <section class="public-company-info" data-public-company-info hidden></section>';
+  const imagesHtml = record.images.length ? `    <section data-public-company-images-section>
+      <h2 class="public-company-section-title">Nos produits</h2>
+      <div class="public-company-images" data-public-company-images>
+${record.images.map((image) => `        <figure class="public-company-image"><img src="${escapeHtml(image.src)}" alt="${escapeHtml(image.caption || record.nom)}">${image.caption ? `<figcaption>${escapeHtml(image.caption)}</figcaption>` : ''}</figure>`).join('\n')}
+      </div>
+    </section>` : '    <section data-public-company-images-section hidden><h2 class="public-company-section-title">Nos produits</h2><div class="public-company-images" data-public-company-images></div></section>';
+  const body = `  <main class="public-companies-wrap" data-public-company-slug="${escapeHtml(record.slug)}">
+    <a class="public-companies-breadcrumb" href="../index.html"><span aria-hidden="true">←</span> Toutes les entreprises</a>
+    <section class="public-company-hero" data-public-company-hero>
+      <div data-public-company-logo-slot>${heroLogo(record)}</div>
+      <div class="public-company-hero-copy">
+        <p class="public-companies-eyebrow">${escapeHtml([record.compagnieMere, record.categorie].filter(Boolean).join(' · '))}</p>
+        <h1 data-public-company-title>${escapeHtml(record.nom)}</h1>
+        <p data-public-company-detail>${escapeHtml(description)}</p>
+      </div>
+    </section>
+${infoHtml}
+${imagesHtml}
+    <div class="public-company-actions">
+      <a class="public-company-action" href="../../bs-team-login.html?org=bs-team">Connexion à BS TEAM <span aria-hidden="true">→</span></a>
+      <a class="public-company-action secondary" href="../index.html">Toutes les entreprises</a>
+    </div>
+    <footer class="public-companies-footer">BS TEAM · Christ en nous, l’espérance de la gloire.</footer>
+  </main>`;
+  const jsonLdData = {
+    '@context': 'https://schema.org',
+    '@type': 'LocalBusiness',
+    name: record.nom,
+    description,
+    url: canonical,
+    image,
+    ...(record.telephone ? { telephone: record.telephone } : {}),
+    ...(record.adresse ? {
+      address: {
+        '@type': 'PostalAddress',
+        ...(record.avenue ? { streetAddress: record.avenue } : {}),
+        ...(record.ville ? { addressLocality: record.ville } : {}),
+        ...(record.province ? { addressRegion: record.province } : {}),
+        addressCountry: record.pays || 'CD'
+      }
+    } : {})
+  };
+  return layout({
+    title: `${record.nom} | BS TEAM`,
+    description,
+    ogImage: image,
+    canonical,
+    body,
+    root: '../../',
+    jsonLd: seoScript(jsonLdData)
+  });
+}
+
+function sitemap(records) {
+  const lastmod = new Date().toISOString().slice(0, 10);
+  const urls = [
+    `${PUBLIC_SITE_URL}/`,
+    `${PUBLIC_SITE_URL}/index.html`,
+    `${PUBLIC_SITE_URL}/bs-team-login.html`,
+    `${PUBLIC_SITE_URL}/entreprise/`,
+    ...records.map((record) => `${PUBLIC_SITE_URL}/entreprise/${encodeURIComponent(record.slug)}/`)
+  ];
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map((url) => `  <url><loc>${escapeHtml(url)}</loc><lastmod>${lastmod}</lastmod></url>`).join('\n')}
+</urlset>
+`;
+}
+
+async function main() {
+  const [sousCompagnies, companies] = await Promise.all([
+    fetchTable('sous_compagnies', '*', '&visible_publiquement=eq.true&order=nom'),
+    fetchTable('companies', 'company_key,nom,compagnie_mere,actif,invoice_description,sous_compagnie_id', '&actif=eq.true')
+  ]);
+  const records = buildPublicCompanies(sousCompagnies, companies);
+  await fs.rm(entrepriseDir, { recursive: true, force: true });
+  await fs.mkdir(entrepriseDir, { recursive: true });
+  await fs.writeFile(path.join(entrepriseDir, 'index.html'), listingPage(records), 'utf8');
+  for (const record of records) {
+    const dir = path.join(entrepriseDir, record.slug);
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, 'index.html'), companyPage(record), 'utf8');
+  }
+  await fs.writeFile(path.join(rootDir, 'sitemap.xml'), sitemap(records), 'utf8');
+  console.log(`Generated ${records.length} public company page(s) and sitemap.xml.`);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

@@ -27,9 +27,9 @@
       } catch (error) {}
     })();
   </script>
-  <link rel="stylesheet" href="stock.css?v=company-search-23">
+  <link rel="stylesheet" href="stock.css?v=public-companies-24">
   <link rel="stylesheet" href="loading.css?v=loading-4">
-  <script type="module" src="stock.js?v=company-scope-31"></script>
+  <script type="module" src="stock.js?v=public-companies-32"></script>
   <script defer src="auth-wave.js?v=5"></script>
   <script src="./email.min.js"></script>
   <script>
@@ -412,6 +412,7 @@
             <button class="primary-button" id="add-subcompany-button" type="button">+ Ajouter une entreprise</button>
           </div>
           <input type="search" id="subcompany-search" class="company-search-input" placeholder="Rechercher une entreprise" aria-label="Rechercher une entreprise">
+          <p class="app-message" id="subcompany-message" role="status" aria-live="polite"></p>
           <div id="subcompanies-list"></div>
           <p class="empty-state" id="subcompanies-empty" hidden>Aucune entreprise trouvée.</p>
           <button class="quiet-button" id="load-more-subcompanies" type="button" hidden>Charger plus d'entreprises</button>
@@ -456,9 +457,9 @@
         </section>
         <section id="subcompany-form-view" hidden>
           <h3 id="subcompany-form-title">Ajouter une entreprise</h3>
-          <form id="subcompany-form">
+          <form id="subcompany-form" class="subcompany-form">
             <label>Nom<input name="nom" required></label>
-            <label>Description<input name="invoice_description" placeholder="Phrase qui détaille l’entreprise"></label>
+            <label>Détail de l’entreprise<input name="invoice_description" placeholder="Phrase qui détaille l’entreprise"></label>
             <label>Compagnie mère
               <select name="compagnie_mere">
                 <option>BS GROUP</option><option>BS TEAM</option>
@@ -470,14 +471,30 @@
             <label>Commune<input name="commune"></label>
             <label>Quartier<input name="quartier"></label>
             <label>Avenue<input name="avenue"></label>
+            <label>Téléphone public<input name="public_phone" type="tel" placeholder="+243 …"></label>
             <label>Catégorie
               <select name="categorie">
                 <option>Éducation</option><option>Santé</option><option>Commerciale</option><option>Finance</option>
               </select>
             </label>
             <label>Sous-catégorie<input name="sous_categorie" placeholder="Boutique, École, Hôpital…"></label>
-            <button class="primary-button" type="submit">Enregistrer</button>
-            <button class="quiet-button" id="cancel-subcompany" type="button">Annuler</button>
+            <label class="public-toggle-field"><span>Public</span><input name="visible_publiquement" type="checkbox" checked></label>
+            <div class="subcompany-media-field">
+              <label>Logo de l’entreprise<input id="subcompany-logo-input" type="file" accept="image/*"></label>
+              <div class="subcompany-media-preview" id="subcompany-logo-preview" hidden>
+                <img alt="Aperçu du logo">
+                <button class="quiet-button" id="subcompany-logo-remove" type="button">Retirer le logo</button>
+              </div>
+            </div>
+            <div class="subcompany-media-field">
+              <label>Photos produits (avec légende)<input id="subcompany-images-input" type="file" accept="image/*" multiple></label>
+              <div class="subcompany-images-list" id="subcompany-images-list"></div>
+            </div>
+            <p class="app-message" id="subcompany-form-message" role="status" aria-live="polite"></p>
+            <div class="form-actions">
+              <button class="primary-button" type="submit">Enregistrer</button>
+              <button class="quiet-button" id="cancel-subcompany" type="button">Annuler</button>
+            </div>
           </form>
         </section>
       </section>

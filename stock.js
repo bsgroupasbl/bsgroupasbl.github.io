@@ -28,7 +28,7 @@ AGENDA, CALENDRIER, ROLL UP ET TOUT SUPPORT`,
     pharma: false
   }
 };
-const COMPANY_COLUMNS = 'company_key, nom, compagnie_mere, actif, invoice_description, pharma, sous_compagnie_id';
+const COMPANY_COLUMNS = 'company_key, nom, compagnie_mere, actif, invoice_description, pharma, sous_compagnie_id, sous_compagnies (logo, visible_publiquement, public_phone, product_images)';
 const COMPANY_DIRECTORY_LIMIT = 50;
 const COMPANY_SEARCH_LIMIT = 50;
 const publicSiteUrl = 'https://bsgroupasbl.github.io/';
@@ -45,15 +45,8 @@ if (organisationKey === 'bs-team') {
     brandEyebrow.textContent = 'BS TEAM · Espace entreprise';
   }
   const sidebarLogo = document.querySelector('.workspace-sidebar-logo');
-  if (sidebarLogo) {
-    sidebarLogo.src = './BS%20TEAM.png';
-    sidebarLogo.alt = 'BS TEAM';
-  }
   const headerLogo = document.querySelector('#app-header-logo');
-  if (headerLogo) {
-    headerLogo.src = './BS%20TEAM.png';
-    headerLogo.alt = 'BS TEAM';
-  }
+  applyCompanyLogo(null);
   document.title = 'Gestion de stock | BS TEAM';
 }
 let inviteFlow = searchParams.get('invite') === '1'
@@ -2128,15 +2121,19 @@ function expensePeriodRange() {
   return { start: toDateInputValue(start), end: toDateInputValue(end) };
 }
 
+function companyLogoForCompanyKey(key) {
+  return companyLogoFor(companies[key] || (key === companyKey ? company : null));
+}
+
 function printExpenseReceipt(item) {
-  const logoUrl = './logo%20bs%20group%20asbl.png';
+  const logoUrl = companyLogoForCompanyKey(item.company);
   const companyName = companies[item.company]?.name || item.company || '';
   const amount = Number(item.amount || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 });
   const currency = item.currency || 'USD';
   const source = document.createElement('div');
   source.innerHTML = `
     <div style="text-align:center;margin-bottom:20px">
-      <img src="${escapeHtml(logoUrl)}" alt="BS GROUP" style="max-height:80px;margin-bottom:10px">
+      <img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(companyName)}" style="max-height:80px;margin-bottom:10px">
       <h2 style="margin:5px 0">Reçu de dépense</h2>
     </div>
     <p><strong>Entreprise :</strong> ${escapeHtml(companyName)}</p>
@@ -3197,6 +3194,25 @@ function syncCompanyDisplay() {
   document.querySelector('#expiry-field').hidden = !company.pharma;
   document.querySelector('#expiry-alert-field').hidden = !company.pharma;
   if (companySelect.value !== companyKey) companySelect.value = companyKey;
+  applyCompanyLogo(company);
+}
+
+function companyLogoFor(record) {
+  return String(record?.logo || '').trim()
+    || (organisationKey === 'bs-team' ? './BS%20TEAM.png' : './logo%20bs%20group%20asbl.png');
+}
+
+function applyCompanyLogo(record) {
+  const logoUrl = companyLogoFor(record);
+  const alt = record?.name || (organisationKey === 'bs-team' ? 'BS TEAM' : 'BS GROUP');
+  if (headerLogo) {
+    headerLogo.src = logoUrl;
+    headerLogo.alt = alt;
+  }
+  if (sidebarLogo) {
+    sidebarLogo.src = logoUrl;
+    sidebarLogo.alt = alt;
+  }
 }
 
 function companyKeyFromName(value) {
@@ -3335,7 +3351,9 @@ function cacheCompanyRecords(records) {
       pharma: Boolean(record.pharma),
       compagnieMere: String(record.compagnie_mere || 'BS GROUP'),
       sousCompagnieId: record.sous_compagnie_id || null,
-      actif: record.actif !== false
+      actif: record.actif !== false,
+      logo: String(record.sous_compagnies?.logo || ''),
+      visiblePubliquement: Boolean(record.sous_compagnies?.visible_publiquement)
     };
   }
 }
@@ -4251,8 +4269,8 @@ async function printInvoice(batchId, expectedCompany = null, messageTarget = sal
   const logo = showLogo ? document.createElement('img') : null;
   if (logo) {
     logo.className = 'invoice-logo';
-    logo.alt = 'BS GROUP';
-    logo.src = new URL('./logo bs group asbl.png', import.meta.url).href;
+    logo.alt = invoiceCompany.name;
+    logo.src = companyLogoForCompanyKey(sales[0].company);
   }
   const companyDetails = document.createElement('div');
   companyDetails.className = 'invoice-company';
@@ -4879,7 +4897,7 @@ creditZonesList.addEventListener('click', (event) => {
   if (button.dataset.action !== 'print-credit-zone') return;
   const zone = creditZones[zoneIndex];
   if (!zone) return;
-  const logoUrl = './logo%20bs%20group%20asbl.png';
+  const logoUrl = companyLogoForCompanyKey(companyKey);
   const displayDate = /^\d{4}-\d{2}-\d{2}$/.test(zone.date) ? formatDateOnly(zone.date) : zone.date;
   const table = document.createElement('table');
   table.setAttribute('border', '1');
@@ -4917,7 +4935,7 @@ creditZonesList.addEventListener('click', (event) => {
   heading.style.marginBottom = '20px';
   const logo = document.createElement('img');
   logo.src = logoUrl;
-  logo.alt = 'BS GROUP';
+  logo.alt = company.name;
   logo.style.maxHeight = '80px';
   logo.style.marginBottom = '10px';
   const docTitle = document.createElement('h2');
@@ -5372,14 +5390,14 @@ function printRestockSelection() {
     showMessage(restockMessage, 'Cochez au moins un produit à imprimer.', true);
     return;
   }
-  const logoUrl = './logo%20bs%20group%20asbl.png';
+  const logoUrl = companyLogoForCompanyKey(companyKey);
   const userName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Utilisateur';
   const now = new Date();
   const dateStr = now.toLocaleDateString('fr-FR', { timeZone: 'Africa/Lubumbashi', day: '2-digit', month: '2-digit', year: 'numeric' });
   const timeStr = now.toLocaleTimeString('fr-FR', { timeZone: 'Africa/Lubumbashi', hour: '2-digit', minute: '2-digit' });
   const dateISO = now.toLocaleDateString('en-CA', { timeZone: 'Africa/Lubumbashi' });
   let printContent = '<div style="text-align:center;margin-bottom:20px">';
-  printContent += `<img src="${logoUrl}" alt="BS GROUP" style="max-height:80px;margin-bottom:10px">`;
+  printContent += `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(company.name)}" style="max-height:80px;margin-bottom:10px">`;
   printContent += '<h2 style="margin:5px 0">Bon de ravitaillement</h2>';
   printContent += '</div>';
   printContent += `<p><strong>Entreprise :</strong> ${escapeHtml(company.name)}</p>`;
@@ -6370,6 +6388,88 @@ installConfirmButton?.addEventListener('click', async () => {
   let subcompanyTotal = 0;
   let subcompanySearchTimer;
   let subcompanyRequestId = 0;
+  const subcompanyMessage = document.querySelector('#subcompany-message');
+  const formMessage = document.querySelector('#subcompany-form-message');
+  const logoInput = document.querySelector('#subcompany-logo-input');
+  const logoPreview = document.querySelector('#subcompany-logo-preview');
+  const logoRemove = document.querySelector('#subcompany-logo-remove');
+  const imagesInput = document.querySelector('#subcompany-images-input');
+  const imagesList = document.querySelector('#subcompany-images-list');
+  let draftLogo = '';
+  let draftImages = [];
+
+  async function compressImageToDataUrl(file, maxDimension = 720, quality = 0.78) {
+    if (!file || !file.type.startsWith('image/')) throw new Error('Format d’image non pris en charge.');
+    if (file.size > 8 * 1024 * 1024) throw new Error('Image trop volumineuse (maximum 8 Mo).');
+    let source;
+    let objectUrl;
+    try {
+      if (typeof createImageBitmap === 'function') {
+        source = await createImageBitmap(file);
+      } else {
+        objectUrl = URL.createObjectURL(file);
+        source = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error('Image illisible.'));
+          img.src = objectUrl;
+        });
+      }
+      const width = source.width || source.naturalWidth;
+      const height = source.height || source.naturalHeight;
+      const scale = Math.min(1, maxDimension / Math.max(width, height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+      let dataUrl = canvas.toDataURL('image/webp', quality);
+      if (!dataUrl.startsWith('data:image/webp') || dataUrl.length > 220000) {
+        dataUrl = canvas.toDataURL('image/jpeg', quality);
+      }
+      if (dataUrl.length > 220000) throw new Error('Image trop lourde après compression.');
+      return dataUrl;
+    } finally {
+      source?.close?.();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  function renderDraftLogo() {
+    if (!logoPreview) return;
+    const img = logoPreview.querySelector('img');
+    if (!draftLogo) {
+      logoPreview.hidden = true;
+      img.removeAttribute('src');
+      return;
+    }
+    logoPreview.hidden = false;
+    img.src = draftLogo;
+  }
+
+  function renderDraftImages() {
+    if (!imagesList) return;
+    imagesList.replaceChildren();
+    draftImages.forEach((image, index) => {
+      const item = document.createElement('div');
+      item.className = 'subcompany-image-item';
+      const img = document.createElement('img');
+      img.src = image.src;
+      img.alt = '';
+      const caption = document.createElement('input');
+      caption.type = 'text';
+      caption.maxLength = 140;
+      caption.placeholder = 'Légende de la photo';
+      caption.value = image.caption || '';
+      caption.addEventListener('input', () => { draftImages[index].caption = caption.value; });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'quiet-button';
+      remove.textContent = 'Retirer';
+      remove.addEventListener('click', () => { draftImages.splice(index, 1); renderDraftImages(); });
+      item.append(img, caption, remove);
+      imagesList.append(item);
+    });
+  }
 
   function showTab(name) {
     if (name === 'users') {
@@ -6434,7 +6534,7 @@ installConfirmButton?.addEventListener('click', async () => {
     const term = (subcompanySearchInput?.value || '').trim();
     let query = window.supabase
       .from('companies')
-      .select('company_key, nom, compagnie_mere, categorie, actif, sous_compagnie_id', { count: 'exact' })
+      .select('company_key, nom, compagnie_mere, categorie, actif, sous_compagnie_id, sous_compagnies (visible_publiquement)', { count: 'exact' })
       .eq('compagnie_mere', mother)
       .order('nom')
       .range(subcompanyOffset, subcompanyOffset + SUBCOMPANY_PAGE_SIZE - 1);
@@ -6472,9 +6572,15 @@ installConfirmButton?.addEventListener('click', async () => {
       const active = companyRow.actif !== false;
       const statusButton = makeButton('status', active ? 'Désactiver' : 'Activer');
       statusButton.dataset.active = String(active);
+      const isPublic = companyRow.sous_compagnies ? companyRow.sous_compagnies.visible_publiquement === true : false;
+      const publicButton = makeButton('public', 'Public');
+      publicButton.className = 'quiet-button subcompany-public-button';
+      publicButton.dataset.visible = String(isPublic);
+      publicButton.setAttribute('aria-pressed', String(isPublic));
+      publicButton.title = isPublic ? 'Visible publiquement : cliquer pour masquer' : 'Masquée du public : cliquer pour rendre publique';
       const editButton = makeButton('edit', 'Modifier');
       const deleteButton = makeButton('delete', 'Supprimer');
-      actions.append(statusButton, editButton, deleteButton);
+      actions.append(publicButton, statusButton, editButton, deleteButton);
       row.append(name, actions);
 
       const openRow = () => openCompanyUsers({
@@ -6492,6 +6598,28 @@ installConfirmButton?.addEventListener('click', async () => {
           event.preventDefault();
           openRow();
         }
+      });
+
+      publicButton.addEventListener('click', async (event) => {
+        event.stopPropagation();
+        if (!companyRow.sous_compagnie_id) {
+          showMessage(subcompanyMessage, `« ${companyRow.nom} » n’a pas de fiche entreprise associée.`, true);
+          return;
+        }
+        const nextVisible = publicButton.dataset.visible !== 'true';
+        publicButton.disabled = true;
+        const { error } = await window.supabase
+          .from('sous_compagnies')
+          .update({ visible_publiquement: nextVisible })
+          .eq('id', companyRow.sous_compagnie_id);
+        publicButton.disabled = false;
+        if (error) {
+          showMessage(subcompanyMessage, `Impossible de modifier la visibilité de « ${companyRow.nom} » : ${error.message}`, true);
+          return;
+        }
+        showMessage(subcompanyMessage, `« ${companyRow.nom} » est maintenant ${nextVisible ? 'publique' : 'masquée du public'}.`);
+        await loadCompanyDirectory(true);
+        await loadSubcompanies(currentMother);
       });
 
       statusButton.addEventListener('click', async (event) => {
@@ -6539,9 +6667,16 @@ installConfirmButton?.addEventListener('click', async () => {
           form.commune.value = values.commune || '';
           form.quartier.value = values.quartier || '';
           form.avenue.value = values.avenue || '';
+          form.public_phone.value = values.public_phone || '';
           form.categorie.value = values.categorie || 'Éducation';
           form.sous_categorie.value = values.sous_categorie || '';
+          form.visible_publiquement.checked = values.visible_publiquement === true;
+          draftLogo = String(values.logo || '');
+          draftImages = Array.isArray(values.product_images) ? values.product_images.filter((image) => image && typeof image.src === 'string') : [];
+          renderDraftLogo();
+          renderDraftImages();
         }
+        showMessage(formMessage, '');
         if (formTitle) formTitle.textContent = 'Modifier la sous-compagnie';
         if (formView) formView.hidden = false;
       });
@@ -6760,11 +6895,58 @@ installConfirmButton?.addEventListener('click', async () => {
     editingId = null;
     editingSousCompagnieId = null;
     if (form) form.reset();
+    draftLogo = '';
+    draftImages = [];
+    renderDraftLogo();
+    renderDraftImages();
+    showMessage(formMessage, '');
     if (motherSelect) motherSelect.value = currentMother || 'BS GROUP';
     if (formTitle) formTitle.textContent = 'Ajouter une entreprise';
     if (formView) formView.hidden = false;
   });
   cancelBtn?.addEventListener('click', () => { if (formView) formView.hidden = true; });
+
+  logoInput?.addEventListener('change', async () => {
+    const file = logoInput.files?.[0];
+    if (!file) return;
+    try {
+      draftLogo = await compressImageToDataUrl(file, 480, 0.8);
+      renderDraftLogo();
+      showMessage(formMessage, 'Logo prêt à être enregistré.');
+    } catch (error) {
+      showMessage(formMessage, error.message || 'Impossible de traiter le logo.', true);
+    } finally {
+      logoInput.value = '';
+    }
+  });
+  logoRemove?.addEventListener('click', () => {
+    draftLogo = '';
+    renderDraftLogo();
+    showMessage(formMessage, 'Logo retiré.');
+  });
+  imagesInput?.addEventListener('change', async () => {
+    const files = Array.from(imagesInput.files || []);
+    if (!files.length) return;
+    imagesInput.disabled = true;
+    const errors = [];
+    for (const file of files) {
+      if (draftImages.length >= 8) {
+        errors.push('Maximum 8 photos produits.');
+        break;
+      }
+      try {
+        const src = await compressImageToDataUrl(file, 720, 0.78);
+        const caption = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
+        draftImages.push({ src, caption });
+      } catch (error) {
+        errors.push(error.message || 'Image ignorée.');
+      }
+    }
+    imagesInput.disabled = false;
+    imagesInput.value = '';
+    renderDraftImages();
+    showMessage(formMessage, errors.length ? errors.join(' ') : `${files.length} photo(s) ajoutée(s).`, errors.length > 0);
+  });
 
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -6778,9 +6960,13 @@ installConfirmButton?.addEventListener('click', async () => {
       commune: String(fd.get('commune')).trim() || null,
       quartier: String(fd.get('quartier')).trim() || null,
       avenue: String(fd.get('avenue')).trim() || null,
+      public_phone: String(fd.get('public_phone') || '').trim() || null,
       categorie: String(fd.get('categorie')),
       sous_categorie: String(fd.get('sous_categorie')).trim() || null,
-      compagnie_mere: motherSelect ? motherSelect.value : currentMother
+      compagnie_mere: motherSelect ? motherSelect.value : currentMother,
+      visible_publiquement: Boolean(fd.get('visible_publiquement')),
+      logo: draftLogo || null,
+      product_images: draftImages
     };
     let error = null;
     let newSousCompagnieId = null;
@@ -6812,6 +6998,9 @@ installConfirmButton?.addEventListener('click', async () => {
     if (!error) await loadCompanyDirectory(true);
     if (formView) formView.hidden = true;
     if (!error && subcompanySearchInput) subcompanySearchInput.value = '';
+    showMessage(subcompanyMessage, error
+      ? `Impossible d’enregistrer l’entreprise : ${error.message}`
+      : `« ${payload.nom} » enregistrée${payload.visible_publiquement ? ' et publiée' : ' (non publique)'}.`, Boolean(error));
     loadSubcompanies(currentMother);
     loadCounts();
   });
