@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bs-pwa-v35';
+const CACHE_NAME = 'bs-pwa-v36';
 const STATIC_ASSETS = [
   './',
   './stock.html',
