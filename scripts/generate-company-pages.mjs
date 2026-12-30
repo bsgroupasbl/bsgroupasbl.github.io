@@ -18,7 +18,7 @@ async function fetchTable(table, select, extra = '') {
   if (!response.ok) {
     const text = await response.text();
     if (table === 'sous_compagnies' && response.status === 400 && text.includes('visible_publiquement')) {
-      console.warn('Migration supabase/public-companies.sql non appliquee : aucune entreprise publique pour le moment.');
+      console.warn('Migration supabase/public-companies.sql non appliquee dans Supabase (colonne visible_publiquement absente). Executez supabase/public-companies.sql dans le SQL Editor Supabase.');
       return [];
     }
     throw new Error(`${table}: HTTP ${response.status} ${text}`);
@@ -46,12 +46,12 @@ function layout({ title, description, ogImage, canonical, body, root, jsonLd }) 
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:image" content="${escapeHtml(ogImage)}">
-  <link rel="stylesheet" href="${root}public-companies.css?v=public-companies-1">
+  <link rel="stylesheet" href="${root}public-companies.css?v=public-companies-2">
   ${jsonLd}
 </head>
 <body class="public-companies-body" data-public-root="${root}">
 ${body}
-  <script type="module" src="${root}public-companies.js?v=public-companies-1"></script>
+  <script type="module" src="${root}public-companies.js?v=public-companies-2"></script>
 </body>
 </html>
 `;
@@ -191,6 +191,17 @@ async function main() {
     fetchTable('companies', 'company_key,nom,compagnie_mere,actif,invoice_description,sous_compagnie_id', '&actif=eq.true')
   ]);
   const records = buildPublicCompanies(sousCompagnies, companies);
+  const usedSlugs = new Set();
+  for (const record of records) {
+    let candidate = record.slug || 'entreprise';
+    let suffix = 2;
+    while (usedSlugs.has(candidate)) {
+      candidate = `${record.slug}-${suffix}`;
+      suffix += 1;
+    }
+    usedSlugs.add(candidate);
+    record.slug = candidate;
+  }
   await fs.rm(entrepriseDir, { recursive: true, force: true });
   await fs.mkdir(entrepriseDir, { recursive: true });
   await fs.writeFile(path.join(entrepriseDir, 'index.html'), listingPage(records), 'utf8');
