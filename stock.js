@@ -1137,6 +1137,7 @@ for (const dialog of modalDialogs) {
     if (event.target === dialog) event.preventDefault();
   }, { passive: false });
 }
+sessionLockDialog.addEventListener('cancel', (event) => event.preventDefault());
 
 for (const dialog of workspaceDialogs) {
   dialog.addEventListener('keydown', (event) => {
@@ -1199,9 +1200,11 @@ workspaceActions.addEventListener('click', (event) => {
   if (button && button !== workspaceMenuToggle) setWorkspaceMenuOpen('closed');
 });
 document.addEventListener('click', (event) => {
+  if (sessionLocked) return;
   if (workspaceState !== 'closed' && !event.target.closest('.workspace-menu, .workspace-actions')) setWorkspaceMenuOpen('closed');
 });
 document.addEventListener('keydown', (event) => {
+  if (sessionLocked) return;
   if (event.key === 'Escape' && workspaceState !== 'closed') {
     setWorkspaceMenuOpen('closed');
     workspaceMenuToggle.focus();
@@ -3135,6 +3138,7 @@ async function lockSession() {
   showRenewalPasswordResetButton.hidden = true;
   showMessage(sessionRenewalMessage, '');
   if (!sessionLockDialog.open) sessionLockDialog.showModal();
+  renewalPasswordInput.focus();
 
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) {
