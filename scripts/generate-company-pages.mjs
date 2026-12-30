@@ -46,12 +46,12 @@ function layout({ title, description, ogImage, canonical, body, root, jsonLd }) 
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:image" content="${escapeHtml(ogImage)}">
-  <link rel="stylesheet" href="${root}public-companies.css?v=public-companies-2">
+  <link rel="stylesheet" href="${root}public-companies.css?v=public-companies-3">
   ${jsonLd}
 </head>
 <body class="public-companies-body" data-public-root="${root}">
 ${body}
-  <script type="module" src="${root}public-companies.js?v=public-companies-2"></script>
+  <script type="module" src="${root}public-companies.js?v=public-companies-3"></script>
 </body>
 </html>
 `;
@@ -116,6 +116,12 @@ function companyPage(record) {
   const infoHtml = infoItems.length ? `    <section class="public-company-info" data-public-company-info>
 ${infoItems.map(([label, value]) => `      <div class="public-company-info-item"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('\n')}
     </section>` : '    <section class="public-company-info" data-public-company-info hidden></section>';
+  const detailSectionsHtml = Array.isArray(record.detailSections) && record.detailSections.length
+    ? `    <section class="public-company-detail-sections" data-public-company-sections>
+${record.detailSections.map((section) => `      <article class="public-company-detail-section">
+${section.titre ? `        <h2>${escapeHtml(section.titre)}</h2>\n` : ''}${section.sous_titre ? `        <h3>${escapeHtml(section.sous_titre)}</h3>\n` : ''}${section.paragraphe ? `        <p>${escapeHtml(section.paragraphe).replace(/\r?\n/g, '<br>')}</p>\n` : ''}      </article>`).join('\n')}
+    </section>`
+    : '    <section class="public-company-detail-sections" data-public-company-sections hidden></section>';
   const imagesHtml = record.images.length ? `    <section data-public-company-images-section>
       <h2 class="public-company-section-title">Nos produits</h2>
       <div class="public-company-images" data-public-company-images>
@@ -133,6 +139,7 @@ ${record.images.map((image) => `        <figure class="public-company-image"><im
       </div>
     </section>
 ${infoHtml}
+${detailSectionsHtml}
 ${imagesHtml}
     <div class="public-company-actions">
       <a class="public-company-action" href="../../bs-team-login.html?org=bs-team">Connexion à BS TEAM <span aria-hidden="true">→</span></a>

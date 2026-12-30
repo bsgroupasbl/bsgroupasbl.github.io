@@ -25,6 +25,17 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+export function normalizeDetailSections(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item) => ({
+      titre: String(item?.titre || '').trim(),
+      sous_titre: String(item?.sous_titre || '').trim(),
+      paragraphe: String(item?.paragraphe || '').trim()
+    }))
+    .filter((section) => section.titre || section.sous_titre || section.paragraphe);
+}
+
 export function buildPublicCompanies(sousCompagnies, companies) {
   const activeCompanies = Array.isArray(companies) ? companies.filter((company) => company.actif !== false) : [];
   const byId = new Map();
@@ -60,7 +71,8 @@ export function buildPublicCompanies(sousCompagnies, companies) {
       province: String(row.province || '').trim(),
       pays: String(row.pays || '').trim(),
       logo: typeof row.logo === 'string' && row.logo.startsWith('data:image/') ? row.logo : '',
-      images
+      images,
+      detailSections: normalizeDetailSections(row.detail_sections)
     });
   }
   return results.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));

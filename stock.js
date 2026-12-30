@@ -6442,8 +6442,152 @@ installConfirmButton?.addEventListener('click', async () => {
   const logoRemove = document.querySelector('#subcompany-logo-remove');
   const imagesInput = document.querySelector('#subcompany-images-input');
   const imagesList = document.querySelector('#subcompany-images-list');
+  const detailOpenButton = document.querySelector('#subcompany-detail-open-button');
+  const detailSummary = document.querySelector('#subcompany-detail-summary');
+  const detailBackdrop = document.querySelector('#subcompany-detail-backdrop');
+  const detailDrawer = document.querySelector('#subcompany-detail-drawer');
+  const detailCloseButton = document.querySelector('#subcompany-detail-close');
+  const detailCancelButton = document.querySelector('#subcompany-detail-cancel');
+  const detailValidateButton = document.querySelector('#subcompany-detail-validate');
+  const detailAddSectionButton = document.querySelector('#subcompany-detail-add-section');
+  const detailSectionsList = document.querySelector('#subcompany-detail-sections-list');
   let draftLogo = '';
   let draftImages = [];
+  let draftDetailSections = [];
+  let panelDetailSections = [];
+
+  function normalizeDetailSections(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .map((item) => ({
+        titre: String(item?.titre || '').trim(),
+        sous_titre: String(item?.sous_titre || '').trim(),
+        paragraphe: String(item?.paragraphe || '').trim()
+      }))
+      .filter((section) => section.titre || section.sous_titre || section.paragraphe);
+  }
+
+  function cloneDetailSections(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.map((item) => ({
+      titre: String(item?.titre || ''),
+      sous_titre: String(item?.sous_titre || ''),
+      paragraphe: String(item?.paragraphe || '')
+    }));
+  }
+
+  function makeEmptyDetailSections(count = 4) {
+    return Array.from({ length: count }, () => ({ titre: '', sous_titre: '', paragraphe: '' }));
+  }
+
+  function updateDetailSummary() {
+    if (!detailSummary) return;
+    const count = normalizeDetailSections(draftDetailSections).length;
+    if (count === 0) {
+      detailSummary.textContent = 'Aucune section, cliquer pour ajouter';
+    } else if (count === 1) {
+      detailSummary.textContent = '1 section, cliquer pour modifier';
+    } else {
+      detailSummary.textContent = `${count} sections, cliquer pour modifier`;
+    }
+  }
+
+  function closeDetailDrawer() {
+    if (detailBackdrop) detailBackdrop.hidden = true;
+    if (detailDrawer) detailDrawer.hidden = true;
+  }
+
+  function renderPanelDetailSections() {
+    if (!detailSectionsList) return;
+    detailSectionsList.replaceChildren();
+    panelDetailSections.forEach((section, index) => {
+      const num = index + 1;
+      const card = document.createElement('div');
+      card.className = 'subcompany-detail-section-card';
+
+      const head = document.createElement('div');
+      head.className = 'subcompany-detail-section-head';
+      const title = document.createElement('strong');
+      title.textContent = `Section ${num}`;
+      const removeButton = document.createElement('button');
+      removeButton.type = 'button';
+      removeButton.className = 'quiet-button';
+      removeButton.textContent = 'Supprimer';
+      removeButton.addEventListener('click', () => {
+        const hasContent = Boolean(
+          String(section.titre || '').trim()
+          || String(section.sous_titre || '').trim()
+          || String(section.paragraphe || '').trim()
+        );
+        if (hasContent && !window.confirm(`Supprimer la section ${num} et son contenu ?`)) return;
+        panelDetailSections.splice(index, 1);
+        renderPanelDetailSections();
+      });
+      head.append(title, removeButton);
+
+      const titreLabel = document.createElement('label');
+      titreLabel.textContent = `Titre ${num}`;
+      const titreInput = document.createElement('input');
+      titreInput.type = 'text';
+      titreInput.placeholder = `Titre de la section ${num}`;
+      titreInput.value = section.titre || '';
+      titreInput.addEventListener('input', () => { section.titre = titreInput.value; });
+      titreLabel.append(titreInput);
+
+      const sousTitreLabel = document.createElement('label');
+      sousTitreLabel.textContent = `Sous-titre ${num}`;
+      const sousTitreInput = document.createElement('input');
+      sousTitreInput.type = 'text';
+      sousTitreInput.placeholder = `Sous-titre de la section ${num}`;
+      sousTitreInput.value = section.sous_titre || '';
+      sousTitreInput.addEventListener('input', () => { section.sous_titre = sousTitreInput.value; });
+      sousTitreLabel.append(sousTitreInput);
+
+      const paraLabel = document.createElement('label');
+      paraLabel.textContent = `Paragraphe ${num}`;
+      const paraInput = document.createElement('textarea');
+      paraInput.rows = 3;
+      paraInput.placeholder = `Texte de la section ${num}`;
+      paraInput.value = section.paragraphe || '';
+      paraInput.addEventListener('input', () => { section.paragraphe = paraInput.value; });
+      paraLabel.append(paraInput);
+
+      card.append(head, titreLabel, sousTitreLabel, paraLabel);
+      detailSectionsList.append(card);
+    });
+  }
+
+  function openDetailDrawer() {
+    const existing = normalizeDetailSections(draftDetailSections);
+    panelDetailSections = existing.length ? cloneDetailSections(existing) : makeEmptyDetailSections(4);
+    renderPanelDetailSections();
+    if (detailBackdrop) detailBackdrop.hidden = false;
+    if (detailDrawer) detailDrawer.hidden = false;
+    const firstInput = detailSectionsList?.querySelector('input');
+    firstInput?.focus();
+  }
+
+  detailOpenButton?.addEventListener('click', openDetailDrawer);
+  detailBackdrop?.addEventListener('click', closeDetailDrawer);
+  detailCloseButton?.addEventListener('click', closeDetailDrawer);
+  detailCancelButton?.addEventListener('click', closeDetailDrawer);
+  detailValidateButton?.addEventListener('click', () => {
+    draftDetailSections = normalizeDetailSections(panelDetailSections);
+    updateDetailSummary();
+    closeDetailDrawer();
+  });
+  detailAddSectionButton?.addEventListener('click', () => {
+    panelDetailSections.push({ titre: '', sous_titre: '', paragraphe: '' });
+    renderPanelDetailSections();
+    const inputs = detailSectionsList?.querySelectorAll('.subcompany-detail-section-card input[type="text"]');
+    if (inputs?.length) inputs[inputs.length - 2]?.focus();
+  });
+  userAdminDialog?.addEventListener('cancel', (event) => {
+    if (detailDrawer && !detailDrawer.hidden) {
+      event.preventDefault();
+      closeDetailDrawer();
+    }
+  });
 
   async function compressImageToDataUrl(file, maxDimension = 720, quality = 0.78) {
     if (!file || !file.type.startsWith('image/')) throw new Error('Format d’image non pris en charge.');
@@ -6720,8 +6864,11 @@ installConfirmButton?.addEventListener('click', async () => {
           form.visible_publiquement.checked = values.visible_publiquement === true;
           draftLogo = String(values.logo || '');
           draftImages = Array.isArray(values.product_images) ? values.product_images.filter((image) => image && typeof image.src === 'string') : [];
+          draftDetailSections = normalizeDetailSections(values.detail_sections);
           renderDraftLogo();
           renderDraftImages();
+          updateDetailSummary();
+          closeDetailDrawer();
         }
         showMessage(formMessage, '');
         if (formTitle) formTitle.textContent = 'Modifier la sous-compagnie';
@@ -6944,14 +7091,20 @@ installConfirmButton?.addEventListener('click', async () => {
     if (form) form.reset();
     draftLogo = '';
     draftImages = [];
+    draftDetailSections = [];
     renderDraftLogo();
     renderDraftImages();
+    updateDetailSummary();
+    closeDetailDrawer();
     showMessage(formMessage, '');
     if (motherSelect) motherSelect.value = currentMother || 'BS GROUP';
     if (formTitle) formTitle.textContent = 'Ajouter une entreprise';
     if (formView) formView.hidden = false;
   });
-  cancelBtn?.addEventListener('click', () => { if (formView) formView.hidden = true; });
+  cancelBtn?.addEventListener('click', () => {
+    closeDetailDrawer();
+    if (formView) formView.hidden = true;
+  });
 
   logoInput?.addEventListener('change', async () => {
     const file = logoInput.files?.[0];
@@ -7013,7 +7166,8 @@ installConfirmButton?.addEventListener('click', async () => {
       compagnie_mere: motherSelect ? motherSelect.value : currentMother,
       visible_publiquement: Boolean(fd.get('visible_publiquement')),
       logo: draftLogo || null,
-      product_images: draftImages
+      product_images: draftImages,
+      detail_sections: normalizeDetailSections(draftDetailSections)
     };
     let error = null;
     let newSousCompagnieId = null;
@@ -7043,6 +7197,7 @@ installConfirmButton?.addEventListener('click', async () => {
       }
     }
     if (!error) await loadCompanyDirectory(true);
+    closeDetailDrawer();
     if (formView) formView.hidden = true;
     if (!error && subcompanySearchInput) subcompanySearchInput.value = '';
     showMessage(subcompanyMessage, error

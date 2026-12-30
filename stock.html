@@ -27,9 +27,9 @@
       } catch (error) {}
     })();
   </script>
-  <link rel="stylesheet" href="stock.css?v=messaging-2">
+  <link rel="stylesheet" href="stock.css?v=messaging-3">
   <link rel="stylesheet" href="loading.css?v=loading-4">
-  <script type="module" src="stock.js?v=messaging-2"></script>
+  <script type="module" src="stock.js?v=messaging-3"></script>
   <script defer src="auth-wave.js?v=5"></script>
   <script src="./email.min.js"></script>
   <script>
@@ -460,7 +460,14 @@
           <h3 id="subcompany-form-title">Ajouter une entreprise</h3>
           <form id="subcompany-form" class="subcompany-form">
             <label>Nom<input name="nom" required></label>
-            <label>Détail de l’entreprise<input name="invoice_description" placeholder="Phrase qui détaille l’entreprise"></label>
+            <label>Description<input name="invoice_description" placeholder="Description courte de l’entreprise"></label>
+            <div class="subcompany-detail-trigger-field">
+              <span class="subcompany-field-label">Détail de l’entreprise</span>
+              <button class="subcompany-detail-trigger" id="subcompany-detail-open-button" type="button" aria-haspopup="dialog" aria-controls="subcompany-detail-drawer">
+                <span id="subcompany-detail-summary">Aucune section, cliquer pour modifier</span>
+                <span class="subcompany-detail-trigger-arrow" aria-hidden="true">→</span>
+              </button>
+            </div>
             <label>Compagnie mère
               <select name="compagnie_mere">
                 <option>BS GROUP</option><option>BS TEAM</option>
@@ -498,6 +505,25 @@
             </div>
           </form>
         </section>
+        <div class="subcompany-detail-drawer-backdrop" id="subcompany-detail-backdrop" hidden></div>
+        <aside class="subcompany-detail-drawer" id="subcompany-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="subcompany-detail-drawer-title" hidden>
+          <div class="subcompany-detail-drawer-header">
+            <div>
+              <p class="eyebrow">Présentation détaillée</p>
+              <h3 id="subcompany-detail-drawer-title">Détail de l’entreprise</h3>
+            </div>
+            <button class="quiet-button dialog-close-button" id="subcompany-detail-close" type="button" aria-label="Fermer sans enregistrer">Fermer <span aria-hidden="true">×</span></button>
+          </div>
+          <div class="subcompany-detail-drawer-body">
+            <p class="subcompany-detail-hint">Chaque section est facultative. Les sections entièrement vides ne seront pas enregistrées.</p>
+            <div class="subcompany-detail-sections-list" id="subcompany-detail-sections-list"></div>
+            <button class="quiet-button subcompany-detail-add-button" id="subcompany-detail-add-section" type="button">+ Ajouter une section</button>
+          </div>
+          <div class="subcompany-detail-drawer-footer">
+            <button class="quiet-button" id="subcompany-detail-cancel" type="button">Annuler</button>
+            <button class="primary-button" id="subcompany-detail-validate" type="button">Valider</button>
+          </div>
+        </aside>
       </section>
       </dialog>
 

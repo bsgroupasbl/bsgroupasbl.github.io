@@ -1,10 +1,10 @@
--- Presentation publique des entreprises (visibilite, logo, photos produits)
+-- Presentation publique des entreprises (visibilite, logo, photos produits, detail en sections)
 do $$
 begin
   if not exists (
     select 1
     from information_schema.columns
-    where schemaname = 'public'
+    where table_schema = 'public'
       and table_name = 'sous_compagnies'
       and column_name = 'visible_publiquement'
   ) then
@@ -15,7 +15,8 @@ begin
 
   alter table public.sous_compagnies
     add column if not exists public_phone text,
-    add column if not exists product_images jsonb not null default '[]'::jsonb;
+    add column if not exists product_images jsonb not null default '[]'::jsonb,
+    add column if not exists detail_sections jsonb not null default '[]'::jsonb;
 end $$;
 
 create index if not exists sous_compagnies_visible_publiquement_idx
