@@ -87,3 +87,15 @@ Ajouter un article avec son prix de vente en CDF. Les ventes sont enregistrees p
 Executer `public-companies.sql` dans le SQL Editor Supabase. Cette migration ajoute `visible_publiquement` (active par defaut pour les nouvelles entreprises, desactivee pour les existantes), `public_phone` et `product_images` sur `sous_compagnies`, et autorise la lecture `anon` uniquement des lignes `visible_publiquement = true`. Le detail public provient de `companies.invoice_description`; le logo et les photos produits sont compresses cote navigateur en data URLs base64 dans `sous_compagnies` (max 220 000 caracteres par image, 8 photos maximum).
 
 Le workflow `.github/workflows/generate-public-companies.yml` regenere automatiquement les pages `entreprise/<slug>/index.html` et `sitemap.xml` toutes les 15 minutes et sur declenchement manuel (`workflow_dispatch`). Il utilise `scripts/generate-company-pages.mjs` avec la cle publique `SUPABASE_ANON_KEY`; aucune cle privee n'est necessaire.
+
+## Messagerie interne
+
+Executer `messaging.sql` dans le SQL Editor Supabase avant d'utiliser le menu « Messagerie ». Cette migration cree `messaging_conversations`, `messaging_participants`, `messaging_messages`, `messaging_typing` et `messaging_push_subscriptions`, avec RLS par entreprise active et par participant, les fonctions `messaging_join_group`, `messaging_start_private`, `messaging_mark_read`, `messaging_set_typing` et `messaging_company_users`, le trigger d'adhesion automatique au groupe general (plus le rattrapage initial des utilisateurs existants), et l'ajout des tables a la publication Realtime `supabase_realtime`.
+
+Elle cree aussi le bucket Storage prive `messaging-private` (limite 5 Mo par fichier, images, documents et audio autorises uniquement) avec des policies limitees aux participants de la conversation. Les conversations privees restent strictement accessibles a leurs deux participants, y compris pour un administrateur qui n'y participe pas. Un compte desactive ou retire de l'entreprise perd immediatement l'acces aux messages et au groupe via RLS.
+
+Pour activer les notifications push (meme application fermee) :
+1. Generer une paire de cles VAPID (`npx web-push generate-vapid-keys`).
+2. Renseigner `VAPID_PUBLIC_KEY` dans `supabase-config.js`.
+3. Ajouter les secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` et `VAPID_SUBJECT` (ex. `mailto:contact@domaine.com`) dans Supabase Edge Functions.
+4. Deployer la fonction `send-messaging-push` (`supabase functions deploy send-messaging-push`).

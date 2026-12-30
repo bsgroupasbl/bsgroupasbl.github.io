@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bs-pwa-v30';
+const CACHE_NAME = 'bs-pwa-v32';
 const STATIC_ASSETS = [
   './',
   './stock.html',
@@ -9,6 +9,7 @@ const STATIC_ASSETS = [
   './stylle.css',
   './loading.css',
   './stock.js',
+  './messaging.js',
   './public-companies.js',
   './public-companies-data.js',
   './public-companies.css',
@@ -47,10 +48,81 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
+let activeMessagingState = { open: false, conversationId: null, companyKey: null, visible: false, updatedAt: 0 };
+
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
+  if (event.data && event.data.type === 'MESSAGING_ACTIVE_STATE') {
+    activeMessagingState = {
+      open: Boolean(event.data.open),
+      conversationId: event.data.conversationId || null,
+      companyKey: event.data.companyKey || null,
+      visible: Boolean(event.data.visible),
+      updatedAt: Date.now()
+    };
+  }
+});
+
+self.addEventListener('push', (event) => {
+  event.waitUntil((async () => {
+    let payload = {};
+    try {
+      payload = event.data ? event.data.json() : {};
+    } catch {
+      payload = { title: 'BS TEAM', body: event.data ? event.data.text() : 'Nouveau message' };
+    }
+    const conversationId = payload.conversation_id || null;
+    const companyKey = payload.company_key || null;
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const hasFocusedConversation = clients.some((client) => client.visibilityState === 'visible')
+      && activeMessagingState.open
+      && activeMessagingState.visible
+      && conversationId
+      && activeMessagingState.conversationId === conversationId
+      && (Date.now() - activeMessagingState.updatedAt < 60000);
+    if (hasFocusedConversation) return;
+
+    const targetUrl = payload.url
+      || `./stock.html?org=bs-team${companyKey ? `&company=${encodeURIComponent(companyKey)}` : ''}${conversationId ? `&conversation=${encodeURIComponent(conversationId)}` : ''}`;
+
+    await self.registration.showNotification(payload.title || 'Nouveau message', {
+      body: payload.body || 'Vous avez reçu un nouveau message.',
+      icon: './icon-bs-team-192.png',
+      badge: './icon-bs-team-192.png',
+      tag: conversationId ? `bs-msg-${conversationId}` : 'bs-msg-general',
+      renotify: true,
+      data: {
+        url: targetUrl,
+        company_key: companyKey,
+        conversation_id: conversationId
+      }
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  const targetUrl = new URL(data.url || './stock.html?org=bs-team', self.registration.scope).href;
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clients) {
+      if (client.url.startsWith(self.registration.scope) && client.url.includes('stock.html')) {
+        if ('focus' in client) await client.focus();
+        client.postMessage({
+          type: 'MESSAGING_OPEN_CONVERSATION',
+          companyKey: data.company_key || null,
+          conversationId: data.conversation_id || null
+        });
+        return;
+      }
+    }
+    if (self.clients.openWindow) {
+      await self.clients.openWindow(targetUrl);
+    }
+  })());
 });
 
 function isVersionedAsset(request, url) {

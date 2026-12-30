@@ -1,6 +1,7 @@
 import { createClient } from './supabase-js.bundle.mjs';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
 import { loadingFetch, withLoading } from './loading.js?v=loading-3';
+import { initMessaging } from './messaging.js?v=messaging-2';
 
 const companies = {
   print: {
@@ -37,6 +38,8 @@ const hashParams = new URLSearchParams(window.location.hash.slice(1));
 const requestedCompany = searchParams.get('company');
 const organisationKey = searchParams.get('org') || localStorage.getItem('bs_organisation') || 'bs-group';
 const organisationName = organisationKey === 'bs-team' ? 'BS TEAM' : organisationKey === 'all' ? 'ALL' : 'BS GROUP';
+const sidebarLogo = document.querySelector('.workspace-sidebar-logo');
+const headerLogo = document.querySelector('#app-header-logo');
 localStorage.setItem('bs_organisation', organisationKey);
 if (organisationKey === 'bs-team') {
   const wordmark = document.querySelector('.app-header .wordmark');
@@ -44,8 +47,6 @@ if (organisationKey === 'bs-team') {
   for (const brandEyebrow of document.querySelectorAll('.auth-brand-eyebrow')) {
     brandEyebrow.textContent = 'BS TEAM · Espace entreprise';
   }
-  const sidebarLogo = document.querySelector('.workspace-sidebar-logo');
-  const headerLogo = document.querySelector('#app-header-logo');
   applyCompanyLogo(null);
   document.title = 'Gestion de stock | BS TEAM';
 }
@@ -419,11 +420,13 @@ const openInventoryButton = document.querySelector('#open-inventory-button');
 const openRestockButton = document.querySelector('#open-restock-button');
 const openInvoiceManagementButton = document.querySelector('#open-invoice-management-button');
 const openUserAdminButton = document.querySelector('#open-user-admin-button');
+const openMessagingButton = document.querySelector('#open-messaging-button');
 const openFinanceButton = document.querySelector('#open-finance-button');
 const workspaceMenuToggle = document.querySelector('#workspace-menu-toggle');
 const workspaceMenuSlot = document.querySelector('.workspace-menu');
 const sidebarToggleSlot = document.querySelector('#workspace-sidebar-toggle-slot');
 const workspaceActions = document.querySelector('#workspace-actions');
+const messagingDialog = document.querySelector('#messaging-dialog');
 const financeDialog = document.querySelector('#finance-dialog');
 const financePanel = document.querySelector('#finance-panel');
 const financeMessage = document.querySelector('#finance-message');
@@ -534,7 +537,33 @@ const creditClientPhoneInput = document.querySelector('#credit-client-phone');
 const creditZonePrintDialog = document.querySelector('#credit-zone-print-dialog');
 const creditZonePrintContent = document.querySelector('#credit-zone-print-content');
 const creditZonePrintConfirmButton = document.querySelector('#credit-zone-print-confirm-button');
-const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, financeDialog, stockEstimateDialog, creditSalesDialog, expensesDialog, financeExpensesDetailDialog, creditPaymentDialog, creditZonePrintDialog];
+const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, messagingDialog, financeDialog, stockEstimateDialog, creditSalesDialog, expensesDialog, financeExpensesDetailDialog, creditPaymentDialog, creditZonePrintDialog];
+const messaging = initMessaging(() => supabase, {
+  onOpenCompanyConversation: async (targetCompanyKey, conversationId) => {
+    if (!targetCompanyKey || !companies[targetCompanyKey]) return false;
+    if (profile && !isAdminRole(profile.role) && targetCompanyKey !== profile.company) return false;
+    if (targetCompanyKey !== companyKey) {
+      companyKey = targetCompanyKey;
+      companySelect.value = companyKey;
+      if (organisationKey === 'bs-team') {
+        const companyName = companies[companyKey]?.name;
+        if (companyName) localStorage.setItem('bs_sous_compagnie', companyName);
+      }
+      syncCompanyDisplay();
+      cancelEdit();
+      clearSaleCart();
+      resetSaleForm();
+      clearPendingSaleStockIntake();
+      await Promise.all([loadProducts(), loadSales()]);
+    }
+    if (openMessagingButton && !openMessagingButton.hidden && messagingDialog && !messagingDialog.open) {
+      messagingDialog.showModal();
+    }
+    const displayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim();
+    messaging?.start(companyKey, company?.name, activeUserId, displayName, { initialConversationId: conversationId });
+    return true;
+  }
+});
 const deleteReasonForm = document.querySelector('#delete-reason-form');
 const deleteReasonTitle = document.querySelector('#delete-reason-title');
 const deleteReasonItemName = document.querySelector('#delete-reason-item-name');
@@ -1093,10 +1122,12 @@ for (const [button, dialog] of [
   [openTrashButton, inventoryDialog],
   [openRestockButton, restockDialog],
   [openInvoiceManagementButton, invoiceManagementDialog],
-  [openUserAdminButton, userAdminDialog]
+  [openUserAdminButton, userAdminDialog],
+  [openMessagingButton, messagingDialog]
 ]) {
   button.addEventListener('click', () => {
     if (!button.hidden && !dialog.open) dialog.showModal();
+    if (dialog === messagingDialog) messaging?.refresh();
     if (button === openInvoiceManagementButton) void loadInvoiceManagement();
     if (button === openInventoryButton) {
       inventoryList.hidden = false;
@@ -1632,6 +1663,8 @@ companySelect.addEventListener('change', async () => {
     if (companyName) localStorage.setItem('bs_sous_compagnie', companyName);
   }
   syncCompanyDisplay();
+  const displayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim();
+  messaging?.start(companyKey, company?.name, activeUserId, displayName);
   cancelEdit();
   clearSaleCart();
   resetSaleForm();
@@ -2840,6 +2873,14 @@ async function enterWorkspace(data, userId) {
   companySelect.value = companyKey;
   if (!companySelect.value && companySelect.options.length) companyKey = companySelect.value;
   syncCompanyDisplay();
+  if (openMessagingButton) openMessagingButton.hidden = false;
+  const requestedConversation = searchParams.get('conversation') || sessionStorage.getItem('bs_pending_conversation') || '';
+  if (requestedConversation) sessionStorage.removeItem('bs_pending_conversation');
+  const messagingDisplayName = [data?.first_name, data?.last_name].filter(Boolean).join(' ').trim();
+  messaging?.start(companyKey, company?.name, userId, messagingDisplayName, {
+    initialConversationId: requestedConversation || null,
+    autoOpen: Boolean(requestedConversation)
+  });
   loginPanel.hidden = true;
   passwordResetPanel.hidden = true;
   passwordSetupPanel.hidden = true;
@@ -2911,6 +2952,8 @@ function showLogin() {
   if (redirectingAfterLogout) return;
   lockInstall();
   if (organisationKey === 'bs-team') {
+    const pendingConversation = searchParams.get('conversation');
+    if (pendingConversation) sessionStorage.setItem('bs_pending_conversation', pendingConversation);
     window.location.replace('bs-team-login.html?org=bs-team');
     return;
   }
@@ -2931,6 +2974,8 @@ function showLogin() {
   profile = undefined;
   userPermissions = new Map();
   companySwitcher.hidden = true;
+  if (openMessagingButton) openMessagingButton.hidden = true;
+  messaging?.destroy();
   openTrashButton.hidden = true;
   openFinanceButton.hidden = true;
   openInvoiceManagementButton.hidden = true;
@@ -3205,13 +3250,15 @@ function companyLogoFor(record) {
 function applyCompanyLogo(record) {
   const logoUrl = companyLogoFor(record);
   const alt = record?.name || (organisationKey === 'bs-team' ? 'BS TEAM' : 'BS GROUP');
-  if (headerLogo) {
-    headerLogo.src = logoUrl;
-    headerLogo.alt = alt;
+  const targetHeaderLogo = headerLogo || document.querySelector('#app-header-logo');
+  const targetSidebarLogo = sidebarLogo || document.querySelector('.workspace-sidebar-logo');
+  if (targetHeaderLogo) {
+    targetHeaderLogo.src = logoUrl;
+    targetHeaderLogo.alt = alt;
   }
-  if (sidebarLogo) {
-    sidebarLogo.src = logoUrl;
-    sidebarLogo.alt = alt;
+  if (targetSidebarLogo) {
+    targetSidebarLogo.src = logoUrl;
+    targetSidebarLogo.alt = alt;
   }
 }
 

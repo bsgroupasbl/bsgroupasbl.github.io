@@ -27,9 +27,9 @@
       } catch (error) {}
     })();
   </script>
-  <link rel="stylesheet" href="stock.css?v=public-companies-24">
+  <link rel="stylesheet" href="stock.css?v=messaging-2">
   <link rel="stylesheet" href="loading.css?v=loading-4">
-  <script type="module" src="stock.js?v=public-companies-32"></script>
+  <script type="module" src="stock.js?v=messaging-2"></script>
   <script defer src="auth-wave.js?v=5"></script>
   <script src="./email.min.js"></script>
   <script>
@@ -184,6 +184,7 @@
             <button class="quiet-button" id="open-inventory-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog">Articles en stock</button>
             <button class="quiet-button" id="open-trash-button" type="button" aria-haspopup="dialog" aria-controls="inventory-dialog" hidden>Corbeille</button>
             <button class="quiet-button" id="open-restock-button" type="button" aria-haspopup="dialog" aria-controls="restock-dialog">Ravitaillement stock</button>
+            <button class="quiet-button" id="open-messaging-button" type="button" aria-haspopup="dialog" aria-controls="messaging-dialog">Messagerie <span class="unread-badge" id="messaging-unread-badge" hidden>0</span></button>
             <button class="quiet-button" id="open-finance-button" type="button" aria-haspopup="dialog" aria-controls="finance-dialog">Finance</button>
             <button class="quiet-button" id="open-credit-sales-button" type="button" aria-haspopup="dialog" aria-controls="credit-sales-dialog">Vente à crédit</button>
             <button class="quiet-button" id="open-expenses-button" type="button" aria-haspopup="dialog" aria-controls="expenses-dialog" hidden>Dépenses</button>
@@ -1015,6 +1016,76 @@
       </div>
     </section>
     <footer class="app-footer">BS GROUP a.s.b.l. · Goma, Nord-Kivu</footer>
+
+    <dialog class="workspace-dialog messaging-dialog" id="messaging-dialog" aria-labelledby="messaging-title">
+      <div class="messaging-topbar">
+        <div>
+          <p class="eyebrow" id="messaging-company-label">Messagerie interne</p>
+          <h3 id="messaging-title">Messagerie</h3>
+        </div>
+        <div class="messaging-topbar-actions">
+          <button class="quiet-button" id="messaging-push-button" type="button" hidden>Activer les notifications</button>
+          <button class="quiet-button" id="messaging-sound-toggle" type="button" aria-pressed="true" title="Couper ou activer le son des notifications">Son : activé</button>
+          <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer cette fenêtre">Fermer <span aria-hidden="true">×</span></button>
+        </div>
+      </div>
+      <div class="messaging-info-banner" id="messaging-ios-help" hidden>
+        <span>Sur iPhone, pour recevoir les notifications : touchez <strong>Partager</strong> puis <strong>Sur l’écran d’accueil</strong>.</span>
+        <button class="quiet-button" id="messaging-ios-help-close" type="button" aria-label="Fermer l’aide iPhone">OK</button>
+      </div>
+      <div class="messaging-info-banner" id="messaging-push-banner" hidden>
+        <span>Activez les notifications pour être averti des nouveaux messages même lorsque l’application est fermée.</span>
+        <div class="messaging-info-banner-actions">
+          <button class="primary-button" id="messaging-push-banner-enable" type="button">Activer</button>
+          <button class="quiet-button" id="messaging-push-banner-dismiss" type="button">Plus tard</button>
+        </div>
+      </div>
+      <div class="messaging-layout" id="messaging-layout">
+        <aside class="messaging-sidebar" id="messaging-sidebar">
+          <input type="search" id="messaging-colleague-search" class="messaging-search" placeholder="Rechercher un collègue" aria-label="Rechercher un collègue">
+          <div class="messaging-colleague-results" id="messaging-colleague-results" hidden></div>
+          <input type="search" id="messaging-conversation-search" class="messaging-search" placeholder="Rechercher une conversation" aria-label="Rechercher une conversation">
+          <div class="messaging-conversations" id="messaging-conversations-list"></div>
+          <p class="empty-state" id="messaging-conversations-empty" hidden>Aucune conversation pour le moment.</p>
+        </aside>
+        <section class="messaging-chat" id="messaging-chat">
+          <div class="messaging-chat-header">
+            <button class="quiet-button" id="messaging-back-button" type="button" aria-label="Retour aux conversations">← Retour</button>
+            <div class="messaging-chat-heading">
+              <strong id="messaging-chat-title">Sélectionnez une conversation</strong>
+              <span class="messaging-typing" id="messaging-typing-indicator" hidden>en train d’écrire…</span>
+            </div>
+          </div>
+          <div class="messaging-messages" id="messaging-messages">
+            <button class="quiet-button" id="messaging-load-more" type="button" hidden>Charger les messages précédents</button>
+            <div class="messaging-message-list" id="messaging-message-list"></div>
+          </div>
+          <div class="messaging-composer" id="messaging-composer" hidden>
+            <div class="messaging-attachment-preview" id="messaging-attachment-preview" hidden></div>
+            <div class="messaging-recording-panel" id="messaging-recording-panel" hidden>
+              <span class="messaging-recording-dot" aria-hidden="true"></span>
+              <span id="messaging-recording-time">0:00</span>
+              <button class="quiet-button" id="messaging-voice-play-button" type="button">Écouter</button>
+              <button class="quiet-button" id="messaging-voice-cancel-button" type="button">Annuler</button>
+              <button class="primary-button" id="messaging-voice-send-button" type="button">Envoyer</button>
+            </div>
+            <div class="messaging-composer-row">
+              <button class="quiet-button messaging-icon-button" id="messaging-attach-button" type="button" aria-label="Joindre une image ou un document">Fichier</button>
+              <input type="file" id="messaging-file-input" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip" hidden>
+              <textarea id="messaging-input" rows="1" maxlength="4000" placeholder="Écrivez un message…" aria-label="Votre message"></textarea>
+              <button class="quiet-button messaging-icon-button" id="messaging-voice-button" type="button" aria-label="Enregistrer un message vocal">Micro</button>
+              <button class="primary-button" id="messaging-send-button" type="button">Envoyer</button>
+            </div>
+            <p class="app-message" id="messaging-message" role="status" aria-live="polite"></p>
+          </div>
+        </section>
+      </div>
+    </dialog>
+
+    <dialog class="workspace-dialog messaging-image-dialog" id="messaging-image-dialog" aria-label="Image en grand">
+      <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer l’image">Fermer <span aria-hidden="true">×</span></button>
+      <img id="messaging-image-preview" alt="Image du message">
+    </dialog>
   </main>
   <script>
 function afficherSection(nom) {
