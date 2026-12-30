@@ -88,10 +88,10 @@ body:has(dialog[open]) { overflow: hidden; overscroll-behavior: none; }
   .session-lock-actions .primary-button,
   .session-lock-actions .quiet-button { font-size: 0.76rem; min-height: 40px; padding: 8px 8px; }
 }
-#session-lock-dialog { align-items: flex-start; background: #ffffff; border: 0; border-radius: 0; box-shadow: none; color: #24618a; display: flex; height: 100dvh; inset: 0; justify-content: center; margin: 0; max-height: none; max-width: none; overflow-y: auto; overscroll-behavior: contain; padding: 64px 24px 40px; width: 100vw; }
+#session-lock-dialog { background: #ffffff; border: 0; border-radius: 20px; box-shadow: 0 24px 70px rgba(15, 30, 34, 0.28); color: #24618a; inset: 0; margin: auto; max-height: calc(100dvh - 32px); max-width: 420px; overflow-y: auto; overscroll-behavior: contain; padding: 28px 28px 30px; position: fixed; width: calc(100% - 32px); }
 #session-lock-dialog:not([open]) { display: none; }
-#session-lock-dialog::backdrop { backdrop-filter: none; background: #ffffff; }
-#session-lock-dialog .auth-lock-panel { margin: auto; max-width: 360px; width: 100%; }
+#session-lock-dialog::backdrop { backdrop-filter: blur(2px); background: rgba(15, 30, 34, 0.26); }
+#session-lock-dialog .auth-lock-panel { margin: 0; width: 100%; }
 #session-lock-dialog .auth-logo-bar { margin-bottom: 14px; }
 #session-lock-dialog .auth-brand-eyebrow { margin-bottom: 8px; }
 #session-lock-dialog h1 { color: #24618a; font-family: var(--sans); font-size: 1.4rem; font-weight: 700; letter-spacing: 0.1em; line-height: 1.3; margin: 0 0 14px; text-align: center; text-transform: uppercase; }
@@ -112,7 +112,7 @@ body:has(dialog[open]) { overflow: hidden; overscroll-behavior: none; }
 #session-lock-dialog .app-message { color: #3681b5; margin: 12px 0 0; text-align: center; }
 #session-lock-dialog .app-message.is-error { color: #a63e2a; }
 @media (max-width: 520px) {
-  #session-lock-dialog { padding: 48px 20px 32px; }
+  #session-lock-dialog { border-radius: 18px; max-height: calc(100dvh - 24px); padding: 24px 20px 26px; width: calc(100% - 24px); }
 }
 .eyebrow { color: var(--coral); font-size: 0.7rem; font-weight: bold; letter-spacing: 1.5px; margin: 0 0 12px; text-transform: uppercase; }
 h1, h2 { font-family: var(--serif); font-weight: normal; }
