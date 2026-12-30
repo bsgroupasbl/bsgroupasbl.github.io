@@ -511,12 +511,19 @@ td:first-child { font-weight: bold; }
 .finance-totals { display: flex; gap: 24px; margin-bottom: 18px; flex-wrap: wrap; font-size: 0.85rem; }
 .finance-totals p { margin: 0; color: var(--muted); }
 .finance-totals p strong { color: var(--ink); }
-.finance-options { margin: 18px 0; }
+.finance-options { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
 .finance-filter-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
 .finance-filter-grid label { color: var(--muted); display: grid; font-size: 0.78rem; gap: 6px; }
 .finance-filter-grid input { background: var(--white); border: 1px solid var(--line); border-radius: 0; color: var(--ink); min-height: 42px; padding: 9px 11px; width: 100%; }
 .finance-filter-result { font-weight: bold; margin: 10px 0 6px; color: var(--ink); }
 #finance-filter-total { font-size: 0.85rem; color: var(--muted); margin: 6px 0 0; }
+.stock-estimate-total { align-items: baseline; background: #fbf8f2; border: 1px solid var(--line); border-radius: 6px; display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; margin-bottom: 14px; padding: 12px 14px; }
+.stock-estimate-total span { color: var(--muted); font-size: 0.82rem; }
+.stock-estimate-total strong { color: var(--ink); font-size: 1.25rem; }
+.stock-estimate-search { color: var(--muted); display: grid; font-size: 0.78rem; gap: 6px; margin-bottom: 14px; }
+.stock-estimate-search input { background: var(--white); border: 1px solid var(--line); color: var(--ink); min-height: 42px; padding: 9px 11px; }
+#stock-estimate-dialog table { min-width: 560px; }
+.stock-estimate-missing { color: #a63e2a; font-size: 0.8rem; font-style: italic; }
 .restock-panel .stock-list-actions { flex-wrap: wrap; gap: 10px; align-items: flex-start; }
 .restock-panel .stock-list-actions .quiet-button { white-space: normal; min-width: auto; }
 .restock-panel .stock-list-actions button { min-width: 130px; }

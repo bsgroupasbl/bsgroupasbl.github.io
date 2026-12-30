@@ -27,9 +27,9 @@
       } catch (error) {}
     })();
   </script>
-  <link rel="stylesheet" href="stock.css?v=company-search-22">
+  <link rel="stylesheet" href="stock.css?v=company-search-23">
   <link rel="stylesheet" href="loading.css?v=loading-4">
-  <script type="module" src="stock.js?v=company-scope-30"></script>
+  <script type="module" src="stock.js?v=company-scope-31"></script>
   <script defer src="auth-wave.js?v=5"></script>
   <script src="./email.min.js"></script>
   <script>
@@ -699,6 +699,7 @@
         </div>
         <div class="finance-options">
           <button class="primary-button" id="finance-options-button" type="button">Autres options</button>
+          <button class="primary-button" id="finance-stock-estimate-button" type="button">Estimation du stock</button>
         </div>
         <div class="table-scroll">
           <table>
@@ -736,6 +737,29 @@
             </table>
           </div>
           <p id="finance-filter-total"></p>
+      </section>
+      </dialog>
+
+      <dialog class="workspace-dialog" id="stock-estimate-dialog" aria-labelledby="stock-estimate-title">
+      <button class="quiet-button dialog-close-button" type="button" data-dialog-close aria-label="Fermer cette fenêtre">Fermer <span aria-hidden="true">×</span></button>
+      <section class="stock-estimate-panel" aria-labelledby="stock-estimate-title">
+        <div class="stock-list-heading">
+          <div><p class="eyebrow">Finance</p><h2 id="stock-estimate-title">Estimation du stock</h2></div>
+        </div>
+        <div class="stock-estimate-total">
+          <span id="stock-estimate-total-label">Total estimé du stock</span>
+          <strong id="stock-estimate-total">0 CDF</strong>
+        </div>
+        <label class="stock-estimate-search" for="stock-estimate-search">Rechercher un produit
+          <input id="stock-estimate-search" type="search" autocomplete="off" placeholder="Nom du produit…">
+        </label>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Produit</th><th>Quantité en stock</th><th>Prix de référence</th><th>Valeur estimée</th></tr></thead>
+            <tbody id="stock-estimate-rows"></tbody>
+          </table>
+        </div>
+        <p class="empty-state" id="stock-estimate-empty" hidden>Aucun produit en stock.</p>
       </section>
       </dialog>
 
