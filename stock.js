@@ -2722,8 +2722,7 @@ async function authenticate(form, button, message, pendingMessage) {
       }
     : { full_name: String(formData.get('full_name')).trim(), company: selectedCompany, password };
   const { data, error } = await supabase.functions.invoke('login-by-name', {
-    body: payload,
-    headers: { Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
+    body: payload
   });
   button.disabled = false;
   if (error || !data?.session) {
