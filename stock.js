@@ -1523,12 +1523,74 @@ function bindHoldPasswordReveal(button, input) {
   });
 }
 bindHoldPasswordReveal(togglePasswordVisibilityButton, passwordInput);
-toggleRenewalPasswordVisibilityButton.addEventListener('click', () => {
-  const showPassword = renewalPasswordInput.type === 'password';
-  renewalPasswordInput.type = showPassword ? 'text' : 'password';
-  toggleRenewalPasswordVisibilityButton.setAttribute('aria-label', showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
-  toggleRenewalPasswordVisibilityButton.setAttribute('aria-pressed', String(showPassword));
-});
+(function bindSessionLockHoldPasswordReveal(button, input, form, dialog) {
+  if (!button || !input) return;
+  let activePointerId = null;
+  const show = () => {
+    if (input.type === 'text') return;
+    input.type = 'text';
+    button.setAttribute('aria-label', 'Masquer le mot de passe');
+    button.setAttribute('aria-pressed', 'true');
+  };
+  const hide = () => {
+    activePointerId = null;
+    if (input.type === 'password') return;
+    input.type = 'password';
+    button.setAttribute('aria-label', 'Afficher le mot de passe');
+    button.setAttribute('aria-pressed', 'false');
+  };
+  const isInsideButton = (clientX, clientY) => {
+    const rect = button.getBoundingClientRect();
+    return clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
+  };
+  button.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    activePointerId = event.pointerId;
+    show();
+  });
+  button.addEventListener('mousedown', (event) => {
+    event.preventDefault();
+  });
+  button.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  button.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+  });
+  button.addEventListener('pointerleave', hide);
+  button.addEventListener('pointerup', hide);
+  button.addEventListener('pointercancel', hide);
+  button.addEventListener('blur', hide);
+  window.addEventListener('pointermove', (event) => {
+    if (activePointerId !== null && event.pointerId === activePointerId && !isInsideButton(event.clientX, event.clientY)) {
+      hide();
+    }
+  });
+  window.addEventListener('pointerup', (event) => {
+    if (activePointerId === null || event.pointerId === activePointerId) hide();
+  });
+  window.addEventListener('pointercancel', (event) => {
+    if (activePointerId === null || event.pointerId === activePointerId) hide();
+  });
+  window.addEventListener('blur', hide);
+  button.addEventListener('keydown', (event) => {
+    if (event.key === ' ' || event.key === 'Enter') {
+      event.preventDefault();
+      event.stopPropagation();
+      show();
+    }
+  });
+  button.addEventListener('keyup', (event) => {
+    if (event.key === ' ' || event.key === 'Enter') {
+      event.preventDefault();
+      hide();
+    }
+  });
+  form?.addEventListener('submit', hide);
+  dialog?.addEventListener('close', hide);
+})(toggleRenewalPasswordVisibilityButton, renewalPasswordInput, sessionRenewalForm, sessionLockDialog);
 sessionRenewalForm.addEventListener('reset', () => {
   renewalPasswordInput.type = 'password';
   toggleRenewalPasswordVisibilityButton.setAttribute('aria-label', 'Afficher le mot de passe');
