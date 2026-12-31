@@ -147,11 +147,10 @@ Deno.serve(async (request: Request) => {
 
   const matchingProfiles = new Map<string, { user_id: string; company: string | null; role: string; sous_compagnie_id: string | null }>();
   for (const profile of profiles || []) {
-    if (sousCompagnieId) {
-      if (profile.sous_compagnie_id === sousCompagnieId || isAdminRole(profile.role)) matchingProfiles.set(profile.user_id, profile);
-    } else if (company) {
-      if (isAdminRole(profile.role) || profile.company === company.company_key) matchingProfiles.set(profile.user_id, profile);
-    } else if (isLegacyPayload) {
+    if (isAdminRole(profile.role)
+      || (sousCompagnieId && profile.sous_compagnie_id === sousCompagnieId)
+      || (company && profile.company === company.company_key)
+      || (isLegacyPayload && !sousCompagnieId && !company)) {
       matchingProfiles.set(profile.user_id, profile);
     }
   }

@@ -5973,14 +5973,12 @@ function tensInFrench(value) {
 async function loginFunctionErrorMessage(error) {
   const response = error?.context;
   if (response instanceof Response) {
-    if (response.status === 404) return 'La fonction login-by-name est introuvable. Vérifiez son nom et son déploiement.';
-    if (response.status === 401) return 'Prénom, nom, entreprise ou mot de passe incorrect, ou compte non confirmé dans Supabase Auth.';
     try {
       const body = await response.clone().json();
       if (body?.error) return body.error;
-    } catch {
-      return `Erreur de connexion Supabase (${response.status}). Consultez les logs de login-by-name.`;
-    }
+    } catch {}
+    if (response.status === 404) return 'La fonction login-by-name est introuvable. Vérifiez son nom et son déploiement.';
+    if (response.status === 401) return 'Prénom, nom, entreprise ou mot de passe incorrect, ou compte non confirmé dans Supabase Auth.';
     return `Erreur de connexion Supabase (${response.status}). Consultez les logs de login-by-name.`;
   }
   return error?.message || 'Impossible de joindre login-by-name. Vérifiez le réseau, le CORS et le port local.';
