@@ -16,26 +16,38 @@ async function fetchPublicCompanies() {
 }
 
 function makeLogoBox(record, extraClass = '') {
+  if (!record.logo) return null;
   const box = document.createElement('div');
   box.className = `public-company-logo-box${extraClass ? ` ${extraClass}` : ''}`;
-  if (record.logo) {
-    const img = document.createElement('img');
-    img.src = record.logo;
-    img.alt = `Logo ${record.nom}`;
-    box.append(img);
-  } else {
-    const fallback = document.createElement('span');
-    fallback.className = 'public-company-name-fallback';
-    fallback.textContent = record.nom;
-    box.append(fallback);
-  }
+  const img = document.createElement('img');
+  img.src = record.logo;
+  img.alt = `Logo ${record.nom}`;
+  box.append(img);
   return box;
 }
 
+async function shareCompany(name, url) {
+  const text = `${name} — ${url}`;
+  const isTouchDevice = window.matchMedia('(hover: none)').matches || navigator.maxTouchPoints > 0;
+  if (isTouchDevice && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: name, text: `${name} — BS TEAM`, url });
+      return;
+    } catch (error) {
+      if (error?.name === 'AbortError') return;
+    }
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+}
+
 function renderCard(record) {
-  const card = document.createElement('a');
+  const slug = encodeURIComponent(record.slug);
+  const pageUrl = new URL(`./${slug}/`, document.baseURI).href;
+  const card = document.createElement('div');
   card.className = 'public-company-card';
-  card.href = `./${encodeURIComponent(record.slug)}/`;
+  card.dataset.publicCompanyCard = '';
+  const body = document.createElement('div');
+  body.className = 'public-company-card-body';
   const meta = document.createElement('span');
   meta.className = 'public-company-meta';
   meta.textContent = [record.categorie, record.sousCategorie, record.compagnieMere]
@@ -45,10 +57,24 @@ function renderCard(record) {
   title.textContent = record.nom;
   const detail = document.createElement('p');
   detail.textContent = record.detail || record.adresse || 'Découvrez cette entreprise.';
-  const more = document.createElement('span');
-  more.className = 'public-company-more';
-  more.textContent = 'En savoir plus ↗';
-  card.append(makeLogoBox(record), meta, title, detail, more);
+  const links = document.createElement('div');
+  links.className = 'public-company-card-links';
+  const open = document.createElement('a');
+  open.className = 'public-company-open';
+  open.href = `./${slug}/`;
+  open.textContent = `Ouvrir la page ${record.nom} ↗`;
+  const share = document.createElement('button');
+  share.type = 'button';
+  share.className = 'public-company-share';
+  share.textContent = 'Partager le lien de l’entreprise';
+  share.setAttribute('aria-label', 'Partager le lien de l’entreprise');
+  share.dataset.shareName = record.nom;
+  share.dataset.shareUrl = pageUrl;
+  links.append(open, share);
+  body.append(meta, title, detail, links);
+  const logo = makeLogoBox(record);
+  if (logo) card.append(logo);
+  card.append(body);
   return card;
 }
 
@@ -59,6 +85,14 @@ function initList() {
   const emptyEl = document.querySelector('[data-public-companies-empty]');
   let records = [];
   let term = '';
+
+  listEl.addEventListener('click', (event) => {
+    const button = event.target.closest('.public-company-share');
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    shareCompany(button.dataset.shareName || '', button.dataset.shareUrl || window.location.href);
+  });
 
   function render() {
     const visible = filterPublicCompanies(records, term);
@@ -218,7 +252,7 @@ function initDetail() {
         return;
       }
       updateSeo(record, true);
-      if (logoSlot) logoSlot.replaceChildren(makeLogoBox(record));
+      if (logoSlot) logoSlot.replaceChildren(...(record.logo ? [makeLogoBox(record)] : []));
       if (titleEl) titleEl.textContent = record.nom;
       if (detailEl) {
         detailEl.textContent = record.detail || `Découvrez les activités de ${record.nom}.`;

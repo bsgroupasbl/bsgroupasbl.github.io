@@ -42,32 +42,39 @@ function layout({ title, description, ogImage, canonical, body, root, jsonLd }) 
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:image" content="${escapeHtml(ogImage)}">
-  <link rel="stylesheet" href="${root}public-companies.css?v=public-companies-5">
+  <link rel="stylesheet" href="${root}public-companies.css?v=public-companies-6">
   ${jsonLd}
 </head>
 <body class="public-companies-body" data-public-root="${root}">
 ${body}
-  <script type="module" src="${root}public-companies.js?v=public-companies-5"></script>
+  <script type="module" src="${root}public-companies.js?v=public-companies-6"></script>
 </body>
 </html>
 `;
 }
 
-function heroLogo(record) {
-  if (record.logo) {
-    return `<div class="public-company-logo-box"><img src="${escapeHtml(record.logo)}" alt="Logo ${escapeHtml(record.nom)}"></div>`;
-  }
-  return `<div class="public-company-logo-box"><span class="public-company-name-fallback">${escapeHtml(record.nom)}</span></div>`;
+function logoBanner(record) {
+  if (!record.logo) return '';
+  return `<div class="public-company-logo-box"><img src="${escapeHtml(record.logo)}" alt="Logo ${escapeHtml(record.nom)}"></div>`;
 }
 
 export function listingPage(records) {
-  const cards = records.map((record) => `      <a class="public-company-card" href="./${encodeURIComponent(record.slug)}/">
-        ${heroLogo(record)}
-        <span class="public-company-meta">${escapeHtml([record.categorie, record.sousCategorie, record.compagnieMere].filter(Boolean).join(' · '))}</span>
-        <h2>${escapeHtml(record.nom)}</h2>
-        <p>${escapeHtml(record.detail || record.adresse || 'Découvrez cette entreprise.')}</p>
-        <span class="public-company-more">En savoir plus ↗</span>
-      </a>`).join('\n');
+  const cards = records.map((record) => {
+    const slug = encodeURIComponent(record.slug);
+    const pageUrl = `${PUBLIC_SITE_URL}/entreprise/${slug}/`;
+    return `      <div class="public-company-card" data-public-company-card>
+        ${logoBanner(record)}
+        <div class="public-company-card-body">
+          <span class="public-company-meta">${escapeHtml([record.categorie, record.sousCategorie, record.compagnieMere].filter(Boolean).join(' · '))}</span>
+          <h2>${escapeHtml(record.nom)}</h2>
+          <p>${escapeHtml(record.detail || record.adresse || 'Découvrez cette entreprise.')}</p>
+          <div class="public-company-card-links">
+            <a class="public-company-open" href="./${slug}/">Ouvrir la page ${escapeHtml(record.nom)} <span aria-hidden="true">↗</span></a>
+            <button type="button" class="public-company-share" data-share-name="${escapeHtml(record.nom)}" data-share-url="${escapeHtml(pageUrl)}" aria-label="Partager le lien de l’entreprise">Partager le lien de l’entreprise</button>
+          </div>
+        </div>
+      </div>`;
+  }).join('\n');
   const body = `  <main class="public-companies-wrap">
     <a class="public-companies-breadcrumb" href="../index.html#activites"><span aria-hidden="true">←</span> Retour au site BS GROUP</a>
     <p class="public-companies-eyebrow">Nos activités · BS TEAM</p>
@@ -140,7 +147,7 @@ ${infoItems.map(([label, value]) => `      <div class="public-company-info-item"
   const body = `  <main class="public-companies-wrap" data-public-company-slug="${escapeHtml(record.slug)}">
     <a class="public-companies-breadcrumb" href="../index.html"><span aria-hidden="true">←</span> Toutes les entreprises</a>
     <section class="public-company-hero" data-public-company-hero>
-      <div data-public-company-logo-slot>${heroLogo(record)}</div>
+      <div data-public-company-logo-slot>${logoBanner(record)}</div>
       <div class="public-company-hero-copy">
         <p class="public-companies-eyebrow">${escapeHtml([record.compagnieMere, record.categorie].filter(Boolean).join(' · '))}</p>
         <h1 data-public-company-title>${escapeHtml(record.nom)}</h1>
