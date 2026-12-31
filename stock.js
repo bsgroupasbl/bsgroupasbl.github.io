@@ -3241,8 +3241,34 @@ function syncCompanyDisplay() {
   applyCompanyLogo(company);
 }
 
+const LOGO_POSITIONS = new Set(['center', 'full', 'right', 'left']);
+
+function parseStoredLogo(raw) {
+  if (raw && typeof raw === 'object' && typeof raw.src === 'string') {
+    const src = raw.src.trim();
+    if (src.startsWith('data:image/')) {
+      return { src, position: LOGO_POSITIONS.has(raw.position) ? raw.position : 'full' };
+    }
+    return { src: '', position: 'full' };
+  }
+  if (typeof raw !== 'string') return { src: '', position: 'full' };
+  const value = raw.trim();
+  if (!value) return { src: '', position: 'full' };
+  try {
+    const parsed = JSON.parse(value);
+    if (parsed && typeof parsed.src === 'string' && parsed.src.startsWith('data:image/')) {
+      return { src: parsed.src, position: LOGO_POSITIONS.has(parsed.position) ? parsed.position : 'full' };
+    }
+  } catch {}
+  if (value.startsWith('data:image/')) return { src: value, position: 'full' };
+  return { src: '', position: 'full' };
+}
+
 function companyLogoFor(record) {
-  return String(record?.logo || '').trim()
+  const parsed = parseStoredLogo(record?.logo);
+  if (parsed.src) return parsed.src;
+  const raw = typeof record?.logo === 'string' ? record.logo.trim() : '';
+  return (raw && !raw.startsWith('{') ? raw : '')
     || (organisationKey === 'bs-team' ? './BS%20TEAM.png' : './logo%20bs%20group%20asbl.png');
 }
 
@@ -6437,6 +6463,7 @@ installConfirmButton?.addEventListener('click', async () => {
   const logoInput = document.querySelector('#subcompany-logo-input');
   const logoPreview = document.querySelector('#subcompany-logo-preview');
   const logoRemove = document.querySelector('#subcompany-logo-remove');
+  const logoPositionSelect = document.querySelector('#subcompany-logo-position');
   const detailOpenButton = document.querySelector('#subcompany-detail-open-button');
   const detailSummary = document.querySelector('#subcompany-detail-summary');
   const detailBackdrop = document.querySelector('#subcompany-detail-backdrop');
@@ -6446,7 +6473,7 @@ installConfirmButton?.addEventListener('click', async () => {
   const detailValidateButton = document.querySelector('#subcompany-detail-validate');
   const detailAddSectionButton = document.querySelector('#subcompany-detail-add-section');
   const detailSectionsList = document.querySelector('#subcompany-detail-sections-list');
-  let draftLogo = '';
+  let draftLogo = { src: '', position: 'full' };
   let draftDetailSections = [];
   let panelDetailSections = [];
 
@@ -6722,7 +6749,7 @@ installConfirmButton?.addEventListener('click', async () => {
     }
   });
 
-  async function compressImageToDataUrl(file, maxDimension = 720, quality = 0.78) {
+  async function compressImageToDataUrl(file, maxDimension = 720, quality = 0.78, maxBytes = 220000) {
     if (!file || !file.type.startsWith('image/')) throw new Error('Format d’image non pris en charge.');
     if (file.size > 8 * 1024 * 1024) throw new Error('Image trop volumineuse (maximum 8 Mo).');
     let source;
@@ -6747,10 +6774,10 @@ installConfirmButton?.addEventListener('click', async () => {
       canvas.height = Math.max(1, Math.round(height * scale));
       canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
       let dataUrl = canvas.toDataURL('image/webp', quality);
-      if (!dataUrl.startsWith('data:image/webp') || dataUrl.length > 220000) {
+      if (!dataUrl.startsWith('data:image/webp') || dataUrl.length > maxBytes) {
         dataUrl = canvas.toDataURL('image/jpeg', quality);
       }
-      if (dataUrl.length > 220000) throw new Error('Image trop lourde après compression.');
+      if (dataUrl.length > maxBytes) throw new Error('Image trop lourde après compression.');
       return dataUrl;
     } finally {
       source?.close?.();
@@ -6761,14 +6788,20 @@ installConfirmButton?.addEventListener('click', async () => {
   function renderDraftLogo() {
     if (!logoPreview) return;
     const img = logoPreview.querySelector('img');
-    if (!draftLogo) {
+    if (!draftLogo.src) {
       logoPreview.hidden = true;
       img.removeAttribute('src');
+      if (logoPositionSelect) logoPositionSelect.disabled = true;
       return;
     }
     logoPreview.hidden = false;
-    img.src = draftLogo;
+    img.src = draftLogo.src;
+    if (logoPositionSelect) {
+      logoPositionSelect.disabled = false;
+      logoPositionSelect.value = LOGO_POSITIONS.has(draftLogo.position) ? draftLogo.position : 'full';
+    }
   }
+  renderDraftLogo();
 
   function showTab(name) {
     if (name === 'users') {
@@ -6981,7 +7014,7 @@ installConfirmButton?.addEventListener('click', async () => {
           form.categorie.value = values.categorie || 'Éducation';
           form.sous_categorie.value = values.sous_categorie || '';
           form.visible_publiquement.checked = values.visible_publiquement === true;
-          draftLogo = String(values.logo || '');
+          draftLogo = parseStoredLogo(values.logo);
           draftDetailSections = normalizeDetailSections(values.detail_sections);
           renderDraftLogo();
           updateDetailSummary();
@@ -7206,7 +7239,7 @@ installConfirmButton?.addEventListener('click', async () => {
     editingId = null;
     editingSousCompagnieId = null;
     if (form) form.reset();
-    draftLogo = '';
+    draftLogo = { src: '', position: 'full' };
     draftDetailSections = [];
     renderDraftLogo();
     updateDetailSummary();
@@ -7221,13 +7254,17 @@ installConfirmButton?.addEventListener('click', async () => {
     if (formView) formView.hidden = true;
   });
 
+  logoPositionSelect?.addEventListener('change', () => {
+    draftLogo.position = LOGO_POSITIONS.has(logoPositionSelect.value) ? logoPositionSelect.value : 'full';
+  });
   logoInput?.addEventListener('change', async () => {
     const file = logoInput.files?.[0];
     if (!file) return;
     try {
-      draftLogo = await compressImageToDataUrl(file, 480, 0.8);
+      const src = await compressImageToDataUrl(file, 1400, 0.95, 900000);
+      draftLogo = { src, position: LOGO_POSITIONS.has(draftLogo.position) ? draftLogo.position : 'full' };
       renderDraftLogo();
-      showMessage(formMessage, 'Logo prêt à être enregistré.');
+      showMessage(formMessage, 'Logo haute résolution prêt à être enregistré.');
     } catch (error) {
       showMessage(formMessage, error.message || 'Impossible de traiter le logo.', true);
     } finally {
@@ -7235,7 +7272,7 @@ installConfirmButton?.addEventListener('click', async () => {
     }
   });
   logoRemove?.addEventListener('click', () => {
-    draftLogo = '';
+    draftLogo = { src: '', position: 'full' };
     renderDraftLogo();
     showMessage(formMessage, 'Logo retiré.');
   });
@@ -7256,7 +7293,7 @@ installConfirmButton?.addEventListener('click', async () => {
       sous_categorie: String(fd.get('sous_categorie')).trim() || null,
       compagnie_mere: motherSelect ? motherSelect.value : currentMother,
       visible_publiquement: Boolean(fd.get('visible_publiquement')),
-      logo: draftLogo || null,
+      logo: draftLogo.src ? JSON.stringify({ src: draftLogo.src, position: draftLogo.position }) : null,
       detail_sections: normalizeDetailSections(draftDetailSections)
     };
     let error = null;

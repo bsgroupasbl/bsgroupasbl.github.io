@@ -1,4 +1,4 @@
-import { buildPublicCompanies, filterPublicCompanies, slugify } from './public-companies-data.js';
+import { buildPublicCompanies, filterPublicCompanies, LOGO_POSITIONS, slugify } from './public-companies-data.js';
 
 const publicRoot = document.body.dataset.publicRoot || './';
 const { SUPABASE_URL, SUPABASE_ANON_KEY } = await import(new URL(`${publicRoot}supabase-config.js`, document.baseURI).href);
@@ -15,12 +15,41 @@ async function fetchPublicCompanies() {
   return buildPublicCompanies(sousCompagnies.data || [], companies.data || []);
 }
 
+function resolveLogo(record) {
+  const logo = record?.logo;
+  if (!logo) return null;
+  if (typeof logo === 'string') {
+    const value = logo.trim();
+    return value.startsWith('data:image/') ? { src: value, position: 'full' } : null;
+  }
+  if (typeof logo.src === 'string' && logo.src.startsWith('data:image/')) {
+    return {
+      src: logo.src,
+      position: LOGO_POSITIONS.has(logo.position) ? logo.position : 'full'
+    };
+  }
+  return null;
+}
+
 function makeLogoBox(record, extraClass = '') {
-  if (!record.logo) return null;
+  const logo = resolveLogo(record);
+  if (!logo) return null;
   const box = document.createElement('div');
   box.className = `public-company-logo-box${extraClass ? ` ${extraClass}` : ''}`;
   const img = document.createElement('img');
-  img.src = record.logo;
+  img.src = logo.src;
+  img.alt = `Logo ${record.nom}`;
+  box.append(img);
+  return box;
+}
+
+function makeDetailLogo(record) {
+  const logo = resolveLogo(record);
+  if (!logo) return null;
+  const box = document.createElement('div');
+  box.className = `public-company-detail-logo position-${logo.position}`;
+  const img = document.createElement('img');
+  img.src = logo.src;
   img.alt = `Logo ${record.nom}`;
   box.append(img);
   return box;
@@ -134,7 +163,8 @@ function updateSeo(record, available) {
   setMeta('meta[name="description"]', description);
   setMeta('meta[property="og:title"]', title);
   setMeta('meta[property="og:description"]', description);
-  setMeta('meta[property="og:image"]', available ? (record.logo || FALLBACK_LOGO) : FALLBACK_LOGO);
+  const logoSrc = available ? (resolveLogo(record)?.src || FALLBACK_LOGO) : FALLBACK_LOGO;
+  setMeta('meta[property="og:image"]', logoSrc);
   const canonical = document.querySelector('link[rel="canonical"]');
   if (canonical && available) {
     canonical.href = `https://bsgroupasbl.github.io/entreprise/${encodeURIComponent(record.slug)}/`;
@@ -147,7 +177,7 @@ function updateSeo(record, available) {
       name: record.nom,
       description: description,
       url: `https://bsgroupasbl.github.io/entreprise/${encodeURIComponent(record.slug)}/`,
-      image: record.logo || FALLBACK_LOGO,
+      image: logoSrc,
       telephone: record.telephone || undefined,
       address: record.adresse ? {
         '@type': 'PostalAddress',
@@ -252,7 +282,8 @@ function initDetail() {
         return;
       }
       updateSeo(record, true);
-      if (logoSlot) logoSlot.replaceChildren(...(record.logo ? [makeLogoBox(record)] : []));
+      const detailLogo = makeDetailLogo(record);
+      if (logoSlot) logoSlot.replaceChildren(...(detailLogo ? [detailLogo] : []));
       if (titleEl) titleEl.textContent = record.nom;
       if (detailEl) {
         detailEl.textContent = record.detail || `Découvrez les activités de ${record.nom}.`;

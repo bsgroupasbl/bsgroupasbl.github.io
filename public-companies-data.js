@@ -25,8 +25,24 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+export const LOGO_POSITIONS = new Set(['center', 'full', 'right', 'left']);
 export const SECTION_IMAGE_EMPLACEMENTS = new Set(['apres_titre', 'apres_sous_titre', 'apres_paragraphe']);
 export const SECTION_IMAGE_POSITIONS = new Set(['right', 'left', 'center', 'full']);
+
+export function normalizeLogo(raw) {
+  if (typeof raw !== 'string' || !raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.src === 'string' && parsed.src.startsWith('data:image/')) {
+      return {
+        src: parsed.src,
+        position: LOGO_POSITIONS.has(parsed.position) ? parsed.position : 'full'
+      };
+    }
+  } catch {}
+  if (raw.startsWith('data:image/')) return { src: raw, position: 'full' };
+  return null;
+}
 
 export function normalizeSectionImages(raw) {
   if (!Array.isArray(raw)) return [];
@@ -81,7 +97,7 @@ export function buildPublicCompanies(sousCompagnies, companies) {
       ville: String(row.ville || '').trim(),
       province: String(row.province || '').trim(),
       pays: String(row.pays || '').trim(),
-      logo: typeof row.logo === 'string' && row.logo.startsWith('data:image/') ? row.logo : '',
+      logo: normalizeLogo(row.logo),
       detailSections: normalizeDetailSections(row.detail_sections)
     });
   }

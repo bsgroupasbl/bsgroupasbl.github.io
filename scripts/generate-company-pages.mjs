@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../supabase-config.js';
-import { buildPublicCompanies, escapeHtml, PUBLIC_SITE_URL } from '../public-companies-data.js';
+import { buildPublicCompanies, escapeHtml, LOGO_POSITIONS, PUBLIC_SITE_URL } from '../public-companies-data.js';
 
 const rootDir = fileURLToPath(new URL('..', import.meta.url));
 const entrepriseDir = path.join(rootDir, 'entreprise');
@@ -42,20 +42,43 @@ function layout({ title, description, ogImage, canonical, body, root, jsonLd }) 
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:image" content="${escapeHtml(ogImage)}">
-  <link rel="stylesheet" href="${root}public-companies.css?v=public-companies-6">
+  <link rel="stylesheet" href="${root}public-companies.css?v=public-companies-7">
   ${jsonLd}
 </head>
 <body class="public-companies-body" data-public-root="${root}">
 ${body}
-  <script type="module" src="${root}public-companies.js?v=public-companies-6"></script>
+  <script type="module" src="${root}public-companies.js?v=public-companies-7"></script>
 </body>
 </html>
 `;
 }
 
+function resolveLogo(record) {
+  const logo = record?.logo;
+  if (!logo) return null;
+  if (typeof logo === 'string') {
+    const value = logo.trim();
+    return value.startsWith('data:image/') ? { src: value, position: 'full' } : null;
+  }
+  if (typeof logo.src === 'string' && logo.src.startsWith('data:image/')) {
+    return {
+      src: logo.src,
+      position: LOGO_POSITIONS.has(logo.position) ? logo.position : 'full'
+    };
+  }
+  return null;
+}
+
 function logoBanner(record) {
-  if (!record.logo) return '';
-  return `<div class="public-company-logo-box"><img src="${escapeHtml(record.logo)}" alt="Logo ${escapeHtml(record.nom)}"></div>`;
+  const logo = resolveLogo(record);
+  if (!logo) return '';
+  return `<div class="public-company-logo-box"><img src="${escapeHtml(logo.src)}" alt="Logo ${escapeHtml(record.nom)}"></div>`;
+}
+
+function detailLogoHtml(record) {
+  const logo = resolveLogo(record);
+  if (!logo) return '';
+  return `<div class="public-company-detail-logo position-${logo.position}"><img src="${escapeHtml(logo.src)}" alt="Logo ${escapeHtml(record.nom)}"></div>`;
 }
 
 export function listingPage(records) {
@@ -134,7 +157,7 @@ export function renderDetailSections(record) {
 export function companyPage(record) {
   const canonical = `${PUBLIC_SITE_URL}/entreprise/${encodeURIComponent(record.slug)}/`;
   const description = record.detail || `Découvrez ${record.nom}, entreprise du groupe BS TEAM à Goma.`;
-  const image = record.logo || `${PUBLIC_SITE_URL}/BS%20TEAM.png`;
+  const image = resolveLogo(record)?.src || `${PUBLIC_SITE_URL}/BS%20TEAM.png`;
   const infoItems = [
     ['Catégorie', [record.categorie, record.sousCategorie].filter(Boolean).join(' · ')],
     ['Adresse', record.adresse],
@@ -147,7 +170,7 @@ ${infoItems.map(([label, value]) => `      <div class="public-company-info-item"
   const body = `  <main class="public-companies-wrap" data-public-company-slug="${escapeHtml(record.slug)}">
     <a class="public-companies-breadcrumb" href="../index.html"><span aria-hidden="true">←</span> Toutes les entreprises</a>
     <section class="public-company-hero" data-public-company-hero>
-      <div data-public-company-logo-slot>${logoBanner(record)}</div>
+      <div data-public-company-logo-slot>${detailLogoHtml(record)}</div>
       <div class="public-company-hero-copy">
         <p class="public-companies-eyebrow">${escapeHtml([record.compagnieMere, record.categorie].filter(Boolean).join(' · '))}</p>
         <h1 data-public-company-title>${escapeHtml(record.nom)}</h1>

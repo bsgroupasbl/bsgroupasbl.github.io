@@ -43,9 +43,9 @@
       } catch (error) {}
     })();
   </script>
-  <link rel="stylesheet" href="stock.css?v=messaging-9">
+  <link rel="stylesheet" href="stock.css?v=messaging-10">
   <link rel="stylesheet" href="loading.css?v=loading-4">
-  <script type="module" src="stock.js?v=messaging-9"></script>
+  <script type="module" src="stock.js?v=messaging-10"></script>
   <script defer src="auth-wave.js?v=5"></script>
   <script src="./email.min.js"></script>
   <script>
@@ -503,13 +503,6 @@
             </label>
             <label>Sous-catégorie<input name="sous_categorie" lang="fr" spellcheck="true" autocorrect="on" autocapitalize="sentences" placeholder="Boutique, École, Hôpital…"></label>
             <label class="public-toggle-field"><span>Public</span><input name="visible_publiquement" type="checkbox" checked></label>
-            <div class="subcompany-media-field">
-              <label>Logo de l’entreprise<input id="subcompany-logo-input" type="file" accept="image/*"></label>
-              <div class="subcompany-media-preview" id="subcompany-logo-preview" hidden>
-                <img alt="Aperçu du logo">
-                <button class="quiet-button" id="subcompany-logo-remove" type="button">Retirer le logo</button>
-              </div>
-            </div>
             <p class="app-message" id="subcompany-form-message" role="status" aria-live="polite"></p>
             <div class="form-actions">
               <button class="primary-button" type="submit">Enregistrer</button>
@@ -527,7 +520,23 @@
             <button class="quiet-button dialog-close-button" id="subcompany-detail-close" type="button" aria-label="Fermer sans enregistrer">Fermer <span aria-hidden="true">×</span></button>
           </div>
           <div class="subcompany-detail-drawer-body">
-            <p class="subcompany-detail-hint">Chaque section est facultative et peut contenir jusqu’à 3 images avec emplacement et position. Les sections entièrement vides ne seront pas enregistrées.</p>
+            <p class="subcompany-detail-hint">Ajoutez le logo avant la première section, puis vos sections (jusqu’à 3 images chacune, avec emplacement et position). Les sections entièrement vides ne seront pas enregistrées.</p>
+            <div class="subcompany-detail-logo-block">
+              <strong class="subcompany-field-label">Logo de l’entreprise</strong>
+              <input id="subcompany-logo-input" type="file" accept="image/*">
+              <div class="subcompany-media-preview" id="subcompany-logo-preview" hidden>
+                <img alt="Aperçu du logo">
+                <button class="quiet-button" id="subcompany-logo-remove" type="button">Retirer le logo</button>
+              </div>
+              <label class="subcompany-detail-logo-position">Position du logo
+                <select id="subcompany-logo-position">
+                  <option value="center">Logo au centre</option>
+                  <option value="full">Pleine largeur (15 px de marge)</option>
+                  <option value="right">Logo à droite, texte à gauche</option>
+                  <option value="left">Logo à gauche, texte à droite</option>
+                </select>
+              </label>
+            </div>
             <div class="subcompany-detail-sections-list" id="subcompany-detail-sections-list"></div>
             <button class="quiet-button subcompany-detail-add-button" id="subcompany-detail-add-section" type="button">+ Ajouter une section</button>
           </div>

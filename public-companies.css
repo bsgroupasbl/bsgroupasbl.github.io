@@ -42,6 +42,17 @@ body.public-companies-body {
 .public-company-share:hover { border-color: var(--pc-coral); color: var(--pc-coral); }
 .public-companies-empty { background: var(--pc-white); border: 1px solid var(--pc-line); border-radius: 12px; color: var(--pc-muted); padding: 32px; text-align: center; }
 .public-company-hero { background: var(--pc-white); border: 1px solid var(--pc-line); border-radius: 14px; display: block; margin-bottom: 28px; overflow: hidden; }
+.public-company-hero::after { clear: both; content: ''; display: block; }
+[data-public-company-logo-slot] { display: contents; }
+.public-company-detail-logo { display: block; }
+.public-company-detail-logo img { border: 0; display: block; height: auto; max-height: none; max-width: 100%; object-fit: unset; width: auto; }
+.public-company-detail-logo.position-center { margin: 15px 15px 0; text-align: center; }
+.public-company-detail-logo.position-center img { margin: 0 auto; width: auto; }
+.public-company-detail-logo.position-full { margin: 15px; width: calc(100% - 30px); }
+.public-company-detail-logo.position-full img { margin: 0 auto; max-width: 100%; width: auto; }
+.public-company-detail-logo.position-left { float: left; margin: 28px 24px 16px 28px; max-width: 45%; }
+.public-company-detail-logo.position-right { float: right; margin: 28px 28px 16px 24px; max-width: 45%; }
+.public-company-hero:has(.public-company-detail-logo.position-full) .public-company-hero-copy { padding-top: 0; }
 .public-company-hero-copy { padding: 28px; }
 .public-company-hero h1 { font-family: var(--pc-serif); font-size: clamp(2rem, 4vw, 3rem); font-weight: normal; line-height: 1.08; margin: 0 0 12px; overflow-wrap: anywhere; }
 .public-company-hero p { color: var(--pc-muted); font-size: 1.02rem; margin: 0 0 14px; }
@@ -76,6 +87,10 @@ body.public-companies-body {
 @media (max-width: 600px) {
   .public-companies-wrap { padding: 24px 16px 60px; }
   .public-company-hero-copy { padding: 20px; }
+  .public-company-detail-logo.position-left,
+  .public-company-detail-logo.position-right { float: none; margin: 15px 15px 0; max-width: calc(100% - 30px); text-align: center; }
+  .public-company-detail-logo.position-left img,
+  .public-company-detail-logo.position-right img { margin: 0 auto; }
   .public-company-section-image.position-right,
   .public-company-section-image.position-left { float: none; margin: 0 0 14px; width: 100%; }
 }
