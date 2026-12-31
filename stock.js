@@ -6541,17 +6541,29 @@ installConfirmButton?.addEventListener('click', async () => {
 
   const SECTION_IMAGE_EMPLACEMENTS = new Set(['apres_titre', 'apres_sous_titre', 'apres_paragraphe']);
   const SECTION_IMAGE_POSITIONS = new Set(['right', 'left', 'center', 'full']);
+  const SECTION_IMAGE_DIMENSIONS = new Set([25, 40, 60, 80, 100]);
+  const SECTION_POSITION_LABELS = {
+    right: 'À droite',
+    left: 'À gauche',
+    center: 'Centrée',
+    full: 'Pleine largeur'
+  };
 
   function normalizeSectionImages(raw) {
     if (!Array.isArray(raw)) return [];
     return raw
       .filter((image) => image && typeof image.src === 'string' && image.src.startsWith('data:image/'))
       .slice(0, 3)
-      .map((image) => ({
-        src: image.src,
-        emplacement: SECTION_IMAGE_EMPLACEMENTS.has(image.emplacement) ? image.emplacement : 'apres_paragraphe',
-        position: SECTION_IMAGE_POSITIONS.has(image.position) ? image.position : 'full'
-      }));
+      .map((image) => {
+        const dimension = Number(image.dimension);
+        const normalized = {
+          src: image.src,
+          emplacement: SECTION_IMAGE_EMPLACEMENTS.has(image.emplacement) ? image.emplacement : 'apres_paragraphe',
+          position: SECTION_IMAGE_POSITIONS.has(image.position) ? image.position : 'full'
+        };
+        if (SECTION_IMAGE_DIMENSIONS.has(dimension)) normalized.dimension = dimension;
+        return normalized;
+      });
   }
 
   function normalizeDetailSections(raw) {
@@ -6682,9 +6694,41 @@ installConfirmButton?.addEventListener('click', async () => {
       (section.images || []).forEach((image, imageIndex) => {
         const item = document.createElement('div');
         item.className = 'subcompany-detail-image-item';
+
+        const previewWrap = document.createElement('div');
+        previewWrap.className = 'subcompany-detail-image-preview-wrap';
+        const previewCaption = document.createElement('span');
+        previewCaption.className = 'subcompany-detail-image-preview-caption';
+        const previewStage = document.createElement('div');
+        previewStage.className = 'subcompany-detail-image-preview-stage';
         const preview = document.createElement('img');
         preview.src = image.src;
         preview.alt = '';
+        previewStage.append(preview);
+        previewWrap.append(previewCaption, previewStage);
+
+        const updatePreview = () => {
+          const pos = SECTION_IMAGE_POSITIONS.has(image.position) ? image.position : 'full';
+          const dim = SECTION_IMAGE_DIMENSIONS.has(Number(image.dimension)) ? Number(image.dimension) : null;
+          previewStage.dataset.position = pos;
+          if (dim) {
+            preview.style.width = `${dim}%`;
+            preview.style.maxWidth = '100%';
+            previewCaption.textContent = `Aperçu : ${dim} % · ${SECTION_POSITION_LABELS[pos]}`;
+          } else if (pos === 'left' || pos === 'right') {
+            preview.style.width = '45%';
+            preview.style.maxWidth = '100%';
+            previewCaption.textContent = `Aperçu : par défaut (45 %) · ${SECTION_POSITION_LABELS[pos]}`;
+          } else if (pos === 'center') {
+            preview.style.width = 'auto';
+            preview.style.maxWidth = '100%';
+            previewCaption.textContent = `Aperçu : taille naturelle · ${SECTION_POSITION_LABELS[pos]}`;
+          } else {
+            preview.style.width = '100%';
+            preview.style.maxWidth = '100%';
+            previewCaption.textContent = `Aperçu : par défaut (100 %) · ${SECTION_POSITION_LABELS[pos]}`;
+          }
+        };
 
         const controls = document.createElement('div');
         controls.className = 'subcompany-detail-image-controls';
@@ -6699,6 +6743,27 @@ installConfirmButton?.addEventListener('click', async () => {
         emplacementSelect.value = image.emplacement || 'apres_paragraphe';
         emplacementSelect.addEventListener('change', () => { image.emplacement = emplacementSelect.value; });
 
+        const dimensionSelect = document.createElement('select');
+        dimensionSelect.setAttribute('aria-label', `Dimension de l’image ${imageIndex + 1} de la section ${num}`);
+        dimensionSelect.append(
+          new Option('Dimension : par défaut (actuel)', ''),
+          new Option('Très petite (25 %)', '25'),
+          new Option('Petite (40 %)', '40'),
+          new Option('Moyenne (60 %)', '60'),
+          new Option('Grande (80 %)', '80'),
+          new Option('Pleine largeur (100 %)', '100')
+        );
+        dimensionSelect.value = SECTION_IMAGE_DIMENSIONS.has(Number(image.dimension)) ? String(Number(image.dimension)) : '';
+        dimensionSelect.addEventListener('change', () => {
+          const dim = Number(dimensionSelect.value);
+          if (SECTION_IMAGE_DIMENSIONS.has(dim)) {
+            image.dimension = dim;
+          } else {
+            delete image.dimension;
+          }
+          updatePreview();
+        });
+
         const positionSelect = document.createElement('select');
         positionSelect.setAttribute('aria-label', `Position de l’image ${imageIndex + 1} de la section ${num}`);
         positionSelect.append(
@@ -6708,7 +6773,14 @@ installConfirmButton?.addEventListener('click', async () => {
           new Option('Image en pleine largeur', 'full')
         );
         positionSelect.value = image.position || 'full';
-        positionSelect.addEventListener('change', () => { image.position = positionSelect.value; });
+        positionSelect.addEventListener('change', () => {
+          image.position = positionSelect.value;
+          if (image.position === 'full') {
+            image.dimension = 100;
+            dimensionSelect.value = '100';
+          }
+          updatePreview();
+        });
 
         const actions = document.createElement('div');
         actions.className = 'subcompany-detail-image-actions';
@@ -6742,8 +6814,9 @@ installConfirmButton?.addEventListener('click', async () => {
           renderPanelDetailSections();
         });
         actions.append(replaceButton, removeButton, replaceInput);
-        controls.append(emplacementSelect, positionSelect, actions);
-        item.append(preview, controls);
+        controls.append(emplacementSelect, positionSelect, dimensionSelect, actions);
+        item.append(previewWrap, controls);
+        updatePreview();
         mediaBlock.append(item);
       });
 
@@ -6759,7 +6832,7 @@ installConfirmButton?.addEventListener('click', async () => {
           const src = await compressImageToDataUrl(file, 900, 0.78);
           if (!Array.isArray(section.images)) section.images = [];
           if (section.images.length >= 3) throw new Error('Maximum 3 images par section.');
-          section.images.push({ src, emplacement: 'apres_paragraphe', position: 'full' });
+          section.images.push({ src, emplacement: 'apres_paragraphe', position: 'full', dimension: 100 });
           renderPanelDetailSections();
           showMessage(formMessage, 'Image ajoutée à la section.');
         } catch (error) {
@@ -6810,6 +6883,75 @@ installConfirmButton?.addEventListener('click', async () => {
       closeDetailDrawer();
     }
   });
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Impossible de lire le fichier image.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function compressLogoToDataUrl(file, maxDimension = 1600, maxBytes = 1200000) {
+    if (!file || !file.type.startsWith('image/')) throw new Error('Format d’image non pris en charge.');
+    if (file.size > 10 * 1024 * 1024) throw new Error('Logo trop volumineux (maximum 10 Mo).');
+    let source;
+    let objectUrl;
+    try {
+      if (typeof createImageBitmap === 'function') {
+        source = await createImageBitmap(file);
+      } else {
+        objectUrl = URL.createObjectURL(file);
+        source = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error('Logo illisible.'));
+          img.src = objectUrl;
+        });
+      }
+      const width = source.width || source.naturalWidth;
+      const height = source.height || source.naturalHeight;
+      const scale = Math.min(1, maxDimension / Math.max(width, height));
+      const targetWidth = Math.max(1, Math.round(width * scale));
+      const targetHeight = Math.max(1, Math.round(height * scale));
+      const passthroughTypes = new Set(['image/png', 'image/webp', 'image/gif', 'image/jpeg']);
+      if (scale === 1 && passthroughTypes.has(file.type)) {
+        const originalDataUrl = await readFileAsDataUrl(file);
+        if (originalDataUrl.startsWith('data:image/') && originalDataUrl.length <= maxBytes) {
+          return {
+            src: originalDataUrl,
+            width,
+            height,
+            format: file.type.replace('image/', '').toUpperCase()
+          };
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(source, 0, 0, targetWidth, targetHeight);
+      const pngDataUrl = canvas.toDataURL('image/png');
+      if (pngDataUrl.startsWith('data:image/png') && pngDataUrl.length <= maxBytes) {
+        return { src: pngDataUrl, width: targetWidth, height: targetHeight, format: 'PNG' };
+      }
+      const webpDataUrl = canvas.toDataURL('image/webp', 0.98);
+      if (webpDataUrl.startsWith('data:image/webp') && webpDataUrl.length <= maxBytes) {
+        return { src: webpDataUrl, width: targetWidth, height: targetHeight, format: 'WEBP' };
+      }
+      const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.95);
+      if (jpegDataUrl.length <= maxBytes) {
+        return { src: jpegDataUrl, width: targetWidth, height: targetHeight, format: 'JPEG' };
+      }
+      throw new Error('Logo trop lourd même après redimensionnement (max ~900 Ko).');
+    } finally {
+      source?.close?.();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    }
+  }
 
   async function compressImageToDataUrl(file, maxDimension = 720, quality = 0.78, maxBytes = 220000) {
     if (!file || !file.type.startsWith('image/')) throw new Error('Format d’image non pris en charge.');
@@ -7323,10 +7465,10 @@ installConfirmButton?.addEventListener('click', async () => {
     const file = logoInput.files?.[0];
     if (!file) return;
     try {
-      const src = await compressImageToDataUrl(file, 1400, 0.95, 900000);
-      draftLogo = { src, position: LOGO_POSITIONS.has(draftLogo.position) ? draftLogo.position : 'full' };
+      const result = await compressLogoToDataUrl(file, 1600, 1200000);
+      draftLogo = { src: result.src, position: LOGO_POSITIONS.has(draftLogo.position) ? draftLogo.position : 'full' };
       renderDraftLogo();
-      showMessage(formMessage, 'Logo haute résolution prêt à être enregistré.');
+      showMessage(formMessage, `Logo haute netteté prêt (${result.width}×${result.height} px, ${result.format}).`);
     } catch (error) {
       showMessage(formMessage, error.message || 'Impossible de traiter le logo.', true);
     } finally {

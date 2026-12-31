@@ -28,6 +28,7 @@ export function escapeHtml(value) {
 export const LOGO_POSITIONS = new Set(['center', 'full', 'right', 'left']);
 export const SECTION_IMAGE_EMPLACEMENTS = new Set(['apres_titre', 'apres_sous_titre', 'apres_paragraphe']);
 export const SECTION_IMAGE_POSITIONS = new Set(['right', 'left', 'center', 'full']);
+export const SECTION_IMAGE_DIMENSIONS = new Set([25, 40, 60, 80, 100]);
 
 export function normalizeLogo(raw) {
   if (typeof raw !== 'string' || !raw) return null;
@@ -49,11 +50,16 @@ export function normalizeSectionImages(raw) {
   return raw
     .filter((image) => image && typeof image.src === 'string' && image.src.startsWith('data:image/'))
     .slice(0, 3)
-    .map((image) => ({
-      src: image.src,
-      emplacement: SECTION_IMAGE_EMPLACEMENTS.has(image.emplacement) ? image.emplacement : 'apres_paragraphe',
-      position: SECTION_IMAGE_POSITIONS.has(image.position) ? image.position : 'full'
-    }));
+    .map((image) => {
+      const dimension = Number(image.dimension);
+      const normalized = {
+        src: image.src,
+        emplacement: SECTION_IMAGE_EMPLACEMENTS.has(image.emplacement) ? image.emplacement : 'apres_paragraphe',
+        position: SECTION_IMAGE_POSITIONS.has(image.position) ? image.position : 'full'
+      };
+      if (SECTION_IMAGE_DIMENSIONS.has(dimension)) normalized.dimension = dimension;
+      return normalized;
+    });
 }
 
 export function normalizeDetailSections(raw) {

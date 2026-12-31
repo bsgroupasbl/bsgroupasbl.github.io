@@ -69,13 +69,23 @@ body.public-companies-body {
 .public-company-detail-section h3 { color: var(--pc-coral); font-size: 1rem; font-weight: 600; line-height: 1.35; margin: 0 0 12px; overflow-wrap: anywhere; }
 .public-company-detail-section p { color: var(--pc-muted); font-size: 0.96rem; line-height: 1.65; margin: 0 0 14px; overflow-wrap: anywhere; white-space: pre-line; }
 .public-company-section-image { clear: both; margin: 0 0 14px; }
-.public-company-section-image img { border: 0; display: block; height: auto; max-width: 100%; }
+.public-company-section-image img { border: 0; display: block; height: auto; max-width: 100%; object-fit: unset; }
 .public-company-section-image.position-right { float: right; margin: 0 0 14px 20px; width: 45%; }
 .public-company-section-image.position-left { float: left; margin: 0 20px 14px 0; width: 45%; }
 .public-company-section-image.position-center { text-align: center; }
 .public-company-section-image.position-center img { margin: 0 auto; width: auto; }
 .public-company-section-image.position-full { width: 100%; }
 .public-company-section-image.position-full img { width: 100%; }
+.public-company-section-image.dimension-25 { max-width: 100%; width: 25%; }
+.public-company-section-image.dimension-40 { max-width: 100%; width: 40%; }
+.public-company-section-image.dimension-60 { max-width: 100%; width: 60%; }
+.public-company-section-image.dimension-80 { max-width: 100%; width: 80%; }
+.public-company-section-image.dimension-100 { max-width: 100%; width: 100%; }
+.public-company-section-image[class*="dimension-"] img { height: auto; max-width: 100%; width: 100%; }
+.public-company-section-image.position-center[class*="dimension-"] { margin: 0 auto 14px; }
+.public-company-section-image.position-full[class*="dimension-"] { margin: 0 auto 14px; }
+.public-company-section-image.position-right.dimension-100,
+.public-company-section-image.position-left.dimension-100 { float: none; margin: 0 0 14px; width: 100%; }
 .public-company-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 34px; }
 .public-company-action { background: var(--pc-ink); border: 1px solid var(--pc-ink); color: var(--pc-white); display: inline-flex; padding: 12px 18px; text-decoration: none; }
 .public-company-action.secondary { background: transparent; color: var(--pc-ink); }
@@ -92,5 +102,11 @@ body.public-companies-body {
   .public-company-detail-logo.position-left img,
   .public-company-detail-logo.position-right img { margin: 0 auto; }
   .public-company-section-image.position-right,
-  .public-company-section-image.position-left { float: none; margin: 0 0 14px; width: 100%; }
+  .public-company-section-image.position-left { float: none; margin: 0 auto 14px; width: 100%; }
+  .public-company-section-image.dimension-25 { max-width: 100%; width: max(25%, min(100%, 120px)); }
+  .public-company-section-image.dimension-40 { max-width: 100%; width: max(40%, min(100%, 150px)); }
+  .public-company-section-image.dimension-60 { max-width: 100%; width: 60%; }
+  .public-company-section-image.dimension-80 { max-width: 100%; width: 80%; }
+  .public-company-section-image.dimension-100 { max-width: 100%; width: 100%; }
+  .public-company-section-image.position-center:not([class*="dimension-"]) { margin: 0 auto 14px; width: 100%; }
 }

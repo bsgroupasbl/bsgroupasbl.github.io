@@ -1,4 +1,4 @@
-import { buildPublicCompanies, filterPublicCompanies, LOGO_POSITIONS, slugify } from './public-companies-data.js';
+import { buildPublicCompanies, filterPublicCompanies, LOGO_POSITIONS, SECTION_IMAGE_DIMENSIONS, slugify } from './public-companies-data.js';
 
 const publicRoot = document.body.dataset.publicRoot || './';
 const { SUPABASE_URL, SUPABASE_ANON_KEY } = await import(new URL(`${publicRoot}supabase-config.js`, document.baseURI).href);
@@ -227,7 +227,9 @@ function renderDetailSections(record) {
     const appendImages = (article, slot) => {
       for (const image of (Array.isArray(section.images) ? section.images : []).filter((item) => item.emplacement === slot)) {
         const box = document.createElement('div');
-        box.className = `public-company-section-image position-${image.position}`;
+        const dim = Number(image.dimension);
+        const dimClass = SECTION_IMAGE_DIMENSIONS.has(dim) ? ` dimension-${dim}` : '';
+        box.className = `public-company-section-image position-${image.position}${dimClass}`;
         const img = document.createElement('img');
         img.src = image.src;
         img.alt = alt;

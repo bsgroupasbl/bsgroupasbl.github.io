@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../supabase-config.js';
-import { buildPublicCompanies, escapeHtml, LOGO_POSITIONS, PUBLIC_SITE_URL } from '../public-companies-data.js';
+import { buildPublicCompanies, escapeHtml, LOGO_POSITIONS, PUBLIC_SITE_URL, SECTION_IMAGE_DIMENSIONS } from '../public-companies-data.js';
 
 const rootDir = fileURLToPath(new URL('..', import.meta.url));
 const entrepriseDir = path.join(rootDir, 'entreprise');
@@ -42,12 +42,12 @@ function layout({ title, description, ogImage, canonical, body, root, jsonLd }) 
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:image" content="${escapeHtml(ogImage)}">
-  <link rel="stylesheet" href="${root}public-companies.css?v=public-companies-7">
+  <link rel="stylesheet" href="${root}public-companies.css?v=public-companies-8">
   ${jsonLd}
 </head>
 <body class="public-companies-body" data-public-root="${root}">
 ${body}
-  <script type="module" src="${root}public-companies.js?v=public-companies-7"></script>
+  <script type="module" src="${root}public-companies.js?v=public-companies-8"></script>
 </body>
 </html>
 `;
@@ -133,7 +133,11 @@ ${cards}
 function sectionImagesForSlot(images, slot, alt) {
   return (Array.isArray(images) ? images : [])
     .filter((image) => image.emplacement === slot)
-    .map((image) => `        <div class="public-company-section-image position-${escapeHtml(image.position)}"><img src="${escapeHtml(image.src)}" alt="${escapeHtml(alt)}"></div>`)
+    .map((image) => {
+      const dim = Number(image.dimension);
+      const dimClass = SECTION_IMAGE_DIMENSIONS.has(dim) ? ` dimension-${dim}` : '';
+      return `        <div class="public-company-section-image position-${escapeHtml(image.position)}${dimClass}"><img src="${escapeHtml(image.src)}" alt="${escapeHtml(alt)}"></div>`;
+    })
     .join('\n');
 }
 
