@@ -1,4 +1,5 @@
 import { VAPID_PUBLIC_KEY } from './supabase-config.js';
+import { initCalls } from './calls.js?v=calls-1';
 
 const dialog = document.querySelector('#messaging-dialog');
 const layout = document.querySelector('#messaging-layout');
@@ -45,6 +46,12 @@ const contextText = document.querySelector('#messaging-context-text');
 const contextCancel = document.querySelector('#messaging-context-cancel');
 const emojiButton = document.querySelector('#messaging-emoji-button');
 const emojiPicker = document.querySelector('#messaging-emoji-picker');
+const callAudioButton = document.querySelector('#messaging-call-audio-button');
+const callVideoButton = document.querySelector('#messaging-call-video-button');
+const callGroupButton = document.querySelector('#messaging-call-group-button');
+const callGroupMenu = document.querySelector('#messaging-call-group-menu');
+const callGroupAudioButton = document.querySelector('#messaging-call-group-audio');
+const callGroupVideoButton = document.querySelector('#messaging-call-group-video');
 
 const PAGE_SIZE = 30;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -120,6 +127,9 @@ let busySending = false;
 let refreshToken = 0;
 let pushInitialized = false;
 let lastConversationsSignature = '';
+let callsController = null;
+let pendingOpenCallId = null;
+let pendingOpenCallAction = '';
 
 function client() {
   const resolved = typeof getSupabaseClient === 'function' ? getSupabaseClient() : supabase;
@@ -354,6 +364,7 @@ function conversationTitle(conversation) {
 
 function previewFor(message) {
   if (!message) return 'Aucun message';
+  if (message.kind === 'call') return String(message.content || '').trim() || 'Appel';
   if (message.kind === 'image') return 'Image';
   if (message.kind === 'document') return `Document : ${message.attachment_name || 'fichier'}`;
   if (message.kind === 'voice') return `Message vocal (${formatDuration(message.voice_duration)})`;
@@ -701,6 +712,21 @@ function syncViewportHeight() {
   dialog.style.top = `${window.visualViewport.offsetTop}px`;
 }
 
+function closeCallGroupMenu() {
+  if (!callGroupMenu) return;
+  callGroupMenu.hidden = true;
+  callGroupButton?.setAttribute('aria-expanded', 'false');
+}
+
+function updateCallButtons(conversation) {
+  closeCallGroupMenu();
+  const isGroup = conversation?.kind === 'group';
+  const isDirect = conversation?.kind === 'private';
+  if (callAudioButton) callAudioButton.hidden = !isDirect;
+  if (callVideoButton) callVideoButton.hidden = !isDirect;
+  if (callGroupButton) callGroupButton.hidden = !isGroup;
+}
+
 async function selectConversation(conversationId) {
   if (!conversationId || !currentCompanyKey) return;
   void setTyping(false);
@@ -709,6 +735,7 @@ async function selectConversation(conversationId) {
   currentConversationId = conversationId;
   const conversation = conversations.find((item) => item.id === conversationId);
   chatTitle.textContent = conversation ? conversationTitle(conversation) : 'Conversation';
+  updateCallButtons(conversation);
   layout.classList.add('chat-open');
   composer.hidden = false;
   messages = [];
@@ -779,6 +806,20 @@ async function loadMessages(conversationId, { initial = false, before = null } =
 }
 
 async function createMessageBubble(message, conversation, readCutoff) {
+  if (message.kind === 'call') {
+    const systemRow = document.createElement('div');
+    systemRow.className = 'messaging-call-log';
+    systemRow.dataset.messageId = message.id;
+    const text = String(message.content || '').trim() || 'Appel';
+    const isMissedOrDeclined = /manqué|refusé|occupé|échoué/i.test(text);
+    if (isMissedOrDeclined) systemRow.classList.add('is-missed');
+    const label = document.createElement('span');
+    label.textContent = text;
+    const time = document.createElement('time');
+    time.textContent = formatClock(message.created_at);
+    systemRow.append(label, time);
+    return systemRow;
+  }
   const isOwn = message.sender_id === activeUserId;
   const bubble = document.createElement('div');
   bubble.className = `messaging-bubble${isOwn ? ' own' : ''}`;
@@ -1366,6 +1407,7 @@ function startPolling() {
   pollTimer = window.setInterval(() => {
     if (!currentCompanyKey || !activeUserId || document.hidden) return;
     void fetchConversations();
+    callsController?.poll();
     if (currentConversationId) {
       void fetchTypingState(currentConversationId);
     }
@@ -1379,9 +1421,63 @@ export function initMessaging(clientProvider, options = {}) {
   updateSoundButton();
   updatePushUi();
 
+  callsController = initCalls({
+    getSupabase: () => client(),
+    getContext: () => ({
+      activeUserId,
+      activeUserName: activeUserName || userName(activeUserId),
+      currentCompanyKey,
+      currentCompanyName,
+      companyUsers
+    }),
+    userName,
+    onToast: (message) => showStatus(message, /refus|indisponible|échec|impossible|limite|occupé/i.test(String(message || ''))),
+    onCallMessageLogged: (conversationId) => {
+      void fetchConversations();
+      if (conversationId && conversationId === currentConversationId) {
+        void loadMessages(conversationId, { initial: true });
+      }
+    }
+  });
+
+  const triggerCall = (kind) => {
+    const conversation = conversations.find((item) => item.id === currentConversationId);
+    if (!conversation) return;
+    closeCallGroupMenu();
+    void callsController?.startCall({
+      conversationId: conversation.id,
+      mode: conversation.kind === 'group' ? 'group' : 'direct',
+      kind,
+      targetLabel: conversationTitle(conversation)
+    });
+  };
+  callAudioButton?.addEventListener('click', () => triggerCall('audio'));
+  callVideoButton?.addEventListener('click', () => triggerCall('video'));
+  callGroupButton?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (!callGroupMenu) return;
+    const willOpen = callGroupMenu.hidden;
+    callGroupMenu.hidden = !willOpen;
+    callGroupButton.setAttribute('aria-expanded', String(willOpen));
+  });
+  callGroupAudioButton?.addEventListener('click', () => triggerCall('audio'));
+  callGroupVideoButton?.addEventListener('click', () => triggerCall('video'));
+
   if (!pushInitialized && 'serviceWorker' in navigator) {
     pushInitialized = true;
     navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event.data?.type === 'CALL_OPEN') {
+        const targetCompany = event.data.companyKey || currentCompanyKey;
+        const targetConversation = event.data.conversationId || null;
+        const targetCall = event.data.callId || null;
+        const callAction = event.data.callAction || '';
+        if (onOpenCompanyConversation && targetCompany) {
+          void onOpenCompanyConversation(targetCompany, targetConversation, { callId: targetCall, callAction });
+        } else if (targetCall) {
+          callsController?.openIncomingFromPush(targetCall, callAction);
+        }
+        return;
+      }
       if (event.data?.type === 'MESSAGING_OPEN_CONVERSATION') {
         const targetCompany = event.data.companyKey || currentCompanyKey;
         const targetConversation = event.data.conversationId || null;
@@ -1396,8 +1492,9 @@ export function initMessaging(clientProvider, options = {}) {
     });
     document.addEventListener('visibilitychange', () => {
       syncActiveStateToServiceWorker();
-      if (document.visibilityState === 'visible' && dialog.open && currentConversationId) {
-        void markRead(currentConversationId);
+      if (document.visibilityState === 'visible') {
+        callsController?.poll();
+        if (dialog.open && currentConversationId) void markRead(currentConversationId);
       }
     });
   }
@@ -1439,6 +1536,7 @@ export function initMessaging(clientProvider, options = {}) {
     layout?.classList.remove('chat-open');
     void setTyping(false);
     currentConversationId = null;
+    updateCallButtons(null);
     syncActiveStateToServiceWorker();
   });
   colleagueSearch?.addEventListener('input', renderColleagueResults);
@@ -1481,6 +1579,9 @@ export function initMessaging(clientProvider, options = {}) {
   document.addEventListener('click', (event) => {
     if (emojiPicker && !emojiPicker.hidden && !emojiPicker.contains(event.target) && !emojiButton?.contains(event.target)) {
       closeEmojiPicker();
+    }
+    if (callGroupMenu && !callGroupMenu.hidden && !callGroupMenu.contains(event.target) && !callGroupButton?.contains(event.target)) {
+      closeCallGroupMenu();
     }
     if (!event.target.closest?.('.messaging-bubble.actions-open')) {
       for (const openBubble of messageList?.querySelectorAll('.messaging-bubble.actions-open') || []) {
@@ -1560,12 +1661,17 @@ export function initMessaging(clientProvider, options = {}) {
   return {
     start(companyKey, companyName, userId, displayName = '', startOptions = {}) {
       const requestedConv = startOptions?.initialConversationId || null;
+      const requestedCall = startOptions?.initialCallId || null;
+      const requestedCallAction = startOptions?.initialCallAction || '';
       const shouldAutoOpen = Boolean(startOptions?.autoOpen && requestedConv);
       if (currentCompanyKey === companyKey && activeUserId === userId) {
         if (displayName) activeUserName = displayName;
         if (requestedConv) {
           if (shouldAutoOpen && !dialog.open) dialog.showModal();
           void selectConversation(requestedConv);
+        }
+        if (requestedCall) {
+          callsController?.openIncomingFromPush(requestedCall, requestedCallAction);
         }
         return;
       }
@@ -1576,6 +1682,8 @@ export function initMessaging(clientProvider, options = {}) {
       currentCompanyKey = companyKey;
       currentCompanyName = companyName || '';
       pendingOpenConversationId = requestedConv;
+      pendingOpenCallId = requestedCall;
+      pendingOpenCallAction = requestedCallAction;
       if (companyLabel) companyLabel.textContent = `Messagerie interne · ${currentCompanyName}`;
       messages = [];
       conversations = [];
@@ -1601,6 +1709,12 @@ export function initMessaging(clientProvider, options = {}) {
         }
         await Promise.all([fetchCompanyUsers(), fetchConversations()]);
         subscribeRealtime();
+        callsController?.start(companyKey, userId, {
+          initialCallId: pendingOpenCallId,
+          initialCallAction: pendingOpenCallAction
+        });
+        pendingOpenCallId = null;
+        pendingOpenCallAction = '';
         void ensurePushSubscription({ askPermission: false });
         if (pendingOpenConversationId) {
           const targetId = pendingOpenConversationId;
@@ -1618,6 +1732,8 @@ export function initMessaging(clientProvider, options = {}) {
       window.clearInterval(pollTimer);
       window.clearTimeout(typingTimer);
       teardownRealtime();
+      callsController?.destroy();
+      updateCallButtons(null);
       stopActiveVoicePlayer();
       clearRecording();
       clearAttachment();

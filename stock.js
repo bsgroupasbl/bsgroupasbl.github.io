@@ -1,7 +1,7 @@
 import { createClient } from './supabase-js.bundle.mjs';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
 import { loadingFetch, withLoading } from './loading.js?v=loading-5';
-import { initMessaging } from './messaging.js?v=messaging-5';
+import { initMessaging } from './messaging.js?v=messaging-6';
 
 const companies = {
   print: {
@@ -539,7 +539,7 @@ const creditZonePrintContent = document.querySelector('#credit-zone-print-conten
 const creditZonePrintConfirmButton = document.querySelector('#credit-zone-print-confirm-button');
 const workspaceDialogs = [stockEntryDialog, inventoryDialog, deleteReasonDialog, invoiceManagementDialog, userAdminDialog, restockDialog, messagingDialog, financeDialog, stockEstimateDialog, creditSalesDialog, expensesDialog, financeExpensesDetailDialog, creditPaymentDialog, creditZonePrintDialog];
 const messaging = initMessaging(() => supabase, {
-  onOpenCompanyConversation: async (targetCompanyKey, conversationId) => {
+  onOpenCompanyConversation: async (targetCompanyKey, conversationId, extra = {}) => {
     if (!targetCompanyKey || !companies[targetCompanyKey]) return false;
     if (profile && !isAdminRole(profile.role) && targetCompanyKey !== profile.company) return false;
     if (targetCompanyKey !== companyKey) {
@@ -560,7 +560,11 @@ const messaging = initMessaging(() => supabase, {
       messagingDialog.showModal();
     }
     const displayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim();
-    messaging?.start(companyKey, company?.name, activeUserId, displayName, { initialConversationId: conversationId });
+    messaging?.start(companyKey, company?.name, activeUserId, displayName, {
+      initialConversationId: conversationId,
+      initialCallId: extra?.callId || null,
+      initialCallAction: extra?.callAction || ''
+    });
     return true;
   }
 });
@@ -2937,10 +2941,16 @@ async function enterWorkspace(data, userId) {
   if (openMessagingButton) openMessagingButton.hidden = false;
   const requestedConversation = searchParams.get('conversation') || sessionStorage.getItem('bs_pending_conversation') || '';
   if (requestedConversation) sessionStorage.removeItem('bs_pending_conversation');
+  const requestedCall = searchParams.get('call') || sessionStorage.getItem('bs_pending_call') || '';
+  const requestedCallAction = searchParams.get('call_action') || sessionStorage.getItem('bs_pending_call_action') || '';
+  if (requestedCall) sessionStorage.removeItem('bs_pending_call');
+  if (requestedCallAction) sessionStorage.removeItem('bs_pending_call_action');
   const messagingDisplayName = [data?.first_name, data?.last_name].filter(Boolean).join(' ').trim();
   messaging?.start(companyKey, company?.name, userId, messagingDisplayName, {
     initialConversationId: requestedConversation || null,
-    autoOpen: Boolean(requestedConversation)
+    initialCallId: requestedCall || null,
+    initialCallAction: requestedCallAction || '',
+    autoOpen: Boolean(requestedConversation && !requestedCall)
   });
   loginPanel.hidden = true;
   passwordResetPanel.hidden = true;
@@ -3015,6 +3025,10 @@ function showLogin() {
   if (organisationKey === 'bs-team') {
     const pendingConversation = searchParams.get('conversation');
     if (pendingConversation) sessionStorage.setItem('bs_pending_conversation', pendingConversation);
+    const pendingCall = searchParams.get('call');
+    if (pendingCall) sessionStorage.setItem('bs_pending_call', pendingCall);
+    const pendingCallAction = searchParams.get('call_action');
+    if (pendingCallAction) sessionStorage.setItem('bs_pending_call_action', pendingCallAction);
     window.location.replace('bs-team-login.html?org=bs-team');
     return;
   }

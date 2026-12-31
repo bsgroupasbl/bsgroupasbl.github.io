@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bs-pwa-v36';
+const CACHE_NAME = 'bs-pwa-v37';
 const STATIC_ASSETS = [
   './',
   './stock.html',
@@ -10,6 +10,8 @@ const STATIC_ASSETS = [
   './loading.css',
   './stock.js',
   './messaging.js',
+  './calls.js',
+  './calls-config.js',
   './public-companies.js',
   './public-companies-data.js',
   './public-companies.css',
@@ -73,6 +75,45 @@ self.addEventListener('push', (event) => {
     } catch {
       payload = { title: 'BS TEAM', body: event.data ? event.data.text() : 'Nouveau message' };
     }
+    if (payload.type === 'CALL_ENDED') {
+      const tag = payload.tag || (payload.call_id ? `bs-call-${payload.call_id}` : '');
+      if (tag) {
+        const active = await self.registration.getNotifications({ tag });
+        for (const notification of active) notification.close();
+      }
+      return;
+    }
+
+    if (payload.type === 'CALL_INCOMING') {
+      const callId = payload.call_id || null;
+      const conversationId = payload.conversation_id || null;
+      const companyKey = payload.company_key || null;
+      const tag = payload.tag || (callId ? `bs-call-${callId}` : 'bs-call-incoming');
+      const targetUrl = payload.url
+        || `./stock.html?org=bs-team${companyKey ? `&company=${encodeURIComponent(companyKey)}` : ''}${conversationId ? `&conversation=${encodeURIComponent(conversationId)}` : ''}${callId ? `&call=${encodeURIComponent(callId)}` : ''}`;
+      await self.registration.showNotification(payload.title || 'Appel entrant BS TEAM', {
+        body: payload.body || 'Appel entrant',
+        icon: './icon-bs-team-192.png',
+        badge: './icon-bs-team-192.png',
+        tag,
+        renotify: true,
+        requireInteraction: true,
+        vibrate: [600, 300, 600, 300, 800],
+        actions: [
+          { action: 'accept', title: 'Accepter' },
+          { action: 'decline', title: 'Refuser' }
+        ],
+        data: {
+          type: 'CALL_INCOMING',
+          url: targetUrl,
+          call_id: callId,
+          company_key: companyKey,
+          conversation_id: conversationId
+        }
+      });
+      return;
+    }
+
     const conversationId = payload.conversation_id || null;
     const companyKey = payload.company_key || null;
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -105,6 +146,32 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};
+  if (data.type === 'CALL_INCOMING') {
+    const callAction = event.action === 'accept' ? 'accept' : event.action === 'decline' ? 'decline' : '';
+    const baseUrl = new URL(data.url || './stock.html?org=bs-team', self.registration.scope);
+    if (callAction) baseUrl.searchParams.set('call_action', callAction);
+    const callUrl = baseUrl.href;
+    event.waitUntil((async () => {
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of clients) {
+        if (client.url.startsWith(self.registration.scope) && client.url.includes('stock.html')) {
+          if ('focus' in client) await client.focus();
+          client.postMessage({
+            type: 'CALL_OPEN',
+            callId: data.call_id || null,
+            callAction,
+            companyKey: data.company_key || null,
+            conversationId: data.conversation_id || null
+          });
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        await self.clients.openWindow(callUrl);
+      }
+    })());
+    return;
+  }
   const targetUrl = new URL(data.url || './stock.html?org=bs-team', self.registration.scope).href;
   event.waitUntil((async () => {
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
