@@ -29,7 +29,7 @@ AGENDA, CALENDRIER, ROLL UP ET TOUT SUPPORT`,
     pharma: false
   }
 };
-const COMPANY_COLUMNS = 'company_key, nom, compagnie_mere, actif, invoice_description, pharma, sous_compagnie_id, sous_compagnies (logo, visible_publiquement, public_phone, product_images)';
+const COMPANY_COLUMNS = 'company_key, nom, compagnie_mere, actif, invoice_description, pharma, sous_compagnie_id, sous_compagnies (logo, visible_publiquement, public_phone)';
 const COMPANY_DIRECTORY_LIMIT = 50;
 const COMPANY_SEARCH_LIMIT = 50;
 const publicSiteUrl = 'https://bsgroupasbl.github.io/';
@@ -6437,8 +6437,6 @@ installConfirmButton?.addEventListener('click', async () => {
   const logoInput = document.querySelector('#subcompany-logo-input');
   const logoPreview = document.querySelector('#subcompany-logo-preview');
   const logoRemove = document.querySelector('#subcompany-logo-remove');
-  const imagesInput = document.querySelector('#subcompany-images-input');
-  const imagesList = document.querySelector('#subcompany-images-list');
   const detailOpenButton = document.querySelector('#subcompany-detail-open-button');
   const detailSummary = document.querySelector('#subcompany-detail-summary');
   const detailBackdrop = document.querySelector('#subcompany-detail-backdrop');
@@ -6449,9 +6447,23 @@ installConfirmButton?.addEventListener('click', async () => {
   const detailAddSectionButton = document.querySelector('#subcompany-detail-add-section');
   const detailSectionsList = document.querySelector('#subcompany-detail-sections-list');
   let draftLogo = '';
-  let draftImages = [];
   let draftDetailSections = [];
   let panelDetailSections = [];
+
+  const SECTION_IMAGE_EMPLACEMENTS = new Set(['apres_titre', 'apres_sous_titre', 'apres_paragraphe']);
+  const SECTION_IMAGE_POSITIONS = new Set(['right', 'left', 'center', 'full']);
+
+  function normalizeSectionImages(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((image) => image && typeof image.src === 'string' && image.src.startsWith('data:image/'))
+      .slice(0, 3)
+      .map((image) => ({
+        src: image.src,
+        emplacement: SECTION_IMAGE_EMPLACEMENTS.has(image.emplacement) ? image.emplacement : 'apres_paragraphe',
+        position: SECTION_IMAGE_POSITIONS.has(image.position) ? image.position : 'full'
+      }));
+  }
 
   function normalizeDetailSections(raw) {
     if (!Array.isArray(raw)) return [];
@@ -6459,9 +6471,10 @@ installConfirmButton?.addEventListener('click', async () => {
       .map((item) => ({
         titre: String(item?.titre || '').trim(),
         sous_titre: String(item?.sous_titre || '').trim(),
-        paragraphe: String(item?.paragraphe || '').trim()
+        paragraphe: String(item?.paragraphe || '').trim(),
+        images: normalizeSectionImages(item?.images)
       }))
-      .filter((section) => section.titre || section.sous_titre || section.paragraphe);
+      .filter((section) => section.titre || section.sous_titre || section.paragraphe || section.images.length);
   }
 
   function cloneDetailSections(raw) {
@@ -6469,23 +6482,27 @@ installConfirmButton?.addEventListener('click', async () => {
     return raw.map((item) => ({
       titre: String(item?.titre || ''),
       sous_titre: String(item?.sous_titre || ''),
-      paragraphe: String(item?.paragraphe || '')
+      paragraphe: String(item?.paragraphe || ''),
+      images: normalizeSectionImages(item?.images).map((image) => ({ ...image }))
     }));
   }
 
   function makeEmptyDetailSections(count = 4) {
-    return Array.from({ length: count }, () => ({ titre: '', sous_titre: '', paragraphe: '' }));
+    return Array.from({ length: count }, () => ({ titre: '', sous_titre: '', paragraphe: '', images: [] }));
   }
 
   function updateDetailSummary() {
     if (!detailSummary) return;
-    const count = normalizeDetailSections(draftDetailSections).length;
+    const sections = normalizeDetailSections(draftDetailSections);
+    const count = sections.length;
+    const imageCount = sections.reduce((total, section) => total + section.images.length, 0);
+    const imagesLabel = imageCount ? `, ${imageCount} image${imageCount > 1 ? 's' : ''}` : '';
     if (count === 0) {
       detailSummary.textContent = 'Aucune section, cliquer pour ajouter';
     } else if (count === 1) {
-      detailSummary.textContent = '1 section, cliquer pour modifier';
+      detailSummary.textContent = `1 section${imagesLabel}, cliquer pour modifier`;
     } else {
-      detailSummary.textContent = `${count} sections, cliquer pour modifier`;
+      detailSummary.textContent = `${count} sections${imagesLabel}, cliquer pour modifier`;
     }
   }
 
@@ -6515,6 +6532,7 @@ installConfirmButton?.addEventListener('click', async () => {
           String(section.titre || '').trim()
           || String(section.sous_titre || '').trim()
           || String(section.paragraphe || '').trim()
+          || section.images?.length
         );
         if (hasContent && !window.confirm(`Supprimer la section ${num} et son contenu ?`)) return;
         panelDetailSections.splice(index, 1);
@@ -6561,7 +6579,113 @@ installConfirmButton?.addEventListener('click', async () => {
       paraInput.addEventListener('input', () => { section.paragraphe = paraInput.value; });
       paraLabel.append(paraInput);
 
-      card.append(head, titreLabel, sousTitreLabel, paraLabel);
+      const mediaBlock = document.createElement('div');
+      mediaBlock.className = 'subcompany-detail-media';
+      const mediaHead = document.createElement('div');
+      mediaHead.className = 'subcompany-detail-media-head';
+      const mediaLabel = document.createElement('strong');
+      mediaLabel.textContent = `Images de la section ${num} (${(section.images || []).length}/3)`;
+      const mediaHint = document.createElement('span');
+      mediaHint.textContent = 'Choisissez où et comment chaque image s’affiche.';
+      mediaHead.append(mediaLabel, mediaHint);
+      mediaBlock.append(mediaHead);
+
+      (section.images || []).forEach((image, imageIndex) => {
+        const item = document.createElement('div');
+        item.className = 'subcompany-detail-image-item';
+        const preview = document.createElement('img');
+        preview.src = image.src;
+        preview.alt = '';
+
+        const controls = document.createElement('div');
+        controls.className = 'subcompany-detail-image-controls';
+
+        const emplacementSelect = document.createElement('select');
+        emplacementSelect.setAttribute('aria-label', `Emplacement de l’image ${imageIndex + 1} de la section ${num}`);
+        emplacementSelect.append(
+          new Option('Après le titre', 'apres_titre'),
+          new Option('Après le sous-titre', 'apres_sous_titre'),
+          new Option('Après le paragraphe', 'apres_paragraphe')
+        );
+        emplacementSelect.value = image.emplacement || 'apres_paragraphe';
+        emplacementSelect.addEventListener('change', () => { image.emplacement = emplacementSelect.value; });
+
+        const positionSelect = document.createElement('select');
+        positionSelect.setAttribute('aria-label', `Position de l’image ${imageIndex + 1} de la section ${num}`);
+        positionSelect.append(
+          new Option('Image à droite, texte à gauche', 'right'),
+          new Option('Image à gauche, texte à droite', 'left'),
+          new Option('Image au centre', 'center'),
+          new Option('Image en pleine largeur', 'full')
+        );
+        positionSelect.value = image.position || 'full';
+        positionSelect.addEventListener('change', () => { image.position = positionSelect.value; });
+
+        const actions = document.createElement('div');
+        actions.className = 'subcompany-detail-image-actions';
+        const replaceInput = document.createElement('input');
+        replaceInput.type = 'file';
+        replaceInput.accept = 'image/*';
+        replaceInput.hidden = true;
+        replaceInput.addEventListener('change', async () => {
+          const file = replaceInput.files?.[0];
+          replaceInput.value = '';
+          if (!file) return;
+          try {
+            image.src = await compressImageToDataUrl(file, 900, 0.78);
+            renderPanelDetailSections();
+            showMessage(formMessage, 'Image remplacée.');
+          } catch (error) {
+            showMessage(formMessage, error.message || 'Impossible de traiter l’image.', true);
+          }
+        });
+        const replaceButton = document.createElement('button');
+        replaceButton.type = 'button';
+        replaceButton.className = 'quiet-button';
+        replaceButton.textContent = 'Remplacer';
+        replaceButton.addEventListener('click', () => replaceInput.click());
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.className = 'quiet-button';
+        removeButton.textContent = 'Retirer';
+        removeButton.addEventListener('click', () => {
+          section.images.splice(imageIndex, 1);
+          renderPanelDetailSections();
+        });
+        actions.append(replaceButton, removeButton, replaceInput);
+        controls.append(emplacementSelect, positionSelect, actions);
+        item.append(preview, controls);
+        mediaBlock.append(item);
+      });
+
+      const addInput = document.createElement('input');
+      addInput.type = 'file';
+      addInput.accept = 'image/*';
+      addInput.hidden = true;
+      addInput.addEventListener('change', async () => {
+        const file = addInput.files?.[0];
+        addInput.value = '';
+        if (!file) return;
+        try {
+          const src = await compressImageToDataUrl(file, 900, 0.78);
+          if (!Array.isArray(section.images)) section.images = [];
+          if (section.images.length >= 3) throw new Error('Maximum 3 images par section.');
+          section.images.push({ src, emplacement: 'apres_paragraphe', position: 'full' });
+          renderPanelDetailSections();
+          showMessage(formMessage, 'Image ajoutée à la section.');
+        } catch (error) {
+          showMessage(formMessage, error.message || 'Impossible de traiter l’image.', true);
+        }
+      });
+      const addButton = document.createElement('button');
+      addButton.type = 'button';
+      addButton.className = 'quiet-button subcompany-detail-add-image';
+      addButton.textContent = '+ Ajouter une image à cette section';
+      addButton.disabled = (section.images || []).length >= 3;
+      addButton.addEventListener('click', () => addInput.click());
+      mediaBlock.append(addButton, addInput);
+
+      card.append(head, titreLabel, sousTitreLabel, paraLabel, mediaBlock);
       detailSectionsList.append(card);
     });
   }
@@ -6586,7 +6710,7 @@ installConfirmButton?.addEventListener('click', async () => {
     closeDetailDrawer();
   });
   detailAddSectionButton?.addEventListener('click', () => {
-    panelDetailSections.push({ titre: '', sous_titre: '', paragraphe: '' });
+    panelDetailSections.push({ titre: '', sous_titre: '', paragraphe: '', images: [] });
     renderPanelDetailSections();
     const inputs = detailSectionsList?.querySelectorAll('.subcompany-detail-section-card input[type="text"]');
     if (inputs?.length) inputs[inputs.length - 2]?.focus();
@@ -6644,31 +6768,6 @@ installConfirmButton?.addEventListener('click', async () => {
     }
     logoPreview.hidden = false;
     img.src = draftLogo;
-  }
-
-  function renderDraftImages() {
-    if (!imagesList) return;
-    imagesList.replaceChildren();
-    draftImages.forEach((image, index) => {
-      const item = document.createElement('div');
-      item.className = 'subcompany-image-item';
-      const img = document.createElement('img');
-      img.src = image.src;
-      img.alt = '';
-      const caption = document.createElement('input');
-      caption.type = 'text';
-      caption.maxLength = 140;
-      caption.placeholder = 'Légende de la photo';
-      caption.value = image.caption || '';
-      caption.addEventListener('input', () => { draftImages[index].caption = caption.value; });
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'quiet-button';
-      remove.textContent = 'Retirer';
-      remove.addEventListener('click', () => { draftImages.splice(index, 1); renderDraftImages(); });
-      item.append(img, caption, remove);
-      imagesList.append(item);
-    });
   }
 
   function showTab(name) {
@@ -6883,10 +6982,8 @@ installConfirmButton?.addEventListener('click', async () => {
           form.sous_categorie.value = values.sous_categorie || '';
           form.visible_publiquement.checked = values.visible_publiquement === true;
           draftLogo = String(values.logo || '');
-          draftImages = Array.isArray(values.product_images) ? values.product_images.filter((image) => image && typeof image.src === 'string') : [];
           draftDetailSections = normalizeDetailSections(values.detail_sections);
           renderDraftLogo();
-          renderDraftImages();
           updateDetailSummary();
           closeDetailDrawer();
         }
@@ -7110,10 +7207,8 @@ installConfirmButton?.addEventListener('click', async () => {
     editingSousCompagnieId = null;
     if (form) form.reset();
     draftLogo = '';
-    draftImages = [];
     draftDetailSections = [];
     renderDraftLogo();
-    renderDraftImages();
     updateDetailSummary();
     closeDetailDrawer();
     showMessage(formMessage, '');
@@ -7144,30 +7239,6 @@ installConfirmButton?.addEventListener('click', async () => {
     renderDraftLogo();
     showMessage(formMessage, 'Logo retiré.');
   });
-  imagesInput?.addEventListener('change', async () => {
-    const files = Array.from(imagesInput.files || []);
-    if (!files.length) return;
-    imagesInput.disabled = true;
-    const errors = [];
-    for (const file of files) {
-      if (draftImages.length >= 8) {
-        errors.push('Maximum 8 photos produits.');
-        break;
-      }
-      try {
-        const src = await compressImageToDataUrl(file, 720, 0.78);
-        const caption = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
-        draftImages.push({ src, caption });
-      } catch (error) {
-        errors.push(error.message || 'Image ignorée.');
-      }
-    }
-    imagesInput.disabled = false;
-    imagesInput.value = '';
-    renderDraftImages();
-    showMessage(formMessage, errors.length ? errors.join(' ') : `${files.length} photo(s) ajoutée(s).`, errors.length > 0);
-  });
-
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(form);
@@ -7186,7 +7257,6 @@ installConfirmButton?.addEventListener('click', async () => {
       compagnie_mere: motherSelect ? motherSelect.value : currentMother,
       visible_publiquement: Boolean(fd.get('visible_publiquement')),
       logo: draftLogo || null,
-      product_images: draftImages,
       detail_sections: normalizeDetailSections(draftDetailSections)
     };
     let error = null;

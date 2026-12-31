@@ -43,9 +43,9 @@
       } catch (error) {}
     })();
   </script>
-  <link rel="stylesheet" href="stock.css?v=messaging-6">
+  <link rel="stylesheet" href="stock.css?v=messaging-9">
   <link rel="stylesheet" href="loading.css?v=loading-4">
-  <script type="module" src="stock.js?v=messaging-8"></script>
+  <script type="module" src="stock.js?v=messaging-9"></script>
   <script defer src="auth-wave.js?v=5"></script>
   <script src="./email.min.js"></script>
   <script>
@@ -510,10 +510,6 @@
                 <button class="quiet-button" id="subcompany-logo-remove" type="button">Retirer le logo</button>
               </div>
             </div>
-            <div class="subcompany-media-field">
-              <label>Photos produits (avec légende)<input id="subcompany-images-input" type="file" accept="image/*" multiple></label>
-              <div class="subcompany-images-list" id="subcompany-images-list"></div>
-            </div>
             <p class="app-message" id="subcompany-form-message" role="status" aria-live="polite"></p>
             <div class="form-actions">
               <button class="primary-button" type="submit">Enregistrer</button>
@@ -531,7 +527,7 @@
             <button class="quiet-button dialog-close-button" id="subcompany-detail-close" type="button" aria-label="Fermer sans enregistrer">Fermer <span aria-hidden="true">×</span></button>
           </div>
           <div class="subcompany-detail-drawer-body">
-            <p class="subcompany-detail-hint">Chaque section est facultative. Les sections entièrement vides ne seront pas enregistrées.</p>
+            <p class="subcompany-detail-hint">Chaque section est facultative et peut contenir jusqu’à 3 images avec emplacement et position. Les sections entièrement vides ne seront pas enregistrées.</p>
             <div class="subcompany-detail-sections-list" id="subcompany-detail-sections-list"></div>
             <button class="quiet-button subcompany-detail-add-button" id="subcompany-detail-add-section" type="button">+ Ajouter une section</button>
           </div>

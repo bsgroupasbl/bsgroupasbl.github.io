@@ -42,12 +42,12 @@ function layout({ title, description, ogImage, canonical, body, root, jsonLd }) 
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:image" content="${escapeHtml(ogImage)}">
-  <link rel="stylesheet" href="${root}public-companies.css?v=public-companies-4">
+  <link rel="stylesheet" href="${root}public-companies.css?v=public-companies-5">
   ${jsonLd}
 </head>
 <body class="public-companies-body" data-public-root="${root}">
 ${body}
-  <script type="module" src="${root}public-companies.js?v=public-companies-3"></script>
+  <script type="module" src="${root}public-companies.js?v=public-companies-5"></script>
 </body>
 </html>
 `;
@@ -100,6 +100,30 @@ ${cards}
   });
 }
 
+function sectionImagesForSlot(images, slot, alt) {
+  return (Array.isArray(images) ? images : [])
+    .filter((image) => image.emplacement === slot)
+    .map((image) => `        <div class="public-company-section-image position-${escapeHtml(image.position)}"><img src="${escapeHtml(image.src)}" alt="${escapeHtml(alt)}"></div>`)
+    .join('\n');
+}
+
+export function renderDetailSections(record) {
+  const sections = Array.isArray(record.detailSections) ? record.detailSections : [];
+  if (!sections.length) return '    <section class="public-company-detail-sections" data-public-company-sections hidden></section>';
+  const alt = [record.nom, record.compagnieMere].filter(Boolean).join(' · ');
+  const articles = sections.map((section) => {
+    const lines = [];
+    if (section.titre) lines.push(`        <h2>${escapeHtml(section.titre)}</h2>`);
+    lines.push(sectionImagesForSlot(section.images, 'apres_titre', alt));
+    if (section.sous_titre) lines.push(`        <h3>${escapeHtml(section.sous_titre)}</h3>`);
+    lines.push(sectionImagesForSlot(section.images, 'apres_sous_titre', alt));
+    if (section.paragraphe) lines.push(`        <p>${escapeHtml(section.paragraphe).replace(/\r?\n/g, '<br>')}</p>`);
+    lines.push(sectionImagesForSlot(section.images, 'apres_paragraphe', alt));
+    return `      <article class="public-company-detail-section">\n${lines.filter(Boolean).join('\n')}\n      </article>`;
+  });
+  return `    <section class="public-company-detail-sections" data-public-company-sections>\n${articles.join('\n')}\n    </section>`;
+}
+
 export function companyPage(record) {
   const canonical = `${PUBLIC_SITE_URL}/entreprise/${encodeURIComponent(record.slug)}/`;
   const description = record.detail || `Découvrez ${record.nom}, entreprise du groupe BS TEAM à Goma.`;
@@ -112,18 +136,7 @@ export function companyPage(record) {
   const infoHtml = infoItems.length ? `    <section class="public-company-info" data-public-company-info>
 ${infoItems.map(([label, value]) => `      <div class="public-company-info-item"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('\n')}
     </section>` : '    <section class="public-company-info" data-public-company-info hidden></section>';
-  const detailSectionsHtml = Array.isArray(record.detailSections) && record.detailSections.length
-    ? `    <section class="public-company-detail-sections" data-public-company-sections>
-${record.detailSections.map((section) => `      <article class="public-company-detail-section">
-${section.titre ? `        <h2>${escapeHtml(section.titre)}</h2>\n` : ''}${section.sous_titre ? `        <h3>${escapeHtml(section.sous_titre)}</h3>\n` : ''}${section.paragraphe ? `        <p>${escapeHtml(section.paragraphe).replace(/\r?\n/g, '<br>')}</p>\n` : ''}      </article>`).join('\n')}
-    </section>`
-    : '    <section class="public-company-detail-sections" data-public-company-sections hidden></section>';
-  const imagesHtml = record.images.length ? `    <section data-public-company-images-section>
-      <h2 class="public-company-section-title">Nos produits</h2>
-      <div class="public-company-images" data-public-company-images>
-${record.images.map((image) => `        <figure class="public-company-image"><img src="${escapeHtml(image.src)}" alt="${escapeHtml(image.caption || record.nom)}">${image.caption ? `<figcaption>${escapeHtml(image.caption)}</figcaption>` : ''}</figure>`).join('\n')}
-      </div>
-    </section>` : '    <section data-public-company-images-section hidden><h2 class="public-company-section-title">Nos produits</h2><div class="public-company-images" data-public-company-images></div></section>';
+  const detailSectionsHtml = renderDetailSections(record);
   const body = `  <main class="public-companies-wrap" data-public-company-slug="${escapeHtml(record.slug)}">
     <a class="public-companies-breadcrumb" href="../index.html"><span aria-hidden="true">←</span> Toutes les entreprises</a>
     <section class="public-company-hero" data-public-company-hero>
@@ -136,7 +149,6 @@ ${record.images.map((image) => `        <figure class="public-company-image"><im
     </section>
 ${infoHtml}
 ${detailSectionsHtml}
-${imagesHtml}
     <div class="public-company-actions">
       <a class="public-company-action" href="../../bs-team-login.html?org=bs-team">Connexion à BS TEAM <span aria-hidden="true">→</span></a>
       <a class="public-company-action secondary" href="../index.html">Toutes les entreprises</a>

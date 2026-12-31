@@ -260,10 +260,6 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .public-toggle-field input[type="checkbox"]:checked::after { transform: translateX(20px); }
 .subcompany-media-preview { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
 .subcompany-media-preview img { background: #f5f7f7; border: 1px solid var(--line); border-radius: 8px; max-height: 84px; max-width: 180px; object-fit: contain; padding: 4px; }
-.subcompany-images-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin-top: 10px; }
-.subcompany-image-item { background: #f9fbfa; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 8px; padding: 10px; }
-.subcompany-image-item img { background: #fff; border-radius: 6px; height: 110px; object-fit: contain; width: 100%; }
-.subcompany-image-item input { font-size: 0.78rem; min-height: 36px; padding: 6px 8px; }
 .subcompany-detail-trigger-field { display: grid; gap: 6px; grid-column: 1 / -1; }
 .subcompany-field-label { color: var(--muted); font-size: 0.78rem; }
 .subcompany-detail-trigger { align-items: center; background: #fff; border: 1px solid #d5e3ee; border-radius: 10px; color: #17313a; cursor: pointer; display: flex; font-size: 0.88rem; font-weight: 600; gap: 12px; justify-content: space-between; min-height: 44px; padding: 10px 14px; text-align: left; transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease; width: 100%; }
@@ -289,7 +285,20 @@ textarea:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .subcompany-detail-section-card textarea { background: #fff; border: 1px solid #d5e3ee; border-radius: 10px; color: #17313a; font: inherit; font-size: 0.88rem; padding: 9px 11px; width: 100%; }
 .subcompany-detail-section-card textarea { min-height: 86px; resize: vertical; }
 .subcompany-detail-section-card input:focus-visible,
-.subcompany-detail-section-card textarea:focus-visible { border-color: #3484b7; box-shadow: 0 0 0 3px rgba(52, 132, 183, 0.14); outline: none; }
+.subcompany-detail-section-card textarea:focus-visible,
+.subcompany-detail-section-card select:focus-visible { border-color: #3484b7; box-shadow: 0 0 0 3px rgba(52, 132, 183, 0.14); outline: none; }
+.subcompany-detail-media { border-top: 1px solid #d5e3ee; display: grid; gap: 10px; padding-top: 10px; }
+.subcompany-detail-media-head { align-items: baseline; display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: space-between; }
+.subcompany-detail-media-head strong { color: #17313a; font-size: 0.82rem; }
+.subcompany-detail-media-head span { color: var(--muted); font-size: 0.72rem; }
+.subcompany-detail-image-item { background: #fff; border: 1px solid #d5e3ee; border-radius: 10px; display: grid; gap: 10px; grid-template-columns: 96px 1fr; padding: 10px; }
+.subcompany-detail-image-item img { background: #f5f7f7; border-radius: 6px; height: 92px; max-width: 96px; object-fit: contain; width: 100%; }
+.subcompany-detail-image-controls { display: grid; gap: 8px; min-width: 0; }
+.subcompany-detail-image-controls select { background: #fff; border: 1px solid #d5e3ee; border-radius: 8px; color: #17313a; font: inherit; font-size: 0.78rem; min-height: 34px; padding: 5px 8px; width: 100%; }
+.subcompany-detail-image-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.subcompany-detail-image-actions button { font-size: 0.76rem; min-height: 30px; padding: 4px 10px; }
+.subcompany-detail-add-image { justify-self: start; min-height: 34px; padding: 6px 12px; }
+.subcompany-detail-add-image:disabled { cursor: not-allowed; opacity: 0.55; }
 .subcompany-detail-add-button { border-radius: 10px; justify-self: start; min-height: 40px; padding: 8px 14px; }
 .subcompany-detail-drawer-footer { background: #fff; border-top: 1px solid #d5e3ee; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; padding: 14px 20px; }
 .subcompany-detail-drawer-footer .primary-button { background: linear-gradient(120deg, #3484b7 0%, #24618a 100%); border: 0; border-radius: 10px; color: #fff; min-height: 40px; padding: 8px 18px; }

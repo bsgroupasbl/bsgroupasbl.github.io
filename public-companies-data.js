@@ -25,15 +25,31 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+export const SECTION_IMAGE_EMPLACEMENTS = new Set(['apres_titre', 'apres_sous_titre', 'apres_paragraphe']);
+export const SECTION_IMAGE_POSITIONS = new Set(['right', 'left', 'center', 'full']);
+
+export function normalizeSectionImages(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((image) => image && typeof image.src === 'string' && image.src.startsWith('data:image/'))
+    .slice(0, 3)
+    .map((image) => ({
+      src: image.src,
+      emplacement: SECTION_IMAGE_EMPLACEMENTS.has(image.emplacement) ? image.emplacement : 'apres_paragraphe',
+      position: SECTION_IMAGE_POSITIONS.has(image.position) ? image.position : 'full'
+    }));
+}
+
 export function normalizeDetailSections(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
     .map((item) => ({
       titre: String(item?.titre || '').trim(),
       sous_titre: String(item?.sous_titre || '').trim(),
-      paragraphe: String(item?.paragraphe || '').trim()
+      paragraphe: String(item?.paragraphe || '').trim(),
+      images: normalizeSectionImages(item?.images)
     }))
-    .filter((section) => section.titre || section.sous_titre || section.paragraphe);
+    .filter((section) => section.titre || section.sous_titre || section.paragraphe || section.images.length);
 }
 
 export function buildPublicCompanies(sousCompagnies, companies) {
@@ -52,11 +68,6 @@ export function buildPublicCompanies(sousCompagnies, companies) {
       .map((part) => String(part || '').trim())
       .filter(Boolean)
       .join(', ');
-    const images = Array.isArray(row.product_images)
-      ? row.product_images
-        .filter((image) => image && typeof image.src === 'string' && image.src.startsWith('data:image/'))
-        .map((image) => ({ src: image.src, caption: String(image.caption || '').trim() }))
-      : [];
     results.push({
       slug: slugify(row.nom),
       nom: String(row.nom || '').trim(),
@@ -71,7 +82,6 @@ export function buildPublicCompanies(sousCompagnies, companies) {
       province: String(row.province || '').trim(),
       pays: String(row.pays || '').trim(),
       logo: typeof row.logo === 'string' && row.logo.startsWith('data:image/') ? row.logo : '',
-      images,
       detailSections: normalizeDetailSections(row.detail_sections)
     });
   }

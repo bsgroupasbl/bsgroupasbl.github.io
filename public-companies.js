@@ -158,7 +158,19 @@ function renderDetailSections(record) {
     container.hidden = true;
     return;
   }
+  const alt = [record.nom, record.compagnieMere].filter(Boolean).join(' · ');
   for (const section of sections) {
+    const appendImages = (article, slot) => {
+      for (const image of (Array.isArray(section.images) ? section.images : []).filter((item) => item.emplacement === slot)) {
+        const box = document.createElement('div');
+        box.className = `public-company-section-image position-${image.position}`;
+        const img = document.createElement('img');
+        img.src = image.src;
+        img.alt = alt;
+        box.append(img);
+        article.append(box);
+      }
+    };
     const article = document.createElement('article');
     article.className = 'public-company-detail-section';
     if (section.titre) {
@@ -166,45 +178,22 @@ function renderDetailSections(record) {
       h2.textContent = section.titre;
       article.append(h2);
     }
+    appendImages(article, 'apres_titre');
     if (section.sous_titre) {
       const h3 = document.createElement('h3');
       h3.textContent = section.sous_titre;
       article.append(h3);
     }
+    appendImages(article, 'apres_sous_titre');
     if (section.paragraphe) {
       const p = document.createElement('p');
       p.textContent = section.paragraphe;
       article.append(p);
     }
+    appendImages(article, 'apres_paragraphe');
     container.append(article);
   }
   container.hidden = false;
-}
-
-function renderImages(record) {
-  const section = document.querySelector('[data-public-company-images-section]');
-  const grid = document.querySelector('[data-public-company-images]');
-  if (!section || !grid) return;
-  grid.replaceChildren();
-  if (!record.images.length) {
-    section.hidden = true;
-    return;
-  }
-  section.hidden = false;
-  for (const image of record.images) {
-    const figure = document.createElement('figure');
-    figure.className = 'public-company-image';
-    const img = document.createElement('img');
-    img.src = image.src;
-    img.alt = image.caption || record.nom;
-    figure.append(img);
-    if (image.caption) {
-      const caption = document.createElement('figcaption');
-      caption.textContent = image.caption;
-      figure.append(caption);
-    }
-    grid.append(figure);
-  }
 }
 
 function initDetail() {
@@ -226,7 +215,6 @@ function initDetail() {
         if (detailEl) detailEl.textContent = 'Cette entreprise n’est pas publiée ou n’existe plus.';
         renderInfo({});
         renderDetailSections({ detailSections: [] });
-        renderImages({ images: [] });
         return;
       }
       updateSeo(record, true);
@@ -239,7 +227,6 @@ function initDetail() {
       if (hero) hero.hidden = false;
       renderInfo(record);
       renderDetailSections(record);
-      renderImages(record);
     })
     .catch(() => {
       if (detailEl) detailEl.textContent = 'Impossible de charger cette entreprise pour le moment.';

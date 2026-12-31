@@ -45,17 +45,21 @@ body.public-companies-body {
 .public-company-info-item { background: var(--pc-white); border: 1px solid var(--pc-line); border-radius: 10px; padding: 14px 16px; }
 .public-company-info-item span { color: var(--pc-muted); display: block; font-size: 0.74rem; letter-spacing: 1px; text-transform: uppercase; }
 .public-company-info-item strong { display: block; font-weight: 600; margin-top: 4px; overflow-wrap: anywhere; }
-.public-company-section-title { font-family: var(--pc-serif); font-size: 1.55rem; font-weight: normal; margin: 0 0 16px; }
 .public-company-detail-sections { display: grid; gap: 18px; margin: 0 0 34px; }
 .public-company-detail-sections[hidden] { display: none; }
 .public-company-detail-section { background: var(--pc-white); border: 1px solid var(--pc-line); border-radius: 12px; padding: 22px 24px; }
-.public-company-detail-section h2 { color: var(--pc-ink); font-family: var(--pc-serif); font-size: 1.45rem; font-weight: normal; line-height: 1.25; margin: 0 0 6px; overflow-wrap: anywhere; }
-.public-company-detail-section h3 { color: var(--pc-coral); font-size: 1rem; font-weight: 600; line-height: 1.35; margin: 0 0 10px; overflow-wrap: anywhere; }
-.public-company-detail-section p { color: var(--pc-muted); font-size: 0.96rem; line-height: 1.65; margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
-.public-company-images { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin: 0; }
-.public-company-image { background: var(--pc-white); border: 1px solid var(--pc-line); border-radius: 10px; margin: 0; overflow: hidden; }
-.public-company-image img { display: block; height: 200px; object-fit: contain; width: 100%; }
-.public-company-image figcaption { color: var(--pc-muted); font-size: 0.85rem; padding: 10px 14px; }
+.public-company-detail-section::after { clear: both; content: ''; display: block; }
+.public-company-detail-section h2 { color: var(--pc-ink); font-family: var(--pc-serif); font-size: 1.45rem; font-weight: normal; line-height: 1.25; margin: 0 0 12px; overflow-wrap: anywhere; }
+.public-company-detail-section h3 { color: var(--pc-coral); font-size: 1rem; font-weight: 600; line-height: 1.35; margin: 0 0 12px; overflow-wrap: anywhere; }
+.public-company-detail-section p { color: var(--pc-muted); font-size: 0.96rem; line-height: 1.65; margin: 0 0 14px; overflow-wrap: anywhere; white-space: pre-line; }
+.public-company-section-image { clear: both; margin: 0 0 14px; }
+.public-company-section-image img { border: 0; display: block; height: auto; max-width: 100%; }
+.public-company-section-image.position-right { float: right; margin: 0 0 14px 20px; width: 45%; }
+.public-company-section-image.position-left { float: left; margin: 0 20px 14px 0; width: 45%; }
+.public-company-section-image.position-center { text-align: center; }
+.public-company-section-image.position-center img { margin: 0 auto; width: auto; }
+.public-company-section-image.position-full { width: 100%; }
+.public-company-section-image.position-full img { width: 100%; }
 .public-company-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 34px; }
 .public-company-action { background: var(--pc-ink); border: 1px solid var(--pc-ink); color: var(--pc-white); display: inline-flex; padding: 12px 18px; text-decoration: none; }
 .public-company-action.secondary { background: transparent; color: var(--pc-ink); }
@@ -65,4 +69,6 @@ body.public-companies-body {
   .public-companies-wrap { padding: 24px 16px 60px; }
   .public-company-hero { padding: 20px; }
   .public-company-hero .public-company-logo-box { flex-basis: 100%; }
+  .public-company-section-image.position-right,
+  .public-company-section-image.position-left { float: none; margin: 0 0 14px; width: 100%; }
 }
