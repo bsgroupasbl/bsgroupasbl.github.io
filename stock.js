@@ -1,7 +1,7 @@
 import { createClient } from './supabase-js.bundle.mjs';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './supabase-config.js';
 import { loadingFetch, withLoading } from './loading.js?v=loading-5';
-import { initMessaging } from './messaging.js?v=messaging-6';
+import { initMessaging } from './messaging.js?v=messaging-7';
 
 const companies = {
   print: {

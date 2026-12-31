@@ -1,11 +1,11 @@
 import {
-  buildIceServers,
   CALL_MAX_GROUP_PARTICIPANTS,
   CALL_PUSH_INTERVAL_MS,
   CALL_PUSH_MAX_SENDS,
   CALL_RING_TIMEOUT_MS,
-  isTurnConfigured
-} from './calls-config.js';
+  DEFAULT_STUN_SERVERS,
+  fetchCallIceServers
+} from './calls-config.js?v=calls-2';
 
 function initialsFor(name) {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
@@ -99,6 +99,8 @@ export function initCalls(deps = {}) {
   let handledCallIds = new Set();
   let lastCompanyKey = null;
   let lastUserId = null;
+  let activeIceServers = [...DEFAULT_STUN_SERVERS];
+  let activeTurnEnabled = false;
 
   function showBanner(text, isError = false, autoClearMs = 6000) {
     if (!activeBanner) return;
@@ -472,7 +474,7 @@ export function initCalls(deps = {}) {
       return existing;
     }
     const { activeUserId } = getCtx();
-    const pc = new RTCPeerConnection({ iceServers: buildIceServers() });
+    const pc = new RTCPeerConnection({ iceServers: activeIceServers });
     const stream = new MediaStream();
     const peer = {
       pc,
@@ -548,9 +550,9 @@ export function initCalls(deps = {}) {
         if (!peer.failTimer) {
           peer.failTimer = window.setTimeout(() => {
             if ((pc.iceConnectionState === 'failed' || pc.connectionState === 'failed') && currentCall) {
-              const turnHint = isTurnConfigured()
-                ? 'Vérifiez la configuration de votre serveur TURN et votre connexion Internet.'
-                : 'Un serveur TURN est nécessaire pour relier des réseaux différents (4G/Wi-Fi). Configurez TURN_CONFIG dans calls-config.js.';
+              const turnHint = activeTurnEnabled
+                ? 'Vérifiez votre connexion Internet ou l’état du relais TURN Cloudflare.'
+                : 'Le relais TURN Cloudflare n’est pas actif — la connexion directe STUN peut échouer entre réseaux différents (4G/Wi-Fi).';
               showBanner(`Échec de connexion avec ${peer.name}. ${turnHint}`, true, 0);
               if (currentCall.mode === 'direct') {
                 void endCall('failed');
@@ -733,6 +735,8 @@ export function initCalls(deps = {}) {
     isMuted = false;
     isVideoOff = true;
     facingMode = 'user';
+    activeIceServers = [...DEFAULT_STUN_SERVERS];
+    activeTurnEnabled = false;
     updateControlButtons();
   }
 
@@ -830,6 +834,10 @@ export function initCalls(deps = {}) {
       return;
     }
 
+    const iceResult = await fetchCallIceServers(sb, currentCompanyKey);
+    activeIceServers = iceResult.iceServers;
+    activeTurnEnabled = iceResult.turnEnabled;
+
     localStream = media.stream;
     isMuted = false;
     isVideoOff = !media.videoEnabled;
@@ -885,7 +893,7 @@ export function initCalls(deps = {}) {
     attachLocalStreamToPreview();
     if (!activeDialog.open) activeDialog.showModal();
     if (media.fallbackNotice) showBanner(media.fallbackNotice, false, 7000);
-    else if (!isTurnConfigured()) showBanner('Astuce : configurez TURN_CONFIG dans calls-config.js pour les appels entre réseaux différents.', false, 5000);
+    else if (!activeTurnEnabled) showBanner('Relais TURN indisponible — connexion directe (STUN seul).', false, 4500);
 
     startOutgoingRingback();
     startPushLoop(currentCall.id);
@@ -975,6 +983,10 @@ export function initCalls(deps = {}) {
       deps.onToast?.(error.message || 'Impossible de rejoindre cet appel.');
       return;
     }
+
+    const iceResult = await fetchCallIceServers(sb, callRow.company_key);
+    activeIceServers = iceResult.iceServers;
+    activeTurnEnabled = iceResult.turnEnabled;
 
     handledCallIds.add(callRow.id);
     pendingIncoming = null;

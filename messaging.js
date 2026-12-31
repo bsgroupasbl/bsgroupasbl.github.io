@@ -1,5 +1,5 @@
 import { VAPID_PUBLIC_KEY } from './supabase-config.js';
-import { initCalls } from './calls.js?v=calls-1';
+import { initCalls } from './calls.js?v=calls-2';
 
 const dialog = document.querySelector('#messaging-dialog');
 const layout = document.querySelector('#messaging-layout');
