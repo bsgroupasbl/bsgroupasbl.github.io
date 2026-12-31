@@ -17,10 +17,6 @@ async function fetchTable(table, select, extra = '') {
   });
   if (!response.ok) {
     const text = await response.text();
-    if (table === 'sous_compagnies' && response.status === 400 && text.includes('visible_publiquement')) {
-      console.warn('Migration supabase/public-companies.sql non appliquee dans Supabase (colonne visible_publiquement absente). Executez supabase/public-companies.sql dans le SQL Editor Supabase.');
-      return [];
-    }
     throw new Error(`${table}: HTTP ${response.status} ${text}`);
   }
   return response.json();
@@ -46,7 +42,7 @@ function layout({ title, description, ogImage, canonical, body, root, jsonLd }) 
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:image" content="${escapeHtml(ogImage)}">
-  <link rel="stylesheet" href="${root}public-companies.css?v=public-companies-3">
+  <link rel="stylesheet" href="${root}public-companies.css?v=public-companies-4">
   ${jsonLd}
 </head>
 <body class="public-companies-body" data-public-root="${root}">
@@ -64,7 +60,7 @@ function heroLogo(record) {
   return `<div class="public-company-logo-box"><span class="public-company-name-fallback">${escapeHtml(record.nom)}</span></div>`;
 }
 
-function listingPage(records) {
+export function listingPage(records) {
   const cards = records.map((record) => `      <a class="public-company-card" href="./${encodeURIComponent(record.slug)}/">
         ${heroLogo(record)}
         <span class="public-company-meta">${escapeHtml([record.categorie, record.sousCategorie, record.compagnieMere].filter(Boolean).join(' · '))}</span>
@@ -104,7 +100,7 @@ ${cards}
   });
 }
 
-function companyPage(record) {
+export function companyPage(record) {
   const canonical = `${PUBLIC_SITE_URL}/entreprise/${encodeURIComponent(record.slug)}/`;
   const description = record.detail || `Découvrez ${record.nom}, entreprise du groupe BS TEAM à Goma.`;
   const image = record.logo || `${PUBLIC_SITE_URL}/BS%20TEAM.png`;
@@ -221,7 +217,9 @@ async function main() {
   console.log(`Generated ${records.length} public company page(s) and sitemap.xml.`);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}

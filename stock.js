@@ -6847,11 +6847,22 @@ installConfirmButton?.addEventListener('click', async () => {
 
       editButton.addEventListener('click', async (event) => {
         event.stopPropagation();
-        const { data: company } = await window.supabase.from('companies').select('company_key, nom, compagnie_mere, categorie, sous_compagnie_id, invoice_description').eq('company_key', companyRow.company_key).maybeSingle();
-        if (!company) return;
+        const { data: company, error: companyError } = await window.supabase.from('companies').select('company_key, nom, compagnie_mere, categorie, sous_compagnie_id, invoice_description').eq('company_key', companyRow.company_key).maybeSingle();
+        if (companyError) {
+          showMessage(subcompanyMessage, `Impossible de charger « ${companyRow.nom} » : ${companyError.message}`, true);
+          return;
+        }
+        if (!company) {
+          showMessage(subcompanyMessage, `« ${companyRow.nom} » est introuvable.`, true);
+          return;
+        }
         let location = null;
         if (company.sous_compagnie_id) {
-          const { data: sousCompagnie } = await window.supabase.from('sous_compagnies').select('*').eq('id', company.sous_compagnie_id).maybeSingle();
+          const { data: sousCompagnie, error: locationError } = await window.supabase.from('sous_compagnies').select('*').eq('id', company.sous_compagnie_id).maybeSingle();
+          if (locationError) {
+            showMessage(subcompanyMessage, `Impossible de charger la fiche publique de « ${companyRow.nom} » : ${locationError.message}`, true);
+            return;
+          }
           location = sousCompagnie;
         }
         const values = { ...company, ...(location || {}) };
@@ -7207,12 +7218,16 @@ installConfirmButton?.addEventListener('click', async () => {
     }
     if (!error) await loadCompanyDirectory(true);
     closeDetailDrawer();
+    if (error) {
+      showMessage(formMessage, `Impossible d’enregistrer l’entreprise : ${error.message}`, true);
+      loadCounts();
+      return;
+    }
     if (formView) formView.hidden = true;
-    if (!error && subcompanySearchInput) subcompanySearchInput.value = '';
-    showMessage(subcompanyMessage, error
-      ? `Impossible d’enregistrer l’entreprise : ${error.message}`
-      : `« ${payload.nom} » enregistrée${payload.visible_publiquement ? ' et publiée' : ' (non publique)'}.`, Boolean(error));
-    loadSubcompanies(currentMother);
+    if (subcompanySearchInput) subcompanySearchInput.value = '';
+    showMessage(formMessage, '');
+    showMessage(subcompanyMessage, `« ${payload.nom} » enregistrée${payload.visible_publiquement ? ' et publiée' : ' (non publique)'}.`);
+    await loadSubcompanies(currentMother);
     loadCounts();
   });
 

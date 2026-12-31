@@ -41,6 +41,7 @@ body.public-companies-body {
 .public-company-hero h1 { font-family: var(--pc-serif); font-size: clamp(2rem, 4vw, 3rem); font-weight: normal; line-height: 1.08; margin: 0 0 12px; overflow-wrap: anywhere; }
 .public-company-hero p { color: var(--pc-muted); font-size: 1.02rem; margin: 0 0 14px; }
 .public-company-info { display: grid; gap: 10px 24px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin: 0 0 34px; }
+.public-company-info[hidden] { display: none; }
 .public-company-info-item { background: var(--pc-white); border: 1px solid var(--pc-line); border-radius: 10px; padding: 14px 16px; }
 .public-company-info-item span { color: var(--pc-muted); display: block; font-size: 0.74rem; letter-spacing: 1px; text-transform: uppercase; }
 .public-company-info-item strong { display: block; font-weight: 600; margin-top: 4px; overflow-wrap: anywhere; }
@@ -60,10 +61,6 @@ body.public-companies-body {
 .public-company-action.secondary { background: transparent; color: var(--pc-ink); }
 .public-company-action:hover { background: var(--pc-coral); border-color: var(--pc-coral); color: var(--pc-white); }
 .public-companies-footer { color: var(--pc-muted); font-size: 0.82rem; margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--pc-line); }
-.auth-public-bar { align-items: center; display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 0 0 16px; }
-.auth-public-bar > span { color: var(--coral); font-size: 0.7rem; font-weight: bold; letter-spacing: 1.6px; text-transform: uppercase; }
-.auth-public-link { border: 1px solid var(--line); border-radius: 999px; color: var(--ink); display: inline-flex; gap: 8px; font-size: 0.8rem; padding: 7px 14px; text-decoration: none; }
-.auth-public-link:hover { border-color: var(--coral); color: var(--coral); }
 @media (max-width: 600px) {
   .public-companies-wrap { padding: 24px 16px 60px; }
   .public-company-hero { padding: 20px; }
